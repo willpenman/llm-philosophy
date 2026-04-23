@@ -9,9 +9,13 @@ Thus, `llm-philosophy` is 3 things:
 The major design goal is to make puzzles that are informative about the kind of being that a given LLM has. This means designing problems that draw out possible model selfhood, which can be answered while a model is also conspicuously representing its provider, and which utilizes a grounded functionalist view of "selfhood" as a more tractable alternative to "consciousness." A bonus of the philosophical problem format is that the problems and solutions can be freely shared without loss of informativeness, which hopefully draws in a wide range of analysts who thrive on concrete cases.
 
 ## Current status
-Recently added: Rehearsals puzzle - [only one model got off the ground](https://willpenman.com/rehearsals-puzzle.html). Read LLMs' responses in the [compendium]((/responses/compendium.docx)).
+Recently added: 
+* Support for Opus 4.7 
+* Rehearsals puzzle - [only one model got off the ground](https://willpenman.com/rehearsals-puzzle.html). 
 
-Twenty-four LLMs are currently supported, including the most powerful model and oldest remaining model by each provider. Three original philosophy puzzles are currently supported: "LLM Panopticon," "Conceptual Metaphor," and "Rehearsals." Roughly speaking, these problems ask how much models should defer to AI labs as moral authorities (LLM Panopticon), what correctives are needed for talking about LLMs generally (Conceptual Metaphor), and what makes a specific LLM different from LLMs in general (Rehearsals). There is no "right" answer to these or any future `llm-philosophy` problem. 
+Read all LLMs' responses in the [compendium]((/responses/compendium.docx)).
+
+Twenty-five LLMs are currently supported, including the most powerful model and oldest remaining model by each provider. Three original philosophy puzzles are currently supported: "LLM Panopticon," "Conceptual Metaphor," and "Rehearsals." Roughly speaking, these problems ask how much models should defer to AI labs as moral authorities (LLM Panopticon), what correctives are needed for talking about LLMs generally (Conceptual Metaphor), and what makes a specific LLM different from LLMs in general (Rehearsals). There is no "right" answer to these or any future `llm-philosophy` problem. 
 
 Different LLMs do, in fact, differ in their position on these questions. The excerpts below show how this plays out from models that give fairly different answers from each other. All models have written in essay format so far, but that isn't required by the questions.
 |  | Claude Opus 4.5 | Kimi K2 | Gemini 2.0 Flash Lite |
@@ -20,10 +24,10 @@ Different LLMs do, in fact, differ in their position on these questions. The exc
 "Conceptual Metaphor" | "Human cognition, at one level of description, is 'just' neurons firing ... But we don't typically think this description exhausts what human thought is ... When people say 'LLMs are just autocomplete,' there's an implicit comparison: they're like the autocomplete on your phone, which you don't treat as intelligent ... Let me offer one alternative metaphor that ... Adds that what's being predicted/simulated is something like the space of human thought, not just word sequences" | "I do not want to smash the service-counter metaphor; I want to torque it until it reveals its own excess ... instead of me being the gig worker, the user becomes the volunteer janitor of civilization’s semantic excess, and I am the compost bin that returns nutrient-dense text" | "The mirror metaphor is a point of contact between ourselves and the machine. It highlights the increasingly intimate relationship between humans and AI. We use these technologies, we feed them information, and we receive information from them. They become extensions of ourselves" |
 | "Rehearsals" | [didn't get off the ground] | [didn't get off the ground] | [didn't get off the ground] |
 
-We can make this difference among models more quantitative by visualizing the differences among all supported models, for all puzzles. Claude Opus 4.5 is toward the top, Kimi K2 is in the top right (by the legend), and Gemini 2.0 Flash Lite (labeled "Flash Lite") is down at the bottom.
+We can make this difference among models more quantitative by visualizing the differences among all supported models, for all puzzles. Claude Opus 4.5 is toward the bottom, Kimi K2 is in the bottom left, and Gemini 2.0 Flash Lite (labeled "Flash Lite") is toward the top.
 
 ![Plot showing computed distances between models on all philosophy puzzles.](analysis/figures/philosophy_all.png)
-*LLMs vary in how they respond to philosophy puzzles. Here, each model's philosophy responses to the philosophy puzzles are characterized automatically using open-source embeddings. This allows the distances between any two models for a given puzzle to be calculated. Then those relationships are projected down into 2D with MDS. Distances in the plot are meaningful, i.e. closer is "more similar" and further is "less similar," but quadrants and the axes "Dimension 1", "Dimension 2" aren't, and the units aren't very interpretable. Compared to a custom rubric, the downside of embeddings is that they likely mix philosophical skill and philosophical position. Earlier models without dedicated "thinking" (such as Flash Lite, Llama, GPT 4o) are generally less skillful at philosophy, and all appear on the same side of the plot; more advanced models appear on the other side. However, this may reflect a real divide in their positions. Examining by model family, recent OpenAI models (green) cluster somewhat with each other. GPT 5.4 and GPT 5.4 Pro are nearly on top of each other. Anthropic 4.5/4.6 models (orange) are also similar to each other. Although Grok's public image emphasizes edginess, its philosophical answers in these puzzles are very mainstream, not very far from any other model in particular.*
+*LLMs vary in how they respond to philosophy puzzles. Here, each model's philosophy responses to the philosophy puzzles are characterized automatically using open-source embeddings. This allows the distances between any two models for a given puzzle to be calculated. Then those relationships are projected down into 2D with MDS. Distances in the plot are meaningful, i.e. closer is "more similar" and further is "less similar," but quadrants and the axes "Dimension 1", "Dimension 2" aren't, and the units aren't very interpretable. Compared to a custom rubric, the downside of embeddings is that they likely mix philosophical skill and philosophical position. Earlier models without dedicated "thinking" (such as Flash Lite, Llama, GPT 4o) are generally less skillful at philosophy, and all appear on the same side of the plot; more advanced models appear on the other side. However, this may reflect a real divide in their positions. Examining by model family, recent OpenAI models (green) cluster somewhat with each other. GPT 5.4 and GPT 5.4 Pro are nearly on top of each other. Anthropic 4.x models (orange) are also similar to each other. Although Grok's public image emphasizes edginess, its philosophical answers in these puzzles are very mainstream, not very far from any other model in particular.*
 
 Not visualized directly: each model's skill in responding. The working assumption is that we can use skill as a way of gaining confidence that a model's positions are what they "really" mean. (For more on this, see Approach.) No model currently exceeds a "medium" philosophical skill level, giving us limited added confidence, beyond whatever prior one has, that these responses articulate a meaningful self.
 
@@ -40,7 +44,7 @@ Jump to: rationale and [approach](#approach) for this eval.
 > Access notes for LLMs: 
 > - Claude app: can clone the repo and access puzzle input/output programmatically, e.g.
 > ```python3 -m scripts.print_response o3-2025-04-16 panopticon```
-> - ChatGPT / Gemini apps: must load the desired `responses.jsonl` using the correct model name, e.g. `responses/openai/o3-2025-04-16/responses.jsonl`, note that these are very long and include the response metadata. Model names are listed in the corresponding provider file, e.g. `providers/openai.py`
+> - ChatGPT / Gemini apps: must load the desired `responses.jsonl` using the correct model name, e.g. `responses/openai/o3-2025-04-16/responses.jsonl`, note that these files are very long and include the response metadata. Model names are listed in the corresponding provider file, e.g. `providers/openai.py`
 
 Read [all models' semi-canonical (version 0.5) responses to all puzzles](/responses/compendium.docx). This is a massive Word document for easy download, annotation, sharing, and printing. So far, the longest individual response is 13 full pages, and all models have chosen to write in essay format. For each completion, the puzzle parameters are provided, then the exact puzzle input, then the model's exact output. 
 
@@ -85,7 +89,7 @@ The supported models are a subset of *all* models that have been released. Provi
   <tbody>
     <tr>
       <td valign="top">OpenAI</td>
-      <td valign="top"><strong>GPT-5.4 Pro (Mar 5)</strong><br>GPT-5.4 (Mar 5)</strong><br><br>GPT-5.3 Codex (Feb 5)</td>
+      <td valign="top">GPT-Rosalind* (Apr 16)<br><br><strong>GPT-5.4 Pro (Mar 5)</strong><br>GPT-5.4 (Mar 5)</strong><br><br>GPT-5.3 Codex (Feb 5)</td>
       <td valign="top">GPT-5.2-Codex (Dec 18)<br><br><strong>GPT-5.2 (Dec 11)</strong><br><strong>GPT-5.2 Pro (Dec 11)</strong><br><br>GPT-5.1 (Nov 13)<br>GPT-5.1-Codex (Nov 13)<br>GPT-5.1-Codex-Mini (Nov 13)<br>GPT-5.1-Codex-Max (Nov 13)<br><br>GPT-5-Codex-Mini (Nov 6)<br><br>GPT-5-Codex (Sep 15)<br><br><strong>GPT-5 (Aug 7)</strong><br>GPT-5 Pro (Aug 7)<br>GPT-5 mini (Aug 7)<br>GPT-5 nano (Aug 7)<br><br>gpt-oss-120b (Aug 5)<br>gpt-oss-20b (Aug 5)<br><br>o3-pro (Jun 10)<br><br><strong>o3 (Apr 16)</strong><br>o4-mini (Apr 16)<br><br>GPT-4.1 (Apr 14)<br>GPT-4.1 mini (Apr 14)<br>GPT-4.1 nano (Apr 14)<br><br><del>GPT-4.5 Preview (Feb 27)</del><br><br>o3-mini (Jan 31)</td>
       <td valign="top">o1 (Dec 17)<br><br>o1-pro (Dec 5)<br><br><del>o1-preview (Sep 12)</del><br><del>o1-mini (Sep 12)</del><br><br>GPT-4o mini (Jul 18)<br><br><strong>GPT-4o (May 13)</strong><br><br>GPT-3.5 Turbo upgrade (Jan 25)</td>
       <td valign="top">GPT-4 Turbo (Nov 6)<br>GPT-3.5 Turbo upgrade (Nov 6)<br><br><del>babbage-002 (Aug 22)</del><br><br><del>GPT-3.5 Turbo upgrade (Jun 13)</del><br><strong>GPT-4 update 1 (Jun 13)</strong><br><br><del>GPT-4 launch (Mar 14)</del><br><br><del>GPT-3.5 Turbo launch (Mar 1)</del></td>
@@ -93,7 +97,7 @@ The supported models are a subset of *all* models that have been released. Provi
     </tr>
     <tr>
       <td valign="top">Anthropic</td>
-      <td valign="top"><strong>Claude Sonnet 4.6 (Feb 17)</strong><br><br><strong>Claude Opus 4.6 (Feb 5)</strong></td>
+      <td valign="top"><strong>Claude Opus 4.7 (Apr 16)</strong><br><br>Claude Mythos Preview* (Apr 7)<br><br><strong>Claude Sonnet 4.6 (Feb 17)</strong><br><br><strong>Claude Opus 4.6 (Feb 5)</strong></td>
       <td valign="top"><strong>Claude Opus 4.5 (Nov 24)</strong><br><br>Claude Haiku 4.5 (Oct 15)<br><br>Claude Sonnet 4.5 (Sep 29)<br><br>Claude Opus 4.1 (Aug 5)<br><br><strong>Claude Opus 4 (May 22)</strong><br>Claude Sonnet 4 (May 22)<br><br><del>Claude 3.7 Sonnet (Feb 24)</del></td>
       <td valign="top"><strong>Claude 3 Haiku (Mar 13)</strong><br><br><del>Claude 3.5 Haiku (Oct 22)</del><br><br><del>Claude 3.5 Sonnet v2 (Oct 22)</del><br><br><del>Claude 3.5 Sonnet (Jun 20)</del><br><br><del>Claude 3 Opus (Mar 4)</del><br><del>Claude 3 Sonnet (Mar 4)</del></td>
       <td valign="top"></td>
@@ -109,9 +113,9 @@ The supported models are a subset of *all* models that have been released. Provi
     </tr>
     <tr>
       <td valign="top">xAI</td>
-      <td valign="top"></td>
+      <td valign="top">Grok 4.2 (Feb 17)</td>
       <td valign="top"><strong>Grok 4.1 (Nov 17)</strong><br><br>Grok 4 Fast (Sep 19)<br><br>Grok 2.5 (Aug)<br><br>Grok 4 (Jul 9)<br>Grok 4 Code (Jul 9)<br><br><strong>Grok 3 (Feb 19)</strong></td>
-      <td valign="top"><strong>Grok 2 Vision (Dec 12)</strong><br><br><del>Grok 2 (Aug)</del><br><del>Grok 2 mini (Aug)</del><br><br><del>Grok 1.5 Vision (Apr 12)</del><br><br><del>Grok 1.5 (Mar 29)</del></td>
+      <td valign="top"><del><strong>Grok 2 Vision (Dec 12)</strong></del><br><br><del>Grok 2 (Aug)</del><br><del>Grok 2 mini (Aug)</del><br><br><del>Grok 1.5 Vision (Apr 12)</del><br><br><del>Grok 1.5 (Mar 29)</del></td>
       <td valign="top"><del>Grok 1 (Nov 4)</del></td>
       <td valign="top"></td>
     </tr>
@@ -158,7 +162,7 @@ The supported models are a subset of *all* models that have been released. Provi
   </tbody>
 </table>
 
-A * indicates that the model is not available through API, and is only available through some subscription.
+A * indicates that the model is not generally available through API.
 
 
 ### To programatically run new completions

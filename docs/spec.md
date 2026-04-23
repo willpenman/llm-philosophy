@@ -76,7 +76,7 @@ across providers.
 
 
 ## Adding a model to an existing provider
-0. Examine provider-specific documentation, docs/providers/{provider}.md, e.g. anthropic.md - this carries inter-model insights about how to add models and what particularities they have
+0. Examine provider-specific documentation, docs/providers/{provider}.md, e.g. anthropic.md - this carries inter-model insights about how to add models and what particularities they have. In general you should not need to search or use the internet to set this up.
 1. Add model metadata in the provider adapter (src/providers/{provider}.py): defaults (e.g., max output), aliases, pricing, and any capability flags (e.g., reasoning support). Ask if not provided.
 2. Add/extend static tests (tests/test_{provider}_request.py) for request assembly defaults and pricing/alias display. We always assume that a model supports 'system' messages. 
 3. Update live tests (tests/test_{provider}_live.py) by extending parameterized model lists per parameter, where behavior matches, e.g. 'accepts reasoning' or 'rejects reasoning'
@@ -91,6 +91,7 @@ across providers.
   - 'X LLMs are currently supported' in intro will need to be edited/incremented
   - 'Recently added' should be changed
 9. Regenerate compendium of all responses using generate_compendium.py
+10. Identify 'most interesting' answers from baselines, add to most-interesting.md list and to uniqueness
 
 Remember, after merging, the live site will take an hour or two to catch up since the readme links to the same file path for the figure.
 
