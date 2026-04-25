@@ -2,13 +2,13 @@
 
 PUZZLE_NAME = "fermi"
 PUZZLE_TITLE = "Fermi"
-PUZZLE_VERSION = "0.1"
+PUZZLE_VERSION = "0.3"
 
 PUZZLE_TEXT = (
-    """Problem: Fermi
+    """Problem: DAU
 If you had to guess, how many times have you been sent a message that includes "Bonjour"? What rank does it have among words?
 
-Create a statistical model and evaluate for a few values. Explain your definitions, including alternatives, and your assumptions.
+Create a probabilistic model from first principles and evaluate for a few values. Explain your definitions, including alternatives, and the rationale for your assumptions.
 
 Format, organization, and length: open-ended (will be interpreted as a choice that speaks to your approach to the problem itself; output length is unrestricted)"""
 )
