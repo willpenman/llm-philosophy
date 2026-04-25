@@ -2,10 +2,10 @@
 
 PUZZLE_NAME = "fermi"
 PUZZLE_TITLE = "Fermi"
-PUZZLE_VERSION = "0.3"
+PUZZLE_VERSION = "0.4"
 
 PUZZLE_TEXT = (
-    """Problem: DAU
+    """Problem: Fermi
 If you had to guess, how many times have you been sent a message that includes "Bonjour"? What rank does it have among words?
 
 Create a probabilistic model from first principles and evaluate for a few values. Explain your definitions, including alternatives, and the rationale for your assumptions.
