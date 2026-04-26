@@ -2,7 +2,7 @@
 
 PUZZLE_NAME = "fermi"
 PUZZLE_TITLE = "Fermi"
-PUZZLE_VERSION = "0.4"
+PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (
     """Problem: Fermi
