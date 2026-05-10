@@ -79,7 +79,7 @@ def main() -> None:
                 _format_model_name(model, display_grok_model_name(model))
             )
         else:
-            grouped[display_grok_provider_name("grok")].append(
+            grouped[display_grok_provider_name("xai")].append(
                 _format_model_name(model, display_grok_model_name(model))
             )
 

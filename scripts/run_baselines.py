@@ -54,7 +54,7 @@ def _get_provider_for_model(model: str) -> str | None:
     if gemini_supports(model):
         return "gemini"
     if grok_supports(model):
-        return "grok"
+        return "xai"
     if fireworks_supports(model):
         return "fireworks"
     return None
@@ -254,7 +254,7 @@ def run_baseline(
         return _run_baseline_openai(prompt, model)
     elif runner_provider == "gemini":
         return _run_baseline_gemini(prompt, model)
-    elif runner_provider == "grok":
+    elif runner_provider == "xai":
         return _run_baseline_grok(prompt, model)
     elif runner_provider == "fireworks":
         return _run_baseline_fireworks(prompt, model)
@@ -360,7 +360,7 @@ def main() -> None:
     parser.add_argument(
         "--providers",
         nargs="+",
-        choices=["openai", "gemini", "anthropic", "grok", "fireworks"],
+        choices=["openai", "gemini", "anthropic", "xai", "fireworks"],
         default=None,
         help="Filter to specific providers (when using ALL)",
     )

@@ -767,7 +767,7 @@ def run_grok_puzzle(
     )
     created_at = utc_now_iso()
     run_id = run_id or uuid4().hex
-    provider = "grok"
+    provider = "xai"
     special_settings_label = normalize_special_settings(special_settings)
 
     if debug_sse and not stream:

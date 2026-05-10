@@ -15,7 +15,7 @@ PROVIDER_COLORS = {
     "anthropic": "#D97706",   # Amber/orange
     "openai": "#10B981",      # Green
     "gemini": "#3B82F6",      # Blue
-    "grok": "#8B5CF6",        # Purple
+    "xai": "#8B5CF6",         # Purple
     "deepseek": "#EF4444",    # Red
     "meta": "#06B6D4",        # Cyan
     "kimi": "#EC4899",        # Pink
@@ -27,7 +27,7 @@ PROVIDER_DISPLAY = {
     "anthropic": "Anthropic",
     "openai": "OpenAI",
     "gemini": "Google",
-    "grok": "xAI",
+    "xai": "xAI",
     "deepseek": "DeepSeek",
     "meta": "Meta",
     "kimi": "Moonshot AI",

@@ -115,7 +115,7 @@ class BatchDisplayManager:
             "openai": "OpenAI",
             "anthropic": "Anthropic",
             "gemini": "Gemini",
-            "grok": "xAI",
+            "xai": "xAI",
             "fireworks": "Fireworks",
         }
         return names.get(runner_provider, runner_provider.title())
@@ -184,7 +184,7 @@ class BatchDisplayManager:
         # Add "Now:" indicator if showing current model
         if self._show_current and provider.current_model:
             # Check if it's a Grok model (non-streaming)
-            is_grok = provider.name == "grok"
+            is_grok = provider.name == "xai"
             suffix = " (non-streaming)" if is_grok else ""
             now_str = f"     Now: {provider.current_model}{suffix}"
             return f"{name_col}{symbols_str}{now_str}"

@@ -79,7 +79,7 @@ def extract_input_text(provider: str, request_payload: dict[str, Any]) -> tuple[
                 elif role == "user":
                     user_text = extract_text_from_blocks(content)
         return system_text, user_text
-    if provider == "grok":
+    if provider == "xai":
         messages = request_payload.get("messages", [])
         system_text = ""
         user_text = ""
@@ -107,7 +107,7 @@ def extract_output_text(provider: str, response_payload: dict[str, Any]) -> str:
         return gemini.extract_output_text(response_payload)
     if provider in {"fireworks", "deepseek", "kimi", "qwen", "meta"}:
         return fireworks.extract_output_text(response_payload)
-    if provider == "grok":
+    if provider == "xai":
         return grok.extract_output_text(response_payload)
     return ""
 
@@ -137,7 +137,7 @@ def display_names(provider: str, model: str) -> tuple[str, str]:
             fireworks.display_model_name(model),
             fireworks.display_provider_name(provider),
         )
-    if provider == "grok":
+    if provider == "xai":
         return (
             grok.display_model_name(model),
             grok.display_provider_name(provider),
@@ -158,7 +158,7 @@ def release_date(provider: str, model: str) -> str | None:
         return gemini.MODEL_RELEASE_DATES.get(model)
     if provider in {"fireworks", "deepseek", "kimi", "qwen", "meta"}:
         return fireworks.MODEL_RELEASE_DATES.get(model)
-    if provider == "grok":
+    if provider == "xai":
         return grok.MODEL_RELEASE_DATES.get(model)
     return None
 
