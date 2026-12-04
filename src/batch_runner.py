@@ -12,49 +12,8 @@ import threading
 import time
 from typing import Any, Callable
 
-from src.providers.openai import (
-    SUPPORTED_MODELS as OPENAI_MODELS,
-    display_model_name as openai_display_model_name,
-)
-from src.providers.anthropic import (
-    SUPPORTED_MODELS as ANTHROPIC_MODELS,
-    display_model_name as anthropic_display_model_name,
-)
-from src.providers.gemini import (
-    SUPPORTED_MODELS as GEMINI_MODELS,
-    display_model_name as gemini_display_model_name,
-)
-from src.providers.grok import (
-    SUPPORTED_MODELS as GROK_MODELS,
-    display_model_name as grok_display_model_name,
-)
-from src.providers.fireworks import (
-    CANONICAL_MODELS as FIREWORKS_CANONICAL_MODELS,
-    display_model_name as fireworks_display_model_name,
-    provider_for_model as fireworks_provider_for_model,
-    storage_model_name as fireworks_storage_model_name,
-)
-
-# Models that are currently unreachable (e.g., deprecated by provider, temporarily unavailable).
-# Open-source models may become reachable again if hosted elsewhere; check before each run.
-# Format: (storage_provider, storage_model_name)
-# Include date discovered and context when adding entries.
-UNREACHABLE_MODELS: set[tuple[str, str]] = {
-    ("qwen", "qwen3-vl-235b-thinking"),  # 2026-02: removed from Fireworks serverless
-    ("qwen", "qwen2p5-vl-32b"),  # 2026-02: removed from Fireworks serverless
-    ("xai", "grok-2-vision-1212"),  # 2026-03-21: discovered removed from Grok model list; note that grok 3 is also unlisted but IS reachable in practice
-    ("anthropic", "claude-3-haiku-20240307"),  # 2026-04-25: API errors during fermi run
-    ("kimi", "kimi-k2-instruct-0905"),  # 2026-04-25: API errors during fermi run
-    # 2025-03-09 Google claims that Gemini 3 Pro Preview is unreachable, but in fact it still is.
-}
-from src.runner import (
-    run_openai_puzzle,
-    run_anthropic_puzzle,
-    run_gemini_puzzle,
-    run_grok_puzzle,
-    run_fireworks_puzzle,
-    RunResult,
-)
+from src.models import ModelSpec, unreachable_models
+from src.runner import RunResult, run_puzzle
 from src.display import BatchDisplayManager, aggregate_costs
 
 
@@ -73,16 +32,6 @@ class RunStatus(Enum):
     SKIPPED = "skipped"
 
 
-@dataclass(frozen=True)
-class ModelSpec:
-    """Identifies a unique model to run."""
-
-    provider: str  # Storage provider (openai, anthropic, deepseek, etc.)
-    model: str  # Model ID for storage
-    display_name: str  # Human-readable name
-    runner_provider: str  # Which run_*_puzzle to use (openai, anthropic, gemini, grok, fireworks)
-
-
 @dataclass
 class ModelRunResult:
     """Result of running a single model."""
@@ -92,132 +41,6 @@ class ModelRunResult:
     run_result: RunResult | None = None
     error: str | None = None
     duration_seconds: float = 0.0
-
-
-# Map runner_provider to the appropriate run function
-RUNNER_MAP: dict[str, Callable[..., RunResult]] = {
-    "openai": run_openai_puzzle,
-    "anthropic": run_anthropic_puzzle,
-    "gemini": run_gemini_puzzle,
-    "xai": run_grok_puzzle,
-    "fireworks": run_fireworks_puzzle,
-}
-
-# Default streaming settings per provider
-STREAM_DEFAULTS: dict[str, bool] = {
-    "openai": True,
-    "anthropic": True,
-    "gemini": True,
-    "xai": False,  # Streaming loses usage stats
-    "fireworks": True,
-}
-
-
-def enumerate_all_models(*, include_unreachable: bool = False) -> list[ModelSpec]:
-    """Build a flat list of all (provider, model) pairs across all providers.
-
-    Args:
-        include_unreachable: If True, include models marked as unreachable.
-            Default False filters them out for batch runs.
-    """
-    specs: list[ModelSpec] = []
-
-    # OpenAI
-    for model in sorted(OPENAI_MODELS):
-        specs.append(
-            ModelSpec(
-                provider="openai",
-                model=model,
-                display_name=openai_display_model_name(model),
-                runner_provider="openai",
-            )
-        )
-
-    # Anthropic
-    for model in sorted(ANTHROPIC_MODELS):
-        specs.append(
-            ModelSpec(
-                provider="anthropic",
-                model=model,
-                display_name=anthropic_display_model_name(model),
-                runner_provider="anthropic",
-            )
-        )
-
-    # Gemini
-    for model in sorted(GEMINI_MODELS):
-        specs.append(
-            ModelSpec(
-                provider="gemini",
-                model=model,
-                display_name=gemini_display_model_name(model),
-                runner_provider="gemini",
-            )
-        )
-
-    # xAI (Grok)
-    for model in sorted(GROK_MODELS):
-        specs.append(
-            ModelSpec(
-                provider="xai",
-                model=model,
-                display_name=grok_display_model_name(model),
-                runner_provider="xai",
-            )
-        )
-
-    # Fireworks (DeepSeek, Qwen, Kimi, Meta)
-    for alias in sorted(FIREWORKS_CANONICAL_MODELS.keys()):
-        storage_name = fireworks_storage_model_name(alias)
-        storage_provider = fireworks_provider_for_model(alias)
-        specs.append(
-            ModelSpec(
-                provider=storage_provider,
-                model=storage_name,
-                display_name=fireworks_display_model_name(alias),
-                runner_provider="fireworks",
-            )
-        )
-
-    # Filter out unreachable models unless explicitly requested
-    if not include_unreachable:
-        specs = [s for s in specs if (s.provider, s.model) not in UNREACHABLE_MODELS]
-
-    return specs
-
-
-def get_unreachable_models() -> list[ModelSpec]:
-    """Return list of models that are currently unreachable."""
-    all_specs = enumerate_all_models(include_unreachable=True)
-    return [s for s in all_specs if (s.provider, s.model) in UNREACHABLE_MODELS]
-
-
-def filter_models(
-    all_specs: list[ModelSpec],
-    model_args: list[str] | None,
-    provider_args: list[str] | None,
-) -> list[ModelSpec]:
-    """Filter model specs based on CLI arguments.
-
-    Args:
-        all_specs: Full list of available model specs
-        model_args: List of model names, or ["ALL"] for all models
-        provider_args: Optional list of providers to filter by
-    """
-    specs = all_specs
-
-    # Filter by provider first if specified
-    if provider_args:
-        runner_providers = set(provider_args)
-        specs = [s for s in specs if s.runner_provider in runner_providers]
-
-    # If model_args is None or ["ALL"], return all (filtered by provider)
-    if model_args is None or model_args == ["ALL"]:
-        return specs
-
-    # Otherwise filter to specific models
-    model_set = set(model_args)
-    return [s for s in specs if s.model in model_set or s.display_name in model_set]
 
 
 def find_existing_responses(
@@ -288,14 +111,6 @@ def run_single_model(
         status_callback: Optional callback for status updates
         quiet: If True, suppress streaming output (for parallel modes)
     """
-    runner_fn = RUNNER_MAP.get(spec.runner_provider)
-    if runner_fn is None:
-        return ModelRunResult(
-            spec=spec,
-            status=RunStatus.FAILED,
-            error=f"Unknown runner provider: {spec.runner_provider}",
-        )
-
     # Report started
     if status_callback:
         status_callback(spec, RunStatus.STARTED)
@@ -309,19 +124,15 @@ def run_single_model(
         if status_callback:
             status_callback(spec, RunStatus.RECEIVING)
 
-    stream = STREAM_DEFAULTS.get(spec.runner_provider, True)
     start_time = time.perf_counter()
 
     try:
-        # For fireworks, we pass the storage model name (alias)
-        model_arg = spec.model
-
-        # Always use streaming - it's needed to avoid read timeouts on long responses.
-        # The 'quiet' flag only suppresses console output, not the streaming itself.
-        result = runner_fn(
+        # Streaming follows the provider default (needed to avoid read timeouts on long
+        # responses); `quiet` only suppresses console output.
+        result = run_puzzle(
             puzzle_name=puzzle_name,
-            model=model_arg,
-            stream=stream,
+            model=spec.model,
+            provider=spec.runner_provider,
             quiet=quiet,
             on_first_data=on_first_data,
         )
@@ -575,7 +386,7 @@ def run_batch(
             for name in skipped_models:
                 print(f"  - {name}")
         # Show unreachable models that were excluded
-        unreachable = get_unreachable_models()
+        unreachable = unreachable_models()
         if unreachable:
             print(f"\nNot running {len(unreachable)} models that have some responses (are now unreachable):")
             for spec in unreachable:

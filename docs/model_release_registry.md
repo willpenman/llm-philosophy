@@ -20,7 +20,7 @@ Columns:
 | Anthropic | Claude Haiku 4.5 (`claude-haiku-4-5-20251001`) | 2025-10-15 | no | https://www.anthropic.com/news/claude-haiku-4-5 | Not supported. |
 | Anthropic | Claude Sonnet 4.5 (`claude-sonnet-4-5-20250929`) | 2025-09-29 | no | https://www.anthropic.com/news/claude-sonnet-4-5 | Not supported. |
 | Anthropic | Claude Opus 4.1 (`claude-opus-4-1-20250805`) | 2025-08-05 | no | https://www.anthropic.com/news/claude-opus-4-1 | Not supported. |
-| Anthropic | Claude Opus 4 (`claude-opus-4-20250514`) | 2025-05-22 | yes | https://www.anthropic.com/news/claude-4 | Retirement not sooner than May 14, 2026. |
+| Anthropic | Claude Opus 4 (`claude-opus-4-20250514`) | 2025-05-22 | no (retired 2026-06-15) | https://www.anthropic.com/news/claude-4 | Supported; responses archived. API returns 404 "retired on 2026-06-15". |
 | Anthropic | Claude Sonnet 4 (`claude-sonnet-4-20250514`) | 2025-05-22 | no | https://www.anthropic.com/news/claude-4 | Not supported. |
 | Anthropic | Claude 3.7 Sonnet (`claude-3-7-sonnet-20250219`) | 2025-02-24 | no (retired 2026-02-19) | https://www.anthropic.com/news/claude-3-7-sonnet | Deprecated October 28, 2025. |
 | Anthropic | Claude 3.5 Haiku (`claude-3-5-haiku-20241022`) | 2024-10-22 | deprecated (retiring 2026-02-19) | https://www.anthropic.com/news/3-5-models-and-computer-use | Deprecated December 19, 2025. |
@@ -28,7 +28,7 @@ Columns:
 | Anthropic | Claude 3.5 Sonnet (`claude-3-5-sonnet-20240620`) | 2024-06-20 | no (retired 2025-10-28) | https://www.anthropic.com/news/claude-3-5-sonnet | First 3.5 model. Retired October 28, 2025. |
 | Anthropic | Claude 3 Opus (`claude-3-opus-20240229`) | 2024-03-04 | no (retired 2026-01-05) | https://www.anthropic.com/news/claude-3-family | Claude 3 family launch. Retired January 5, 2026. |
 | Anthropic | Claude 3 Sonnet (`claude-3-sonnet-20240229`) | 2024-03-04 | no (retired 2025-07-21) | https://www.anthropic.com/news/claude-3-family | Claude 3 family launch. Retired July 21, 2025. |
-| Anthropic | Claude 3 Haiku (`claude-3-haiku-20240307`) | 2024-03-13 | yes | https://www.anthropic.com/news/claude-3-haiku | Announcement + API availability. |
+| Anthropic | Claude 3 Haiku (`claude-3-haiku-20240307`) | 2024-03-13 | no (retired 2026-04-20) | https://www.anthropic.com/news/claude-3-haiku | Supported; responses archived. |
 | OpenAI | GPT-5.5 (`gpt-5.5-2026-04-23`) | 2026-04-23 | yes | https://openai.com/index/introducing-gpt-5-5/ | |
 | OpenAI | GPT-Rosalind | 2026-04-16 | no | https://openai.com/index/introducing-gpt-rosalind/ | "for life sciences research," not generally available | 
 | OpenAI | GPT-5.4 (`gpt-5.4-2026-03-05`) | 2026-03-05 | yes | https://openai.com/index/introducing-gpt-5-4/ | Announcement + API availability. |
@@ -41,10 +41,10 @@ Columns:
 | OpenAI | GPT-5.1-Codex (`gpt-5.1-codex`) | 2025-11-13 | yes (Codex) | https://developers.openai.com/codex/changelog | Codex release note. |
 | OpenAI | GPT-5.1-Codex-Mini (`gpt-5.1-codex-mini`) | 2025-11-13 | yes (Codex) | https://developers.openai.com/codex/changelog | Codex release note. |
 | OpenAI | GPT-5.1-Codex-Max (`gpt-5.1-codex-max`) | 2025-11-13 | yes (Codex) | https://developers.openai.com/codex/changelog | Codex release note. |
-| OpenAI | GPT-5 (`gpt-5-2025-08-07`) | 2025-08-07 | yes | https://openai.com/index/introducing-gpt-5/ | Announcement. Supported. |
-| OpenAI | GPT-5 Pro | 2025-08-07 | yes | https://openai.com/index/introducing-gpt-5/ | Pro availability listed in announcement. |
-| OpenAI | GPT-5 mini (`gpt-5-mini`) | 2025-08-07 | yes | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). |
-| OpenAI | GPT-5 nano (`gpt-5-nano`) | 2025-08-07 | yes | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). |
+| OpenAI | GPT-5 (`gpt-5-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5/ | Announcement. Supported. |
+| OpenAI | GPT-5 Pro (`gpt-5-pro-2025-10-06`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5/ | Pro availability listed in announcement; API snapshot 2025-10-06. Supported (added 2026-12-04). |
+| OpenAI | GPT-5 mini (`gpt-5-mini-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported (added 2026-12-04). |
+| OpenAI | GPT-5 nano (`gpt-5-nano-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported (added 2026-12-04). |
 | OpenAI (open weights) | gpt-oss-120b | 2025-08-05 | yes | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. |
 | OpenAI (open weights) | gpt-oss-20b | 2025-08-05 | yes | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. |
 | OpenAI | GPT-5-Codex (`gpt-5-codex`) | 2025-09-15 | yes (Codex) | https://developers.openai.com/codex/changelog | Codex-only release. |
@@ -53,18 +53,18 @@ Columns:
 | OpenAI | GPT-4.1 (`gpt-4.1`) | 2025-04-14 | yes | https://openai.com/index/gpt-4-1/ | API release (4.1, 4.1 mini, 4.1 nano). |
 | OpenAI | GPT-4.1 mini (`gpt-4.1-mini`) | 2025-04-14 | yes | https://openai.com/index/gpt-4-1/ | API release (4.1, 4.1 mini, 4.1 nano). |
 | OpenAI | GPT-4.1 nano (`gpt-4.1-nano`) | 2025-04-14 | yes | https://openai.com/index/gpt-4-1/ | API release (4.1, 4.1 mini, 4.1 nano). |
-| OpenAI | OpenAI o3 (`o3`) | 2025-04-16 | yes | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. |
+| OpenAI | OpenAI o3 (`o3-2025-04-16`) | 2025-04-16 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. Supported. |
 | OpenAI | OpenAI o4-mini (`o4-mini`) | 2025-04-16 | yes | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. |
-| OpenAI | OpenAI o3-pro (`o3-pro`) | 2025-06-10 | yes | https://help.openai.com/en/articles/9624314-model-release-notes | Pro release note. |
+| OpenAI | OpenAI o3-pro (`o3-pro-2025-06-10`) | 2025-06-10 | yes (shutdown 2026-12-11) | https://help.openai.com/en/articles/9624314-model-release-notes | Pro release note. Supported (added 2026-12-04). |
 | OpenAI | OpenAI o3-mini (`o3-mini`) | 2025-01-31 | yes | https://openai.com/index/openai-o3-mini/ | Announcement. |
-| OpenAI | GPT-4o (`gpt-4o-2024-05-13`) | 2024-05-13 | yes | https://openai.com/index/gpt-4o-and-more-tools-to-chatgpt-free/ | Announcement. |
+| OpenAI | GPT-4o (`gpt-4o-2024-05-13`) | 2024-05-13 | no (shut down 2026-10-23) | https://openai.com/index/gpt-4o-and-more-tools-to-chatgpt-free/ | Announcement. Supported; responses archived. |
 | OpenAI | GPT-4o mini (`gpt-4o-mini`) | 2024-07-18 | yes | https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/ | Announcement. |
 | OpenAI | OpenAI o1-preview (`o1-preview`) | 2024-09-12 | deprecated | https://openai.com/index/introducing-openai-o1-preview/ | Preview release. |
 | OpenAI | OpenAI o1-mini (`o1-mini`) | 2024-09-12 | deprecated | https://openai.com/index/openai-o1-mini-advancing-cost-efficient-reasoning/ | Preview release. |
 | OpenAI | OpenAI o1 (`o1-2024-12-17`) | 2024-12-17 | yes | https://openai.com/index/o1-and-new-tools-for-developers/ | Snapshot date in announcement. |
 | OpenAI | OpenAI o1-pro (`o1-pro`) | 2024-12-05 | yes | https://openai.com/index/introducing-chatgpt-pro/ | Pro mode announced with ChatGPT Pro. |
 | OpenAI | GPT-4 Turbo (`gpt-4-turbo`) | 2023-11-06 | yes | https://openai.com/blog/new-models-and-developer-products-announced-at-devday | DevDay launch. |
-| OpenAI | GPT-4 (`gpt-4`) | 2023-03-14 | yes | https://help.openai.com/en/articles/6825453-chatgpt-release-notes | 0314 checkpoint launch; 0613 checkpoint upgrade later in 2023. |
+| OpenAI | GPT-4 (`gpt-4`, `gpt-4-0613`) | 2023-03-14 | no (shut down 2026-10-23) | https://help.openai.com/en/articles/6825453-chatgpt-release-notes | 0314 checkpoint launch; 0613 checkpoint upgrade later in 2023. `gpt-4-0613` supported; responses archived. |
 | OpenAI | GPT-3.5 Turbo (`gpt-3.5-turbo`) | 2023-03-01 | yes | https://openai.com/blog/introducing-chatgpt-and-whisper-apis | ChatGPT API launch with initial 0301 checkpoint, (early 2023, shut down Sept 2024 - note that the updated date of 2024 in the blog post is misleading). Later upgrades: 0613 (mid-2023, shut down Sept 2024), 1106 (late 2023) and 0125 (early 2024). |
 | OpenAI | babbage-002 (`babbage-002`) | 2023-08-22 | deprecated | https://platform.openai.com/docs/models/babbage-002 | Release date supplied by maintainer. |
 | OpenAI | ChatGPT (GPT-3.5) | 2022-11-30 | no | https://openai.com/hu-HU/index/chatgpt/ | Research preview launch. Not an API model. |
@@ -98,10 +98,10 @@ Columns:
 | xAI | Grok 1 | 2023-11-04 | no (deprecated) | https://console.x.ai | Deprecated in xAI console (user-verified). |
 | DeepSeek | DeepSeek V4 Pro | 2026-04-24 | yes | https://api-docs.deepseek.com/news/news260424 | |
 | DeepSeek | DeepSeek V4 Flash | 2026-04-24 | yes | https://api-docs.deepseek.com/news/news260424 | |
-| DeepSeek | DeepSeek V3.2 (`deepseek-v3p2`) | 2025-12-01 | yes | https://api-docs.deepseek.com/news/news251201 | Open-source release announcement. |
+| DeepSeek | DeepSeek V3.2 (`deepseek-v3p2`) | 2025-12-01 | yes (open weights) | https://api-docs.deepseek.com/news/news251201 | Open-source release announcement. Supported; off Fireworks serverless as of 2026-12-04. |
 | DeepSeek | DeepSeek V3.2-Speciale | 2025-12-01 | no | https://api-docs.deepseek.com/news/news251201 | Advanced reasoning variant. Not supported. |
 | DeepSeek | DeepSeek V3.2-Exp | 2025-09-29 | no (deprecated) | https://api-docs.deepseek.com/news/news250929 | Experimental. Superseded by V3.2. |
-| DeepSeek | DeepSeek V3.1 | 2025-08-21 | no | https://huggingface.co/deepseek-ai/DeepSeek-V3.1 | Hybrid V3+R1 model. Not supported. |
+| DeepSeek | DeepSeek V3.1 (`deepseek-v3p1`) | 2025-08-21 | yes (open weights) | https://huggingface.co/deepseek-ai/DeepSeek-V3.1 | Hybrid V3+R1 model. Supported; off Fireworks serverless as of 2026-12-04. |
 | DeepSeek | DeepSeek R1-0528 (`deepseek-reasoner`) | 2025-05-28 | no | https://api-docs.deepseek.com/updates/ | Updated R1 with function calling. Not supported. |
 | DeepSeek | DeepSeek V3-0324 (`deepseek-v3-0324`) | 2025-03-24 | yes | https://api-docs.deepseek.com/updates/ | MIT License release. Supported via Fireworks serverless. |
 | DeepSeek | DeepSeek R1 | 2025-01-20 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
@@ -112,7 +112,7 @@ Columns:
 | DeepSeek | DeepSeek LLM | 2023-12 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | DeepSeek | DeepSeek Coder | 2023-11 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Moonshot AI | Kimi K2.6 | 2026-04-20 | yes | https://huggingface.co/moonshotai/Kimi-K2.6 | |
-| Moonshot AI | Kimi K2.5 | 2026-01-27 | yes | https://techcrunch.com/2026/01/27/chinas-moonshot-releases-a-new-open-source-model-kimi-k2-5-and-a-coding-agent/ | Open-source K2.5 release. Not supported. |
+| Moonshot AI | Kimi K2.5 (`kimi-k2p5`) | 2026-01-27 | yes (open weights) | https://techcrunch.com/2026/01/27/chinas-moonshot-releases-a-new-open-source-model-kimi-k2-5-and-a-coding-agent/ | Open-source K2.5 release. Supported; off Fireworks serverless as of 2026-12-04. |
 | Moonshot AI | Kimi K2 Thinking (`kimi-k2-thinking`) | 2025-11-06 | no | https://platform.moonshot.ai/blog/posts/changelog | K2 Think release on Kimi Open Platform. Not supported. |
 | Moonshot AI | Kimi K2 (`kimi-k2-instruct-0905`) | 2025-09-05 | yes | https://huggingface.co/moonshotai/Kimi-K2-Instruct-0905 | K2 Instruct release on HuggingFace. Supported. |
 | Moonshot AI | Kimi K2 (`kimi-k2-0711-preview`) | 2025-07-11 | preview | https://platform.moonshot.ai/blog/posts/changelog | K2 preview release on Kimi Open Platform. Not supported. |
@@ -120,7 +120,7 @@ Columns:
 | Moonshot AI | Kimi (chatbot) | 2023-10 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Meta (open weights) | Llama 4 Scout | 2025-04-05 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Meta (open weights) | Llama 4 Maverick | 2025-04-05 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Meta (open weights) | Llama 3.3 70B | 2024-12-06 | yes | https://techcommunity.microsoft.com/blog/machinelearningblog/microsoft-azure-ai-foundry-welcomes-meta-llama-3-3-70b-model/4355199 | Not supported. |
+| Meta (open weights) | Llama 3.3 70B (`llama-v3p3-70b-instruct`) | 2024-12-06 | yes | https://techcommunity.microsoft.com/blog/machinelearningblog/microsoft-azure-ai-foundry-welcomes-meta-llama-3-3-70b-model/4355199 | Supported; off Fireworks serverless as of 2026-12-04. |
 | Meta (open weights) | Llama 3.2 | 2024-09-25 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Meta (open weights) | Llama 3.1 | 2024-07-23 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Meta (open weights) | Llama 3 | 2024-04-18 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |

@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
+from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
 
 
 DEFAULT_BASE_URL = "https://api.x.ai/v1/chat/completions"
@@ -379,3 +380,92 @@ def create_chat_completion(
         payload=response_payload,
         output_text=extract_output_text(response_payload),
     )
+
+
+class XAIAdapter(ProviderAdapter):
+    name = "xai"
+    # Non-streaming by default: xAI streaming responses omit usage stats.
+    default_stream = False
+
+    def models(self) -> list[str]:
+        return sorted(SUPPORTED_MODELS)
+
+    def supports(self, model: str) -> bool:
+        return model in SUPPORTED_MODELS
+
+    def display_model(self, model: str) -> str:
+        return display_model_name(model)
+
+    def display_provider(self, storage_provider: str) -> str:
+        return display_provider_name(storage_provider)
+
+    def release_date(self, model: str) -> str | None:
+        return MODEL_RELEASE_DATES.get(model)
+
+    def max_output_tokens(self, model: str) -> int | None:
+        return MODEL_DEFAULTS.get(model, {}).get("max_output_tokens")
+
+    def supports_reasoning(self, model: str) -> bool:
+        return supports_reasoning(model)
+
+    def require_api_key(self) -> str:
+        return require_api_key()
+
+    def build_request(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str,
+        options: RunOptions,
+        stream: bool,
+    ) -> dict[str, Any]:
+        return build_chat_completion_request(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=model,
+            max_output_tokens=options.max_output_tokens,
+            temperature=options.temperature,
+            top_p=options.top_p,
+            stream=stream,
+        )
+
+    def send(
+        self,
+        request: dict[str, Any],
+        *,
+        api_key: str,
+        stream: bool,
+        progress: Callable[[int], None] | None = None,
+        sse_event_path: Path | None = None,
+    ) -> SendResult:
+        chunks: list[str] = []
+        payload = send_chat_completion_request(
+            request,
+            api_key=api_key,
+            progress_callback=progress if stream else None,
+            stream_text_callback=chunks.append if stream else None,
+            sse_event_path=sse_event_path,
+        )
+        text = extract_output_text(payload)
+        if stream and chunks and not text:
+            text = "".join(chunks)
+        return SendResult(payload=payload, output_text=text)
+
+    def input_text(self, request: dict[str, Any]) -> tuple[str, str]:
+        return chat_messages_input_text(request)
+
+    def output_text(self, payload: dict[str, Any]) -> str:
+        return extract_output_text(payload)
+
+    def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
+        return extract_usage_breakdown(payload)
+
+    def cost(self, payload: dict[str, Any], model: str) -> CostBreakdown | None:
+        return calculate_cost_breakdown(payload, model=model)
+
+    def price_schedule(self, model: str) -> dict[str, Any] | None:
+        return price_schedule_for_model(model)
+
+
+ADAPTER = XAIAdapter()

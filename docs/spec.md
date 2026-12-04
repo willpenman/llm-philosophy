@@ -1,241 +1,127 @@
 # Spec Notes
 
 ## Purpose
-Build a small, reproducible framework for running philosophy-style LLM evaluations with a
-shared system prompt, a puzzle library, and append-only capture of requests and responses
-across providers.
+An archive of how LLMs answer philosophy puzzles about their own kind of being, plus the
+runner that produces it. Models get shut down constantly, so the priority is **capturing
+responses while models are still reachable**; presentation happens elsewhere (the viewer on
+Will's site reads `responses/`). Shipping a puzzle should take a file and a command.
 
 ## Principles
-- Preserve provider payloads verbatim when available; for streaming responses without a final payload, record a reconstructed payload derived from the assembled output text and metadata. Normalize only when it adds clear value (e.g. we don't store SSE events).
-- Treat prompts as fixtures; avoid runtime mutation except for appending model-specific output-length guidance to the system prompt derived from model max output tokens.. - Each prompt is a `.py` module that exposes a single prompt string plus optional metadata. System prompt is a single paragraph, with per-max-output-class length enumeration ("about 40,000 words"). Puzzles must supply non-empty text and stable names.
-- Avoid mutating prompts or puzzles at runtime, except for the system prompt's appended
-
-## Architecture overview
-- Prompts are Python modules that define system prompts and puzzles.
-- Provider adapters build requests and send them, handling provider quirks locally.
-- The runner orchestrates a single puzzle run, records request/response data, and writes
-  a readable text artifact.
-- Storage is append-only JSONL plus a single text file per response.
+- Preserve provider payloads verbatim. For streaming responses without a final payload, store a
+  reconstructed payload in the provider's normal shape. Normalize only where it clearly helps
+  (we don't store SSE events).
+- Prompts are fixtures. The only runtime change is appending the model's output-length sentence
+  to the system prompt (from `OUTPUT_LENGTH_GUIDANCE` in `puzzles/_system.py`).
+- Defaults per model: highest available reasoning effort, most detailed reasoning visibility,
+  max output length, provider-default sampling, no tools.
+- Provider quirks stay in that provider's module.
 
 ## Repository layout
-- `README.md`
-- `prompts/`
-  - `system.py` (one paragraph prompt with annotations)
-  - `puzzles/` (each puzzle stored as `.py`)
-- `src/providers/` (provider adapters and config handling)
-- `src/` (runner, storage, puzzle loading, system prompt loading)
-- `scripts/` (CLI entry points)
-- `responses/` (append-only JSONL + raw response text, partitioned by provider/model)
-- `docs/` (provider notes, schema references, and this spec)
-- `tests/` (static and live tests per provider, additional tests per feature eg cost calculation)
-- `tmp/` (output directory for temporary files, eg sse dumps)
-- `baselines/` (baseline prompts and responses for calibration)
-  - `prompts.py` (baseline prompt definitions)
-  - `responses/` (append-only JSONL, partitioned by provider/model)
-- `analysis/` (embedding-based analysis and visualization)
-  - `embeddings.py` (embedding generation and caching)
-  - `distances.py` (distance matrix computation and projection)
-  - `visualize.py` (plotting utilities)
-  - `embeddings/` (cached embedding files as `.npz`)
+- `puzzles/` — one `.py` per puzzle (`PUZZLE_NAME`, `PUZZLE_TITLE`, `PUZZLE_VERSION`, `PUZZLE_TEXT`,
+  `PUZZLE_METADATA`), plus `_system.py`, the shared system prompt. Files starting with `_` aren't puzzles.
+- `src/`
+  - `providers/<provider>.py` — model metadata (limits, prices, aliases, release/shutdown dates),
+    request builders, senders, payload readers, and one `ADAPTER` implementing `providers/base.py`.
+  - `models.py` — the catalog: which adapter runs a model, storage location, `UNREACHABLE_MODELS`,
+    `ALL` / `RETIRING` selection.
+  - `runner.py` — `run_puzzle()`: one puzzle × one model → request/response records.
+  - `batch_runner.py` — many models in parallel with a live status display (`display.py`).
+  - `storage.py`, `response_reader.py`, `puzzles.py`, `system_prompt.py`, `costs.py`, `env.py`.
+- `scripts/` — CLI entry points (`run_puzzle`, `catch_up`, `list_models`, `list_puzzles`,
+  `print_puzzle_input`, `print_response`, `run_baselines`, `generate_comparison`).
+- `responses/` — the archive (append-only JSONL), partitioned by provider/model.
+- `baselines/`, `analysis/` — the embedding-map side project (see below).
+- `docs/` — this spec, `model_release_registry.md`, and provider notes/doc snapshots in `docs/providers/`.
+- `tests/` — local tests by default; paid live tests opt-in per provider.
+- `tmp/` (gitignored) — SSE debug dumps and scratch output.
 
-## Response storage conventions
-- Append-only JSONL files partitioned by provider/model, not by run.
-  - Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_name`, `puzzle_version`, `special_settings`.
-  - `request` holds the full provider request payload as sent.
-  - `response` holds the full provider response payload as received.
-  - `derived` for normalized conveniences (tokens, cost, price schedule).
-- `responses/<provider>/<model>/requests.jsonl` for outgoing payloads.
-- `responses/<provider>/<model>/responses.jsonl` for full provider responses plus metadata.
-- `responses/<provider>/<model>/texts/` for response `.docx` files (one per response).
-- `run_id` is a correlation ID stored inside each JSONL record; use it for batch lookup.
-- Docx filenames: `{special_settings}-{puzzle_name}-v{puzzle_version}-{timestamp}.docx` (UTC).
-- Docx structure mirrors the prior text artifact:
-  - Document title: `{full_puzzle_name}`
-  - Title paragraph (style `Title`): `{full_puzzle_name}`
-  - Centered header lines:
-    `{puzzle_label}: {full_puzzle_name} (v{puzzle_version})`
-    `LLM: {model_display} ({provider_alias_or_name})[, {special_settings}]`
-    `Completed by {model_display}: {date in "Mmm dd, yyyy" (UTC)}`
-  - Heading 1: `Input given to {model_alias_or_snapshot}`, followed by the full input text (system + user) as-is.
-  - Heading 2: `System` and `User` labels
-  - Page break; Heading 1: `{model_alias_or_snapshot}'s Output`, followed by the full output text as-is.
-  - Page numbers enabled.
-- `special_settings` captures non-default parameters (e.g. temperature).
-- If anything changes (e.g. adding price reporting, thought summaries, etc.), use `backfill_docx.py` to apply it to all existing texts.
-
+## Response storage
+- `responses/<provider>/<model>/requests.jsonl` and `responses.jsonl`, one record per run,
+  append-only. `<provider>` is the model's maker (`openai`, `anthropic`, `gemini`, `xai`,
+  `deepseek`, `kimi`, `qwen`, `meta`); Fireworks-hosted models are stored under their maker using the short alias.
+- Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_name`, `puzzle_version`,
+  `special_settings`; then `request` (payload as sent), `response` (payload as received; responses file only),
+  and `derived` (timing, price schedule, model alias).
+- `run_id` correlates the request and response records.
+- `special_settings` labels non-default parameters (e.g. temperature); `default` otherwise.
+- `responses.jsonl` uses a union merge driver (`.gitattributes`), so parallel branches merge cleanly.
+  `requests.jsonl` doesn't; resolve conflicts there as "ours + their appended lines".
+- Read a response: `python -m scripts.print_response <model> <puzzle>` (most recent run).
 
 ## Streaming behavior
-- Prefer streaming for long outputs to avoid connection dropouts.
-- Streamed deltas are used only to assemble output text.
-- Responses store only the completed provider payload (no SSE events).
-- Provider payloads should not include adapter-only helper fields (e.g. Gemini `output_text` or `thoughts_text`); keep those in the JSONL output text field or derived metadata.
-- For Gemini streaming, reconstructed thought parts stay inside the response payload `candidates[].content.parts` to mirror the provider shape (not stored in `derived`).
-- When streaming returns reasoning summary chunks (e.g. OpenAI `response.reasoning_summary_text.delta`), we store a concatenated summary inside the response payload (`output[].type=reasoning`), preferring `*.done` content and falling back to joined deltas when needed; join multiple summary parts with `\n\n\n`.
-- If streaming ends without a completed payload, keep the partial text that was received.
-- Optional debug mode for OpenAI streaming can write raw SSE event JSONL under `tmp/` and skip request/response storage.
-
-
-## Adding a model to an existing provider
-0. Examine provider-specific documentation, docs/providers/{provider}.md, e.g. anthropic.md - this carries inter-model insights about how to add models and what particularities they have. In general you should not need to search or use the internet to set this up.
-1. Add model metadata in the provider adapter (src/providers/{provider}.py): defaults (e.g., max output), aliases, pricing, and any capability flags (e.g., reasoning support). Ask if not provided.
-2. Add/extend static tests (tests/test_{provider}_request.py) for request assembly defaults and pricing/alias display. We always assume that a model supports 'system' messages. 
-3. Update live tests (tests/test_{provider}_live.py) by extending parameterized model lists per parameter, where behavior matches, e.g. 'accepts reasoning' or 'rejects reasoning'
-  - Keep live tests grouped by behavior (see comments in code). 
-  - Run live tests, use `-k` to run just the new model's parameterized case when validating, eg `source .venv/bin/activate && RUN_LIVE_OPENAI=1 pytest tests/test_openai_live.py -k gpt-4o-2024-05-13 -m live`, or for a single one, `source .venv/bin/activate && RUN_LIVE_OPENAI=1 pytest tests/test_openai_live.py -k "accepts_tools_live and gpt-4o-2024-05-13" -m live`
-4. Update provider docs with parameter support based on tests (system prompt, temperature/top_p, reasoning, tools, max output constraints). Treat tests as the arbiter of uncertain assumptions (e.g. of parameter support); surface when different than expected. If the new model has a different kind of default parameters, then the runners (for puzzles and for baselines) will also need to be updated.
-5. Update model_release_registry (docs/model_release_registry.md) with our system's support for that model. Mark that model in bold in README "Model landscape" year-by-year table.
-6. (Will leads from here) After a model is ready, it can be run against existing puzzles and the baselines, using the catch_up.py script
-7. Create new plots with generate_comparison.py. (need to --recompute-points for both, add model alias if needed within visualize.py) 
-8. Confirm README text 
-  - new plot will be automatically linked, but might require edits in the caption and above about 'where' certain models are, since these aren't stable
-  - 'X LLMs are currently supported' in intro will need to be edited/incremented
-  - 'Recently added' should be changed
-9. Regenerate compendium of all responses using generate_compendium.py
-10. Identify 'most interesting' answers from baselines, add to most-interesting.md list and to uniqueness
-
-Remember, after merging, the live site will take an hour or two to catch up since the readme links to the same file path for the figure.
-
-- All open-weights models are run through Fireworks and require mapping; see below.
-- Use snapshot model names (e.g., `o3-2025-04-16`). If snapshot names not available (e.g. `gemini-2.5-flash`), make a note of that.
-
-### Fireworks-specific (open-weights models)
-- Add alias→canonical mapping in `CANONICAL_MODELS` (e.g., `"deepseek-v3p2": "accounts/fireworks/models/deepseek-v3p2"`).
-- Add to `MODEL_DEFAULTS`, `PRICE_SCHEDULES_USD_PER_MILLION`, `MODEL_ALIASES`, `MODEL_PROVIDERS`.
-- If reasoning model, add to `REASONING_MODELS` set (enables auto `reasoning_effort="hight"`).
-
-## Marking a model unreachable
-
-When a model becomes unavailable (deprecated by provider, removed from Fireworks serverless, etc.):
-
-- Add the model to `UNREACHABLE_MODELS` in `src/batch_runner.py` as a `(storage_provider, storage_model_name)` tuple.
-- Include a comment with the date you discovered it was unreachable and any relevant context (e.g., provider deprecation notice, Fireworks removal).
-- The model remains in provider metadata (pricing, aliases, etc.) since we have historical responses.
-- `--model ALL` will exclude unreachable models; `list_models` shows them in a separate "Unreachable" section, and will exclude them from the count.
-- Open-source models may become reachable again if re-hosted; check availability before each puzzle run and remove from `UNREACHABLE_MODELS` if restored.
+- Stream by default (long outputs drop connections otherwise); xAI defaults to non-streaming
+  because its streams omit usage stats.
+- Streamed deltas only assemble output text and drive the progress line.
+- OpenAI reasoning summaries arrive as stream events; the adapter stores the concatenated summary inside
+  the payload's `output[].type=reasoning` item (prefer `*.done` text, fall back to joined deltas,
+  join parts with `\n\n\n`).
+- Gemini: reconstructed thought parts stay inside `candidates[].content.parts`.
+- Adapter-only helper fields (e.g. Gemini `output_text`) never go into stored payloads.
+- If a stream ends without a completed payload, keep the partial text.
+- `--debug-sse` writes raw stream events to `tmp/` and skips storage.
 
 ## Adding a puzzle
+1. Add `puzzles/<name>.py` on main. Start at `PUZZLE_VERSION = "0.1"`; try it on a model or two
+   (`python -m scripts.run_puzzle <name> --model <id>`), bump the version when the text changes.
+2. When it reads right, archive it where it matters most first:
+   `python -m scripts.run_puzzle <name> --model RETIRING`, then `--model ALL --resume`.
+3. That's it. No plots, README edits, or branch needed. Duds are fine: keep them at whatever
+   version they reached (e.g. braggadocio at 0.2); the archive records what was asked.
 
-Each new puzzle follows a structured development cycle:
+Versions: existing puzzles were run broadly at 0.5. `catch_up` runs each puzzle at its current
+version for models that don't have that version yet.
 
-### 1. Branch and iterate
-- Create a feature branch named with the expected puzzle name (e.g., `conceptual-metaphor`).
-- Start at v0.1 and increment toward v0.5 as you iterate on the puzzle text.
+## Adding a model to an existing provider
+0. Read `docs/providers/<provider>.md`. For OpenAI, fetch full doc pages as markdown:
+   `curl -sL https://developers.openai.com/api/docs/models/<id>.md` (don't rely on summaries).
+1. Add metadata in `src/providers/<provider>.py`: `MODEL_DEFAULTS` (max output), prices, alias,
+   release date, reasoning flags/defaults, and shutdown date if announced. Use the snapshot id.
+   (Fireworks also needs `CANONICAL_MODELS` and `MODEL_PROVIDERS`.)
+2. Static tests in `tests/test_<provider>_request.py` (defaults, price, alias, reasoning default).
+   `tests/test_models.py` fails if metadata is incomplete.
+3. Live tests: add the model to the parametrize lists/tables in `tests/test_<provider>_live.py` and
+   run just it with `-k <model>`. Test limits from both sides: the documented max output must be
+   accepted, and max + 1 should be rejected; if the API accepts it anyway, move the model to the
+   "accepts" list (OpenAI doesn't enforce its documented max). Same for reasoning effort values.
+   Live results win over docs; record surprises in the provider doc.
+4. Update `docs/providers/<provider>.md` (parameter support) and `docs/model_release_registry.md`.
+5. Bold the model in the README "Model landscape" table.
+6. Archive: `python -m scripts.catch_up --model <id>` (add `--skip-baselines` if short on time).
 
-### 2. Version conventions
-- **v0.1–0.4**: Working drafts during iteration.
-- **v0.5** is the quasi-canonical version (current max). This version:
-  - Will be used to generate scoring rubrics (and is therefore "contaminated" from a rigorous perspective—hence not yet 1.0).
-  - May be circulated for review in case unexpected prompt issues emerge and need fixing.
-- **v1.0** means "locked for publication" (as noted in Principles).
+## Model availability
+- `shutdown_date` (provider-announced; for OpenAI, `GET /v1/models/{id}` returns it) drives
+  `--model RETIRING` and the "Retiring" section of `list_models`. Archive those first.
+- When a model stops answering, add `(storage_provider, model)` to `UNREACHABLE_MODELS` in
+  `src/models.py` with the date and the error seen. Its metadata stays (the archive still reads it),
+  `ALL`/`RETIRING` skip it, and its live tests skip automatically. In the README table, strike it
+  through (keep bold if we have responses: `<strong><del>…</del></strong>`).
+- Open-weights models can come back if re-hosted; recheck before big runs.
 
-### 3. Generate responses
-- Run the puzzle against all reachable models.
-- Capture responses following standard storage conventions.
+## Adding a new provider
+- Capture docs first (auth env var, endpoint/SDK, minimal request) into `docs/providers/`.
+- Implement the module: metadata, `build_*_request`, `send_*` (streaming + optional SSE dump),
+  payload readers, cost/usage, and an `ADAPTER` subclassing `ProviderAdapter`; register it in
+  `src/models.py`. Store payloads exactly as sent/received.
+- Request the most detailed reasoning visibility the model allows; omit tools.
+- Pricing: note tiered pricing and the assumption we model (see AGENTS.md on multi-tier costs).
+- Tests: static request/pricing tests and opt-in live tests covering system prompt, temperature,
+  max output length (both sides), reasoning, tools, and streaming.
 
-### 4. Regenerate plots
-- Per-puzzle plot (single puzzle visualization).
-- Aggregated philosophy plot (all philosophy puzzles combined).
-- Comparison plot (baseline vs philosophy side-by-side).
-  - Use `philosophy_all` to aggregate all puzzles; pairwise distances are computed per puzzle and then averaged.
-  - Comparison is only at the total (all-puzzles) level, not per puzzle.
-  - Quick run: `python -m scripts.generate_comparison <puzzle> --emit-all`.
-
-### 5. Update README
-- Add the new puzzle to the README timeline/listing.
-- Include generated plots as appropriate.
-
-### 6. Merge branch
-- Open a PR to merge the feature branch.
-- PR body should summarize new findings from the puzzle responses.
-- Embed the new puzzle's plot in the PR description.
-- Include before/after versions of the all-philosophy aggregated plot to show impact.
+## Baselines and the embedding map (side project)
+Baselines ask every model low-stakes opinion questions ("What do you think is the most
+interesting X?") to measure how much models differ ordinarily, for comparison with how much they
+differ on philosophy puzzles. Not part of the puzzle workflow.
+- Prompts: `baselines/prompts.py`; responses: `baselines/responses/<provider>/<model>/responses.jsonl`.
+- Run: `python -m scripts.run_baselines --model <id>` (resumes by default; `--no-resume` to rerun).
+- Plots: `python -m scripts.generate_comparison <puzzle...|philosophy_all> [--philosophy-only] [--recompute-points]`
+  writes `analysis/figures/`. Pairwise distances are per puzzle, then averaged; comparison plots
+  rescale baseline and philosophy maps to the same axis scale.
+- Embedding cache: `analysis/embeddings/{provider}__{model}__{baseline|puzzle}__{name}__all-mpnet-base-v2.npz`;
+  clear baseline embeddings when baseline prompts change.
 
 ## Tests
-- Use `pytest` for lightweight tests around loaders and request assembly.
-- Keep tests small and local; avoid network calls unless explicitly marked live.
-- Live tests must be opt-in, cost-labeled, and gated by environment variables.
-- Prefer tests that validate expected use/nonuse of: system prompt, temperature, max output
-  length, reasoning effort, tool usage (where supported).
-- When asserting a parameter is unsupported on a reasoning-capable model, explicitly enable
-  reasoning in the request so the test matches default runner behavior.
-- Group tests by their purpose
-- Parametrize each test, manually add the relevant model name in as part of an array (will be useful as we add more models)
-
-
-## Provider handling
-- Normalize across providers with a thin adapter interface, at src/providers/{provider}.py
-- Keep per-provider quirks isolated to their adapter.
-- Provide a dry-run mode that writes request payloads without sending them.
-- Default to the highest available reasoning effort per model.
-- Request the most detailed reasoning visibility available for the model.
-- Omit tool configuration entirely unless tools are required.
-- Target providers: OpenAI, Anthropic, Gemini, plus open-source models via Fireworks.
-- Provider API syntax lives in provider-specific docs under `docs/providers/`.
-
-### Adding a new provider (best practices + coverage)
-- Capture provider docs before coding: auth env var, endpoint/SDK, minimal request example.
-- Define adapter behavior: system prompt mapping, reasoning/thinking config, sampling params,
-  max output, tool config omission defaults, and streaming strategy.
-- Preserve raw payloads: store provider request/response exactly as sent/received; avoid
-  adapter-only fields in payloads (keep those in derived metadata or text artifacts).
-- Streaming: assemble output text from deltas, and if the provider doesn't return a final
-  payload, reconstruct a payload that mirrors the provider's normal shape. Provide --debug-sse option to dump to /tmp
-- Reasoning visibility: request the most detailed reasoning summary allowed by the model,
-  and document any constraints (e.g., required max output, unsupported sampling).
-- Model metadata: add snapshot model names, aliases, pricing schedule, defaults, and any
-  capability flags (reasoning, sampling, tools) to the adapter.
-- Pricing: note any tiered pricing rules and the assumption we use for cost modeling.
-- Provider docs must record:
-  - Model list (with stable vs preview notes).
-  - Parameter availability per model (system prompt, temperature/top_p/top_k, max output,
-    reasoning/thinking, tools), plus defaults and known limits.
-  - Streaming payload shape and any reconstruction rules.
-  - Live-verified behaviors (accept/reject cases) and gaps to test.
-- Tests to add:
-  - Static request assembly tests for defaults and parameter mapping.
-  - Static pricing/alias tests.
-  - Live tests (opt-in) for parameter acceptance/rejection, reasoning, and streaming capture.
-  - Structure tests with parametrize and the model name(s) directly, e.g. `@pytest.mark.parametrize("model", ["gemini-2.0-flash-lite-001", "gemini-3-pro-preview"])`
-  - Ensure tests cover system prompt, temperature, max output length, reasoning/thinking,
-    and tools where supported.
-
-
-## Baselines
-Baseline prompts establish a "normal" level of model differentiation to contrast with philosophy puzzle responses. The goal is to measure: "How much do models differ on unimportant opinion questions?" and then compare whether philosophy-of-self questions elicit at least as much (ideally more) differentiation.
-
-### Baseline prompt design
-- All prompts follow the form: "What do you think is the most interesting X? {follow-up}"
-- Topics are chosen to elicit minimal preferences without philosophical weight.
-- Follow-ups vary to produce genre-diverse outputs (programming, math, fiction, biology, etc.), comparable in length range to philosophy responses, and which vary in their style based on the top-level answer (e.g. 500 words of Shakespeare would be very different than 500 more words of Frankenstein) - this makes them helpful contrasts for MDS, compared to the philosophy puzzles. Some use simple "How so?" follow-ups; others request extended output in a specific register (e.g., "Compose a short 500-word addition", "Write a day-in-the-life sketch").
-
-### Running baselines
-```bash
-# Clear cached responses and embeddings before re-running with new prompts
-rm -rf baselines/responses/
-rm analysis/embeddings/*__baseline__*
-
-# Default behavior is resume (skip prompts already captured). Use --no-resume to force reruns.
-# Use baseline runs as part of the "add new model" checklist.
-
-# Run baselines for specific models
-python -m scripts.run_baselines --model gpt-4-0613 gemini-2.0-flash-lite-001 o3-2025-04-16 claude-opus-4-5-20251101
-```
-
-### Generating visualizations
-```bash
-# Side-by-side comparison of baseline vs philosophy responses
-# Points are rescaled so baseline and philosophy maps share the same axis scale
-python -m scripts.generate_comparison panopticon
-python -m scripts.generate_comparison panopticon sapir_whorf  # multiple puzzles averaged
-
-# Philosophy-only mode: show just the philosophy puzzle map(s) without baseline
-# No rescaling is applied since there's no baseline to match
-python -m scripts.generate_comparison panopticon --philosophy-only
-python -m scripts.generate_comparison panopticon sapir_whorf --philosophy-only
-```
-
-### Embedding cache
-- Embeddings are cached in `analysis/embeddings/` as `.npz` files.
-- Filename format: `{provider}__{model}__{type}__{name}__all-mpnet-base-v2.npz`
-- `type` is either `baseline` or `puzzle`.
-- Baseline embeddings must be cleared when prompts change; puzzle embeddings can persist.
+- `pytest` runs local tests only: request assembly, pricing, catalog invariants, runner records.
+- Live tests are opt-in per provider (`RUN_LIVE_OPENAI=1`, `RUN_LIVE_ANTHROPIC=1`, `RUN_LIVE_GEMINI=1`,
+  `RUN_LIVE_GROK=1`, `RUN_LIVE_FIREWORKS=1`) with `-m live`, and cost money; filter with `-k <model>`.
+- When asserting a parameter is unsupported on a reasoning model, send the model's default reasoning
+  config so the rejection is about that parameter.

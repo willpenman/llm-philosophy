@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
+from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
 
 
 MODEL_ALIASES: dict[str, str] = {
@@ -364,3 +365,124 @@ def create_response(
         stream=stream,
         sse_event_path=sse_event_path,
     )
+
+
+def _format_setting(name: str, value: float | int | str) -> str:
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return f"{name}-{value}"
+
+
+class GeminiAdapter(ProviderAdapter):
+    name = "gemini"
+
+    def models(self) -> list[str]:
+        return sorted(SUPPORTED_MODELS)
+
+    def supports(self, model: str) -> bool:
+        return model in SUPPORTED_MODELS
+
+    def display_model(self, model: str) -> str:
+        return display_model_name(model)
+
+    def display_provider(self, storage_provider: str) -> str:
+        return display_provider_name(storage_provider)
+
+    def release_date(self, model: str) -> str | None:
+        return MODEL_RELEASE_DATES.get(model)
+
+    def max_output_tokens(self, model: str) -> int | None:
+        return MODEL_DEFAULTS.get(model, {}).get("max_output_tokens")
+
+    def supports_reasoning(self, model: str) -> bool:
+        return supports_reasoning(model)
+
+    def require_api_key(self) -> str:
+        return require_api_key()
+
+    def build_request(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str,
+        options: RunOptions,
+        stream: bool,
+    ) -> dict[str, Any]:
+        thinking_config = options.reasoning
+        if thinking_config is None and supports_reasoning(model):
+            thinking_config = default_thinking_config_for_model(model)
+        return build_generate_content_request(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=model,
+            max_output_tokens=options.max_output_tokens,
+            temperature=options.temperature,
+            top_p=options.top_p,
+            top_k=options.top_k,
+            thinking_config=thinking_config,
+        )
+
+    def request_max_tokens(self, request: dict[str, Any]) -> int | None:
+        config = request.get("config")
+        value = config.get("max_output_tokens") if isinstance(config, dict) else None
+        return value if isinstance(value, int) else None
+
+    def send(
+        self,
+        request: dict[str, Any],
+        *,
+        api_key: str,
+        stream: bool,
+        progress: Callable[[int], None] | None = None,
+        sse_event_path: Path | None = None,
+    ) -> SendResult:
+        streamed = {"chars": 0}
+
+        def on_text(delta: str) -> None:
+            streamed["chars"] += len(delta)
+            if progress is not None:
+                progress(streamed["chars"])
+
+        response = send_generate_content_request(
+            request,
+            api_key=api_key,
+            stream=stream,
+            stream_text_callback=on_text if stream else None,
+            sse_event_path=sse_event_path,
+        )
+        return SendResult(payload=response.payload, output_text=response.output_text)
+
+    def special_settings(self, options: RunOptions, model: str) -> str | None:
+        settings: list[str] = []
+        if options.temperature is not None:
+            default_temp = default_temperature_for_model(model)
+            if default_temp is None or options.temperature != default_temp:
+                settings.append(_format_setting("temperature", options.temperature))
+        if options.top_p is not None:
+            settings.append(_format_setting("top_p", options.top_p))
+        if options.top_k is not None:
+            settings.append(_format_setting("top_k", options.top_k))
+        return ",".join(settings) or None
+
+    def input_text(self, request: dict[str, Any]) -> tuple[str, str]:
+        config = request.get("config")
+        system_text = (
+            text_from_blocks(config.get("system_instruction")) if isinstance(config, dict) else ""
+        )
+        return system_text, text_from_blocks(request.get("contents"))
+
+    def output_text(self, payload: dict[str, Any]) -> str:
+        return extract_output_text(payload)
+
+    def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
+        return extract_usage_breakdown(payload)
+
+    def cost(self, payload: dict[str, Any], model: str) -> CostBreakdown | None:
+        return calculate_cost_breakdown(payload, model=model)
+
+    def price_schedule(self, model: str) -> dict[str, Any] | None:
+        return price_schedule_for_model(model)
+
+
+ADAPTER = GeminiAdapter()

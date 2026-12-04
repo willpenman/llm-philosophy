@@ -1,0 +1,172 @@
+"""Model catalog across providers.
+
+One place to answer: which adapter runs a model, where its responses are stored, what
+it's called, and whether it can still be called (unreachable / retiring soon).
+Per-model metadata (limits, prices, aliases, dates) lives in each provider module.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+
+from src.providers import anthropic, fireworks, gemini, grok, openai
+from src.providers.base import ProviderAdapter
+
+ADAPTERS: dict[str, ProviderAdapter] = {
+    adapter.name: adapter
+    for adapter in (
+        openai.ADAPTER,
+        anthropic.ADAPTER,
+        gemini.ADAPTER,
+        grok.ADAPTER,
+        fireworks.ADAPTER,
+    )
+}
+
+# Models that can no longer be called (provider shut them down, or the host dropped them).
+# Format: (storage_provider, storage_model_name). Add the date discovered and context.
+# Open-weights models may become reachable again if re-hosted; check before each run.
+UNREACHABLE_MODELS: set[tuple[str, str]] = {
+    ("qwen", "qwen3-vl-235b-thinking"),  # 2026-02: removed from Fireworks serverless
+    ("qwen", "qwen2p5-vl-32b"),  # 2026-02: removed from Fireworks serverless
+    ("xai", "grok-2-vision-1212"),  # 2026-03-21: discovered removed from Grok model list; note that grok 3 is also unlisted but IS reachable in practice
+    ("anthropic", "claude-3-haiku-20240307"),  # 2026-04-25: API errors during fermi run; 2026-12-04: 404 "retired on 2026-04-20"
+    ("kimi", "kimi-k2-instruct-0905"),  # 2026-04-25: API errors during fermi run
+    ("anthropic", "claude-opus-4-20250514"),  # 2026-12-04: 404 "retired on 2026-06-15"
+    ("openai", "gpt-4-0613"),  # 2026-12-04: 404 model_not_found (OpenAI shutdown 2026-10-23)
+    ("openai", "gpt-4o-2024-05-13"),  # 2026-12-04: 404 model_not_found (OpenAI shutdown 2026-10-23)
+    # Open-weights entries mean "not served by our current host (Fireworks serverless)", not that
+    # the weights are gone. Remove them when we move to a host that serves them.
+    ("deepseek", "deepseek-v3p2"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
+    ("deepseek", "deepseek-v3p1"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
+    ("kimi", "kimi-k2p5"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
+    ("meta", "llama-v3p3-70b-instruct"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
+    # 2025-03-09 Google claims that Gemini 3 Pro Preview is unreachable, but in fact it still is.
+    # 2026-12-04: gemini-2.0-flash-lite-001 and gemini-3-pro-preview are no longer in Google's model
+    # list; couldn't call to confirm (account out of prepaid credits). Verify before the next run.
+}
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    """A runnable model and where its responses live."""
+
+    provider: str  # storage provider dir (openai, anthropic, deepseek, ...)
+    model: str  # storage model dir
+    display_name: str
+    runner_provider: str  # adapter name (openai, anthropic, gemini, xai, fireworks)
+    release_date: str | None = None
+    shutdown_date: str | None = None
+
+    @property
+    def unreachable(self) -> bool:
+        return (self.provider, self.model) in UNREACHABLE_MODELS
+
+
+def adapter_for(model: str, provider: str | None = None) -> ProviderAdapter:
+    """The adapter that runs `model`. Pass `provider` (adapter name) to force one."""
+    if provider is not None:
+        if provider not in ADAPTERS:
+            raise ValueError(f"Unknown provider {provider!r}; expected one of {sorted(ADAPTERS)}")
+        return ADAPTERS[provider]
+    matches = [adapter for adapter in ADAPTERS.values() if adapter.supports(model)]
+    if not matches:
+        raise ValueError(
+            f"Unknown model {model!r}. See `python -m scripts.list_models`, "
+            "or pass --provider to override."
+        )
+    if len(matches) > 1:
+        names = ", ".join(adapter.name for adapter in matches)
+        raise ValueError(f"Model {model!r} matches several providers ({names}); pass --provider.")
+    return matches[0]
+
+
+def adapter_for_storage_provider(storage_provider: str) -> ProviderAdapter | None:
+    """The adapter that reads records stored under responses/<storage_provider>/."""
+    for adapter in ADAPTERS.values():
+        if storage_provider in adapter.storage_providers():
+            return adapter
+    return None
+
+
+def _spec(adapter: ProviderAdapter, model: str) -> ModelSpec:
+    storage_provider, storage_model = adapter.storage(model)
+    return ModelSpec(
+        provider=storage_provider,
+        model=storage_model,
+        display_name=adapter.display_model(model),
+        runner_provider=adapter.name,
+        release_date=adapter.release_date(model),
+        shutdown_date=adapter.shutdown_date(model),
+    )
+
+
+def all_models(*, include_unreachable: bool = False) -> list[ModelSpec]:
+    """Every supported model, grouped by provider then sorted by id."""
+    specs = [_spec(adapter, model) for adapter in ADAPTERS.values() for model in adapter.models()]
+    if not include_unreachable:
+        specs = [spec for spec in specs if not spec.unreachable]
+    return specs
+
+
+def unreachable_models() -> list[ModelSpec]:
+    return [spec for spec in all_models(include_unreachable=True) if spec.unreachable]
+
+
+def unreachable_model_names() -> set[str]:
+    """Model ids (storage names) that can no longer be called."""
+    return {model for _, model in UNREACHABLE_MODELS}
+
+
+def retiring_models(today: date | None = None) -> list[ModelSpec]:
+    """Reachable models whose provider has announced a shutdown date that hasn't passed."""
+    today_iso = (today or date.today()).isoformat()
+    return [
+        spec
+        for spec in all_models()
+        if spec.shutdown_date is not None and spec.shutdown_date >= today_iso
+    ]
+
+
+def select_models(
+    model_args: list[str] | None,
+    provider_args: list[str] | None = None,
+    *,
+    today: date | None = None,
+) -> list[ModelSpec]:
+    """Resolve CLI model arguments: model ids/display names, ALL, and/or RETIRING."""
+    specs = all_models()
+    if provider_args:
+        specs = [spec for spec in specs if spec.runner_provider in set(provider_args)]
+    if not model_args or "ALL" in model_args:
+        return specs
+    wanted = set(model_args)
+    retiring = (
+        {(s.provider, s.model) for s in retiring_models(today)} if "RETIRING" in wanted else set()
+    )
+    return [
+        spec
+        for spec in specs
+        if spec.model in wanted or spec.display_name in wanted or (spec.provider, spec.model) in retiring
+    ]
+
+
+def max_output_tokens_for(model: str) -> int | None:
+    try:
+        return adapter_for(model).max_output_tokens(model)
+    except ValueError:
+        return None
+
+
+def display_names(storage_provider: str, model: str) -> tuple[str, str]:
+    """(model display name, provider display name) for a stored record."""
+    adapter = adapter_for_storage_provider(storage_provider)
+    if adapter is None:
+        return model, storage_provider
+    return adapter.display_model(model), adapter.display_provider(storage_provider)
+
+
+def release_date(storage_provider: str, model: str) -> str | None:
+    adapter = adapter_for_storage_provider(storage_provider)
+    return adapter.release_date(model) if adapter is not None else None

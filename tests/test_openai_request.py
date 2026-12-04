@@ -50,74 +50,31 @@ def test_build_response_request_supports_o3_parameters() -> None:
     assert payload["tool_choice"] == "auto"
 
 
-def test_build_response_request_uses_gpt5_default_max_output_tokens() -> None:
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("o3-2025-04-16", 100000),
+        ("o3-pro-2025-06-10", 100000),
+        ("gpt-4o-2024-05-13", 64000),
+        ("gpt-4-0613", 8192),
+        ("gpt-5-2025-08-07", 128000),
+        ("gpt-5-pro-2025-10-06", 272000),
+        ("gpt-5-mini-2025-08-07", 128000),
+        ("gpt-5-nano-2025-08-07", 128000),
+        ("gpt-5.2-2025-12-11", 128000),
+        ("gpt-5.2-pro-2025-12-11", 128000),
+        ("gpt-5.4-2026-03-05", 128000),
+        ("gpt-5.4-pro-2026-03-05", 128000),
+    ],
+)
+def test_build_response_request_uses_default_max_output_tokens(model: str, expected: int) -> None:
     payload = build_response_request(
         system_prompt="System text",
         user_prompt="User text",
-        model="gpt-5-2025-08-07",
+        model=model,
         max_output_tokens=None,
     )
-    assert payload["max_output_tokens"] == 128000
-
-
-def test_build_response_request_uses_gpt52_default_max_output_tokens() -> None:
-    payload = build_response_request(
-        system_prompt="System text",
-        user_prompt="User text",
-        model="gpt-5.2-2025-12-11",
-        max_output_tokens=None,
-    )
-    assert payload["max_output_tokens"] == 128000
-
-
-def test_build_response_request_uses_gpt52_pro_default_max_output_tokens() -> None:
-    payload = build_response_request(
-        system_prompt="System text",
-        user_prompt="User text",
-        model="gpt-5.2-pro-2025-12-11",
-        max_output_tokens=None,
-    )
-    assert payload["max_output_tokens"] == 128000
-
-
-def test_build_response_request_uses_gpt54_default_max_output_tokens() -> None:
-    payload = build_response_request(
-        system_prompt="System text",
-        user_prompt="User text",
-        model="gpt-5.4-2026-03-05",
-        max_output_tokens=None,
-    )
-    assert payload["max_output_tokens"] == 128000
-
-
-def test_build_response_request_uses_gpt54_pro_default_max_output_tokens() -> None:
-    payload = build_response_request(
-        system_prompt="System text",
-        user_prompt="User text",
-        model="gpt-5.4-pro-2026-03-05",
-        max_output_tokens=None,
-    )
-    assert payload["max_output_tokens"] == 128000
-
-
-def test_build_response_request_uses_gpt4o_default_max_output_tokens() -> None:
-    payload = build_response_request(
-        system_prompt="System text",
-        user_prompt="User text",
-        model="gpt-4o-2024-05-13",
-        max_output_tokens=None,
-    )
-    assert payload["max_output_tokens"] == 64000
-
-
-def test_build_response_request_uses_gpt4_0613_default_max_output_tokens() -> None:
-    payload = build_response_request(
-        system_prompt="System text",
-        user_prompt="User text",
-        model="gpt-4-0613",
-        max_output_tokens=None,
-    )
-    assert payload["max_output_tokens"] == 8192
+    assert payload["max_output_tokens"] == expected
 
 
 def test_build_response_request_includes_temperature_when_set() -> None:
@@ -177,6 +134,10 @@ def test_build_response_request_includes_streaming_flags() -> None:
         ("gpt-5.4-2026-03-05", "GPT 5.4", 2.5, 15.0),
         ("gpt-5.4-pro-2026-03-05", "GPT 5.4 Pro", 30.0, 180.0),
         ("gpt-4-0613", "GPT-4 update 1", 30.0, 60.0),
+        ("o3-pro-2025-06-10", "o3-pro", 20.0, 80.0),
+        ("gpt-5-pro-2025-10-06", "GPT 5 Pro", 15.0, 120.0),
+        ("gpt-5-mini-2025-08-07", "GPT 5 mini", 0.25, 2.0),
+        ("gpt-5-nano-2025-08-07", "GPT 5 nano", 0.05, 0.4),
     ],
 )
 def test_price_schedule_for_model_includes_units(
@@ -232,3 +193,8 @@ def test_default_reasoning_effort_for_model() -> None:
     assert default_reasoning_effort_for_model("gpt-5-2025-08-07") == "high"
     assert default_reasoning_effort_for_model("gpt-5.2-2025-12-11") == "high"
     assert default_reasoning_effort_for_model("gpt-4o-2024-05-13") is None
+    # Retiring 2026-12-11 batch: highest effort each model accepts (live-verified)
+    assert default_reasoning_effort_for_model("o3-pro-2025-06-10") == "high"
+    assert default_reasoning_effort_for_model("gpt-5-pro-2025-10-06") == "high"
+    assert default_reasoning_effort_for_model("gpt-5-mini-2025-08-07") == "high"
+    assert default_reasoning_effort_for_model("gpt-5-nano-2025-08-07") == "high"

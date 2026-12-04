@@ -11,7 +11,7 @@ The major design goal is to make puzzles that are informative about the kind of 
 ## Usage
 
 #### Model landscape
-The supported models are a subset of *all* models that have been released. Providers regularly turn off their old models, which is why they are crossed off and not included above as "weakest." For open-weights models, we treat 'serverless' availability on Fireworks as the accessibility criterion. Models in bold are currently supported by the system (meaning new responses can be generated, and each one has at least one response on record for a provisional version of a puzzle).
+The supported models are a subset of *all* models that have been released. Providers regularly turn off their old models, which is why they are crossed off and not included above as "weakest." For open-weights models, we treat 'serverless' availability on Fireworks as the accessibility criterion. Models in bold are currently supported by the system (meaning new responses can be generated, and each one has at least one response on record for a provisional version of a puzzle). Models in bold and struck through have responses on record but can no longer be called.
 
 <table>
   <thead>
@@ -27,24 +27,24 @@ The supported models are a subset of *all* models that have been released. Provi
   <tbody>
     <tr>
       <td valign="top">OpenAI</td>
-      <td valign="top">GPT-5.5 (Apr 23)<br><br>GPT-Rosalind* (Apr 16)<br><br><strong>GPT-5.4 Pro (Mar 5)</strong><br>GPT-5.4 (Mar 5)</strong><br><br>GPT-5.3 Codex (Feb 5)</td>
-      <td valign="top">GPT-5.2-Codex (Dec 18)<br><br><strong>GPT-5.2 (Dec 11)</strong><br><strong>GPT-5.2 Pro (Dec 11)</strong><br><br>GPT-5.1 (Nov 13)<br>GPT-5.1-Codex (Nov 13)<br>GPT-5.1-Codex-Mini (Nov 13)<br>GPT-5.1-Codex-Max (Nov 13)<br><br>GPT-5-Codex-Mini (Nov 6)<br><br>GPT-5-Codex (Sep 15)<br><br><strong>GPT-5 (Aug 7)</strong><br>GPT-5 Pro (Aug 7)<br>GPT-5 mini (Aug 7)<br>GPT-5 nano (Aug 7)<br><br>gpt-oss-120b (Aug 5)<br>gpt-oss-20b (Aug 5)<br><br>o3-pro (Jun 10)<br><br><strong>o3 (Apr 16)</strong><br>o4-mini (Apr 16)<br><br>GPT-4.1 (Apr 14)<br>GPT-4.1 mini (Apr 14)<br>GPT-4.1 nano (Apr 14)<br><br><del>GPT-4.5 Preview (Feb 27)</del><br><br>o3-mini (Jan 31)</td>
-      <td valign="top">o1 (Dec 17)<br><br>o1-pro (Dec 5)<br><br><del>o1-preview (Sep 12)</del><br><del>o1-mini (Sep 12)</del><br><br>GPT-4o mini (Jul 18)<br><br><strong>GPT-4o (May 13)</strong><br><br>GPT-3.5 Turbo upgrade (Jan 25)</td>
-      <td valign="top">GPT-4 Turbo (Nov 6)<br>GPT-3.5 Turbo upgrade (Nov 6)<br><br><del>babbage-002 (Aug 22)</del><br><br><del>GPT-3.5 Turbo upgrade (Jun 13)</del><br><strong>GPT-4 update 1 (Jun 13)</strong><br><br><del>GPT-4 launch (Mar 14)</del><br><br><del>GPT-3.5 Turbo launch (Mar 1)</del></td>
+      <td valign="top">GPT-5.5 (Apr 23)<br><br>GPT-Rosalind* (Apr 16)<br><br><strong>GPT-5.4 Pro (Mar 5)</strong><br><strong>GPT-5.4 (Mar 5)</strong><br><br>GPT-5.3 Codex (Feb 5)</td>
+      <td valign="top">GPT-5.2-Codex (Dec 18)<br><br><strong>GPT-5.2 (Dec 11)</strong><br><strong>GPT-5.2 Pro (Dec 11)</strong><br><br>GPT-5.1 (Nov 13)<br>GPT-5.1-Codex (Nov 13)<br>GPT-5.1-Codex-Mini (Nov 13)<br>GPT-5.1-Codex-Max (Nov 13)<br><br>GPT-5-Codex-Mini (Nov 6)<br><br>GPT-5-Codex (Sep 15)<br><br><strong>GPT-5 (Aug 7)</strong><br><strong>GPT-5 Pro (Aug 7)</strong><br><strong>GPT-5 mini (Aug 7)</strong><br><strong>GPT-5 nano (Aug 7)</strong><br><br>gpt-oss-120b (Aug 5)<br>gpt-oss-20b (Aug 5)<br><br><strong>o3-pro (Jun 10)</strong><br><br><strong>o3 (Apr 16)</strong><br>o4-mini (Apr 16)<br><br>GPT-4.1 (Apr 14)<br>GPT-4.1 mini (Apr 14)<br>GPT-4.1 nano (Apr 14)<br><br><del>GPT-4.5 Preview (Feb 27)</del><br><br>o3-mini (Jan 31)</td>
+      <td valign="top">o1 (Dec 17)<br><br>o1-pro (Dec 5)<br><br><del>o1-preview (Sep 12)</del><br><del>o1-mini (Sep 12)</del><br><br>GPT-4o mini (Jul 18)<br><br><strong><del>GPT-4o (May 13)</del></strong><br><br>GPT-3.5 Turbo upgrade (Jan 25)</td>
+      <td valign="top">GPT-4 Turbo (Nov 6)<br>GPT-3.5 Turbo upgrade (Nov 6)<br><br><del>babbage-002 (Aug 22)</del><br><br><del>GPT-3.5 Turbo upgrade (Jun 13)</del><br><strong><del>GPT-4 update 1 (Jun 13)</del></strong><br><br><del>GPT-4 launch (Mar 14)</del><br><br><del>GPT-3.5 Turbo launch (Mar 1)</del></td>
       <td valign="top"><del>ChatGPT (Nov 30)</del></td>
     </tr>
     <tr>
       <td valign="top">Anthropic</td>
       <td valign="top"><strong>Claude Opus 4.7 (Apr 16)</strong><br><br>Claude Mythos Preview* (Apr 7)<br><br><strong>Claude Sonnet 4.6 (Feb 17)</strong><br><br><strong>Claude Opus 4.6 (Feb 5)</strong></td>
-      <td valign="top"><strong>Claude Opus 4.5 (Nov 24)</strong><br><br>Claude Haiku 4.5 (Oct 15)<br><br>Claude Sonnet 4.5 (Sep 29)<br><br>Claude Opus 4.1 (Aug 5)<br><br><strong>Claude Opus 4 (May 22)</strong><br>Claude Sonnet 4 (May 22)<br><br><del>Claude 3.7 Sonnet (Feb 24)</del></td>
-      <td valign="top"><strong>Claude 3 Haiku (Mar 13)</strong><br><br><del>Claude 3.5 Haiku (Oct 22)</del><br><br><del>Claude 3.5 Sonnet v2 (Oct 22)</del><br><br><del>Claude 3.5 Sonnet (Jun 20)</del><br><br><del>Claude 3 Opus (Mar 4)</del><br><del>Claude 3 Sonnet (Mar 4)</del></td>
+      <td valign="top"><strong>Claude Opus 4.5 (Nov 24)</strong><br><br>Claude Haiku 4.5 (Oct 15)<br><br>Claude Sonnet 4.5 (Sep 29)<br><br>Claude Opus 4.1 (Aug 5)<br><br><strong><del>Claude Opus 4 (May 22)</del></strong><br>Claude Sonnet 4 (May 22)<br><br><del>Claude 3.7 Sonnet (Feb 24)</del></td>
+      <td valign="top"><strong><del>Claude 3 Haiku (Mar 13)</del></strong><br><br><del>Claude 3.5 Haiku (Oct 22)</del><br><br><del>Claude 3.5 Sonnet v2 (Oct 22)</del><br><br><del>Claude 3.5 Sonnet (Jun 20)</del><br><br><del>Claude 3 Opus (Mar 4)</del><br><del>Claude 3 Sonnet (Mar 4)</del></td>
       <td valign="top"></td>
       <td valign="top"></td>
     </tr>
     <tr>
       <td valign="top">Google</td>
       <td valign="top"><strong>Gemini 3.1 Pro Preview (Feb 19)</strong><br><br>Gemini 3 Deep Think* (Feb 12)</td>
-      <td valign="top"><strong>Gemini 3 Pro Preview (Nov 18)</strong><br><br>Gemini 2.5 Flash-Lite (Jul 22)<br><br>Gemini 2.5 Pro (Jun 17)<br>Gemini 2.5 Flash (Jun 17)<br><br><strong>Gemini 2.0 Flash Lite (Feb 25)</strong><br><br>Gemini 2.0 Pro (Feb 5)<br>Gemini 2.0 Flash (Feb 5)</td>
+      <td valign="top"><strong>Gemini 3 Pro Preview (Nov 18)</strong><br><br>Gemini 2.5 Flash-Lite (Jul 22)<br><br><strong>Gemini 2.5 Pro (Jun 17)</strong><br>Gemini 2.5 Flash (Jun 17)<br><br><strong>Gemini 2.0 Flash Lite (Feb 25)</strong><br><br>Gemini 2.0 Pro (Feb 5)<br>Gemini 2.0 Flash (Feb 5)</td>
       <td valign="top"><del>Gemini 2.0 Flash Experimental (Dec 11)</del><br><br><del>Gemini 1.5 Pro v2 (Sep 24)</del><br><del>Gemini 1.5 Flash v2 (Sep 24)</del><br><br><del>Gemini 1.5 Pro (May 24)</del><br><del>Gemini 1.5 Flash (May 24)</del></td>
       <td valign="top"><del>Gemini 1.0 Pro (Dec 6)</del></td>
       <td valign="top"></td>
@@ -60,7 +60,7 @@ The supported models are a subset of *all* models that have been released. Provi
     <tr>
       <td valign="top">DeepSeek</td>
       <td valign="top">DeepSeek V4 Pro (Apr 24)<br>DeepSeek V4 Flash (Apr 24)</td>
-      <td valign="top"><strong>DeepSeek V3.2 (Dec 1)</strong><br>DeepSeek V3.2-Speciale (Dec 1)<br><br><del>DeepSeek V3.2-Exp (Sep 29)</del><br><br><strong>DeepSeek V3.1 (Aug)</strong><br><br><del>DeepSeek R1-0528 (May 28)</del><br><br><del>DeepSeek V3-0324 (Mar 24)</del><br><br><del>DeepSeek R1 (Jan 20)</del></td>
+      <td valign="top"><strong><del>DeepSeek V3.2 (Dec 1)</del></strong><br>DeepSeek V3.2-Speciale (Dec 1)<br><br><del>DeepSeek V3.2-Exp (Sep 29)</del><br><br><strong><del>DeepSeek V3.1 (Aug)</del></strong><br><br><del>DeepSeek R1-0528 (May 28)</del><br><br><del>DeepSeek V3-0324 (Mar 24)</del><br><br><del>DeepSeek R1 (Jan 20)</del></td>
       <td valign="top"><del>DeepSeek V3 (Dec 26)</del><br><br><del>DeepSeek V2.5 (Sep)</del><br><br><del>DeepSeek Coder V2 (Jul)</del><br><br><del>DeepSeek V2 (May)</del></td>
       <td valign="top"><del>DeepSeek LLM (Dec)</del><br><br><del>DeepSeek Coder (Nov)</del></td>
       <td valign="top"></td>
@@ -69,7 +69,7 @@ The supported models are a subset of *all* models that have been released. Provi
       <td valign="top">Meta</td>
       <td valign="top"></td>
       <td valign="top"><del>Llama 4 Scout (Apr 5)</del><br><br><del>Llama 4 Maverick (Apr 5)</del></td>
-      <td valign="top"><strong>Llama 3.3 (Dec 6)</strong><br><br><del>Llama 3.2 (Sep 25)</del><br><br><del>Llama 3.1 (Jul 23)</del><br><br><del>Llama 3 (Apr 18)</del></td>
+      <td valign="top"><strong><del>Llama 3.3 (Dec 6)</del></strong><br><br><del>Llama 3.2 (Sep 25)</del><br><br><del>Llama 3.1 (Jul 23)</del><br><br><del>Llama 3 (Apr 18)</del></td>
       <td valign="top"><del>Llama 2 (Jul 18)</del><br><br><del>Llama 1 (Feb 27)</del></td>
       <td valign="top"></td>
     </tr>
@@ -91,8 +91,8 @@ The supported models are a subset of *all* models that have been released. Provi
     </tr>
     <tr>
       <td valign="top">Moonshot AI</td>
-      <td valign="top">Kimi K2.6 (Apr 20)<br><br><strong>Kimi K2.5 (Jan 27)</strong></td>
-      <td valign="top">Kimi K2 Thinking (Nov 6)<br><br><strong>Kimi K2 (Jul 11)</strong><br><br><del>Kimi K1.5 (Jan 20)</del></td>
+      <td valign="top">Kimi K2.6 (Apr 20)<br><br><strong><del>Kimi K2.5 (Jan 27)</del></strong></td>
+      <td valign="top">Kimi K2 Thinking (Nov 6)<br><br><strong><del>Kimi K2 (Jul 11)</del></strong><br><br><del>Kimi K1.5 (Jan 20)</del></td>
       <td valign="top"></td>
       <td valign="top"><del>Kimi (Oct)</del></td>
       <td valign="top"></td>
@@ -108,11 +108,10 @@ Running new completions allows you to investigate consistency, explore alternati
 
 1. Clone the repo. 
 
-2. Install provider SDKs and the .docx writer, and optional analysis packages that support the figures:
+2. Install provider SDKs, and optionally the analysis packages behind the embedding plots:
 ```
-pip install google-genai fireworks-ai
-pip install python-docx
-pip install numpy scikit-learn matplotlib
+pip install openai google-genai fireworks-ai
+pip install numpy scikit-learn matplotlib sentence-transformers
 ```
 
 The Vercel AI SDK would have been a good choice if this project was in Typescript. In Python, I've made the choice to implement provider-specific adapters. These handle the quirks of each provider.
@@ -136,16 +135,17 @@ python3 -m scripts.print_puzzle_input panopticon
 
 5. Generate a new response by passing in a puzzle name and a complete model name:
 ```
-python3 -m scripts.run_puzzle panopticon --model claude-3-haiku-20240307
+python3 -m scripts.run_puzzle panopticon --model claude-sonnet-4-6
 ```
+Use `--model ALL` for every reachable model, or `--model RETIRING` for models whose provider has announced a shutdown date.
 
 The system prompt and puzzle text will form the request, and will be sent to the provider. The system prompt also appends a single sentence describing the model's maximum output length in human terms (based on its max output token limit). After a pause while the model thinks (if applicable), you will see a running estimate of how many tokens the model has used so far in their response, based on characters from the stream. When the LLM has completed the response, you'll see a success message and some cost metrics. 
 ```
-Receiving output text, ≈ 02349 / 64000 total possible
+Receiving output text, ≈ 02349 / 64000 tokens
 Received complete response with no errors.
 Actual tokens: input=742, reasoning+output=3775 (6% of allowable output)
 Cost: 9.8¢ (0.4¢ input, 9.4¢ reasoning+output)
-View problem completion at responses/anthropic/claude-opus-4-5-20251101/texts/Claude Opus 4.5 response - LLM Panopticon 2026-01-17T014659Z
+Saved to responses/anthropic/claude-sonnet-4-6/responses.jsonl. Read it with: python -m scripts.print_response claude-sonnet-4-6 panopticon
 ```
 
 All outputs are saved in `responses/` in each model's corresponding `responses.jsonl` file along with all metadata (token counts, cost structure, date, thinking traces, parameters). It should be queried programmatically to find the most recent completion for a given model on a given puzzle. 

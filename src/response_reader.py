@@ -6,161 +6,28 @@ import json
 from pathlib import Path
 from typing import Any
 
-from src.providers import anthropic, fireworks, gemini, grok, openai
+from src.models import adapter_for_storage_provider, display_names, release_date
 
-
-def extract_text_from_blocks(blocks: Any) -> str:
-    """Extract plain text from provider content blocks."""
-    if isinstance(blocks, str):
-        return blocks
-    if isinstance(blocks, list):
-        parts: list[str] = []
-        for item in blocks:
-            if isinstance(item, str):
-                parts.append(item)
-            elif isinstance(item, dict):
-                text = item.get("text")
-                if isinstance(text, str):
-                    parts.append(text)
-        return "\n\n".join(parts)
-    return ""
+__all__ = [
+    "display_names",
+    "release_date",
+    "extract_input_text",
+    "extract_output_text",
+    "find_response",
+    "format_response_plaintext",
+]
 
 
 def extract_input_text(provider: str, request_payload: dict[str, Any]) -> tuple[str, str]:
-    """Extract system and user text from a request payload.
-
-    Returns (system_text, user_text) tuple.
-    """
-    if provider == "anthropic":
-        system_blocks = request_payload.get("system", [])
-        system_text = extract_text_from_blocks(system_blocks)
-        messages = request_payload.get("messages", [])
-        user_text = ""
-        if isinstance(messages, list):
-            for message in messages:
-                if isinstance(message, dict) and message.get("role") == "user":
-                    user_text = extract_text_from_blocks(message.get("content"))
-                    break
-        return system_text, user_text
-    if provider == "openai":
-        system_text = ""
-        user_text = ""
-        items = request_payload.get("input", [])
-        if isinstance(items, list):
-            for item in items:
-                if not isinstance(item, dict):
-                    continue
-                role = item.get("role")
-                content = item.get("content")
-                if role == "system":
-                    system_text = extract_text_from_blocks(content)
-                elif role == "user":
-                    user_text = extract_text_from_blocks(content)
-        return system_text, user_text
-    if provider == "gemini":
-        config = request_payload.get("config", {})
-        system_text = ""
-        if isinstance(config, dict):
-            system_text = extract_text_from_blocks(config.get("system_instruction"))
-        user_text = extract_text_from_blocks(request_payload.get("contents"))
-        return system_text, user_text
-    if provider in {"fireworks", "deepseek", "kimi", "qwen", "meta"}:
-        messages = request_payload.get("messages", [])
-        system_text = ""
-        user_text = ""
-        if isinstance(messages, list):
-            for message in messages:
-                if not isinstance(message, dict):
-                    continue
-                role = message.get("role")
-                content = message.get("content")
-                if role == "system":
-                    system_text = extract_text_from_blocks(content)
-                elif role == "user":
-                    user_text = extract_text_from_blocks(content)
-        return system_text, user_text
-    if provider == "xai":
-        messages = request_payload.get("messages", [])
-        system_text = ""
-        user_text = ""
-        if isinstance(messages, list):
-            for message in messages:
-                if not isinstance(message, dict):
-                    continue
-                role = message.get("role")
-                content = message.get("content")
-                if role == "system":
-                    system_text = extract_text_from_blocks(content)
-                elif role == "user":
-                    user_text = extract_text_from_blocks(content)
-        return system_text, user_text
-    return "", ""
+    """(system, user) text from a stored request payload."""
+    adapter = adapter_for_storage_provider(provider)
+    return adapter.input_text(request_payload) if adapter is not None else ("", "")
 
 
 def extract_output_text(provider: str, response_payload: dict[str, Any]) -> str:
-    """Extract output text from a response payload."""
-    if provider == "anthropic":
-        return anthropic.extract_output_text(response_payload)
-    if provider == "openai":
-        return openai.extract_output_text(response_payload)
-    if provider == "gemini":
-        return gemini.extract_output_text(response_payload)
-    if provider in {"fireworks", "deepseek", "kimi", "qwen", "meta"}:
-        return fireworks.extract_output_text(response_payload)
-    if provider == "xai":
-        return grok.extract_output_text(response_payload)
-    return ""
-
-
-def display_names(provider: str, model: str) -> tuple[str, str]:
-    """Get human-readable display names for model and provider.
-
-    Returns (model_display, provider_display) tuple.
-    """
-    if provider == "anthropic":
-        return (
-            anthropic.display_model_name(model),
-            anthropic.display_provider_name(provider),
-        )
-    if provider == "openai":
-        return (
-            openai.display_model_name(model),
-            openai.display_provider_name(provider),
-        )
-    if provider == "gemini":
-        return (
-            gemini.display_model_name(model),
-            gemini.display_provider_name(provider),
-        )
-    if provider in {"fireworks", "deepseek", "kimi", "qwen", "meta"}:
-        return (
-            fireworks.display_model_name(model),
-            fireworks.display_provider_name(provider),
-        )
-    if provider == "xai":
-        return (
-            grok.display_model_name(model),
-            grok.display_provider_name(provider),
-        )
-    return model, provider
-
-
-def release_date(provider: str, model: str) -> str | None:
-    """Get the release date for a model in YYYY-MM-DD format.
-
-    Returns None if the release date is not known.
-    """
-    if provider == "anthropic":
-        return anthropic.MODEL_RELEASE_DATES.get(model)
-    if provider == "openai":
-        return openai.MODEL_RELEASE_DATES.get(model)
-    if provider == "gemini":
-        return gemini.MODEL_RELEASE_DATES.get(model)
-    if provider in {"fireworks", "deepseek", "kimi", "qwen", "meta"}:
-        return fireworks.MODEL_RELEASE_DATES.get(model)
-    if provider == "xai":
-        return grok.MODEL_RELEASE_DATES.get(model)
-    return None
+    """Final output text (no reasoning) from a stored response payload."""
+    adapter = adapter_for_storage_provider(provider)
+    return adapter.output_text(response_payload) if adapter is not None else ""
 
 
 def find_response(

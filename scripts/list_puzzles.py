@@ -1,18 +1,13 @@
-"""List available puzzle fixtures."""
+"""List puzzle names with their current version and title."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from src.puzzles import list_puzzle_names
-
-ROOT = Path(__file__).resolve().parents[1]
+from src.puzzles import load_all_puzzles
 
 
 def main() -> None:
-    puzzle_dir = ROOT / "prompts" / "puzzles"
-    for name in list_puzzle_names(puzzle_dir):
-        print(name)
+    for puzzle in load_all_puzzles():
+        print(f"{puzzle.name}  v{puzzle.version}  {puzzle.title or ''}".rstrip())
 
 
 if __name__ == "__main__":

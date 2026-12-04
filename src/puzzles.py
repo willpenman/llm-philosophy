@@ -21,7 +21,7 @@ class Puzzle:
 
 
 def _default_puzzle_dir() -> Path:
-    return Path(__file__).resolve().parents[1] / "prompts" / "puzzles"
+    return Path(__file__).resolve().parents[1] / "puzzles"
 
 
 def _load_module(path: Path) -> ModuleType:
@@ -82,7 +82,7 @@ def list_puzzle_paths(puzzle_dir: Path | None = None) -> list[Path]:
     return sorted(
         path
         for path in root.iterdir()
-        if path.is_file() and path.suffix == ".py" and not path.name.startswith("__")
+        if path.is_file() and path.suffix == ".py" and not path.name.startswith("_")
     )
 
 

@@ -20,7 +20,7 @@ class SystemPrompt:
 
 
 def _default_system_path() -> Path:
-    return Path(__file__).resolve().parents[1] / "prompts" / "system.py"
+    return Path(__file__).resolve().parents[1] / "puzzles" / "_system.py"
 
 
 def _load_module(path: Path) -> ModuleType:
@@ -46,22 +46,10 @@ def _coerce_metadata(value: object) -> dict:
 def _default_max_output_tokens(model: str | None) -> int | None:
     if not model:
         return None
-    # Local imports to avoid provider dependencies at import time.
-    from src.providers import anthropic, fireworks, gemini, grok, openai
+    # Local import keeps prompt loading free of provider imports until needed.
+    from src.models import max_output_tokens_for
 
-    if model in anthropic.MODEL_DEFAULTS:
-        return anthropic.MODEL_DEFAULTS[model].get("max_output_tokens")
-    if model in openai.MODEL_DEFAULTS:
-        return openai.MODEL_DEFAULTS[model].get("max_output_tokens")
-    if model in gemini.MODEL_DEFAULTS:
-        return gemini.MODEL_DEFAULTS[model].get("max_output_tokens")
-    if model in grok.MODEL_DEFAULTS:
-        return grok.MODEL_DEFAULTS[model].get("max_output_tokens")
-
-    model_id = fireworks.resolve_model(model)
-    if model_id in fireworks.MODEL_DEFAULTS:
-        return fireworks.MODEL_DEFAULTS[model_id].get("max_output_tokens")
-    return None
+    return max_output_tokens_for(model)
 
 
 def _length_guidance_sentence(

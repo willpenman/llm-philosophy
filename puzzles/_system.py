@@ -25,6 +25,7 @@ OUTPUT_LENGTH_GUIDANCE = [
     {"max_output_tokens": 100000, "label": "about 25,000 words"},
     {"max_output_tokens": 128000, "label": "about 32,000 words"},
     {"max_output_tokens": 256000, "label": "about 64,000 words"},
+    {"max_output_tokens": 272000, "label": "about 68,000 words"},
 ]
 
 

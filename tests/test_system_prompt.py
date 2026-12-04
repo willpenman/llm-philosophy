@@ -10,5 +10,5 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_load_system_prompt_smoke() -> None:
-    system_prompt = load_system_prompt(ROOT / "prompts" / "system.py")
+    system_prompt = load_system_prompt(ROOT / "puzzles" / "_system.py")
     assert system_prompt.text.strip()

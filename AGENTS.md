@@ -1,31 +1,40 @@
 # AGENTS.md
 
 ## Mission
-Build a small Python framework for running philosophy-style LLM evaluations with a shared system prompt, a library of puzzles, and reproducible capture of requests and responses across providers.
+Archive how LLMs answer philosophy puzzles about their own kind of being, across providers, before the models are shut down. The repo holds the puzzles, a shared system prompt, the runner, and the append-only record of requests and responses; a viewer on Will's site presents them. Favor getting responses captured over polish.
 
 ## Development
 - Use python (3.13) through the venv: `source .venv/bin/activate`
 - For API reference, do not trust your intuition. Consult local docs in provider-specific file (e.g. `docs/providers/openai.md`) and/or use web search to identify current api syntax. When unsure, highlight to user and wait to finish the task until given confirmation.
+  - Read whole doc pages, not web-agent summaries. OpenAI docs are fetchable as markdown: `curl -sL https://developers.openai.com/api/docs/<path>.md` (e.g. `models/gpt-5-pro`, `deprecations`, `guides/background`).
+- Work on main; no feature branches needed for puzzles or models.
 - Task wrap-up: 
   - Document any long-term insights about agent abilities and directions here
-  - Document model-specific parameter availability in the provider-speicfic file.
-  - Amend README for public-facing notes, e.g. model support, features, etc.
+  - Document model-specific parameter availability in the provider-specific file.
+  - Keep the README "Model landscape" table current (bold = supported, struck = no longer reachable).
 
 ## Puzzle focus
 - Puzzles are meant to be specific to LLM ontology and contemporary model behavior, not restating classic philosophical puzzles.
+- Adding one is a file in `puzzles/` plus `python -m scripts.run_puzzle <name> --model RETIRING`, then `--model ALL --resume`. See `docs/spec.md`.
 
 ## Testing guidance
 - Prefer minimal, local tests that validate core invariants and avoid external dependencies.
 - When adding new provider/model functionality, create tests that verify the parameters and values most relevant to this eval suite: system prompt, temperature, max output length, level of reasoning/thinking, tool use. These differ per model and some models may not have these available!
+- Test limits from both sides: the documented value should be accepted and the first value past it rejected (e.g. stated max output, and max + 1). Docs and actual enforcement often differ; when the API accepts the out-of-range value, record that by moving the model to the "accepts" list.
 - Consider existing tests before adding new ones; do not duplicate tests.
 - Group tests thematically using section comments (keep similar live checks clustered).
 - When adding support for a new model, use the parametrize lists to add it per live test; test only the new one by passing the -k flag
 - Paid/live provider tests must be opt-in and clearly labeled with cost and env requirements, pass in the relevant RUN_LIVE flag (e.g., `source .venv/bin/activate && RUN_LIVE_OPENAI=1 pytest -k streaming_captures_long_output_live -m live`). Default runs should skip them.
-- Live streaming tests can take longer than typical unit tests; allow up to ~60s for them to complete.
-
+- Live streaming tests can take longer than typical unit tests; allow up to ~60s for them to complete. Pro models (o3-pro, GPT-5.x Pro) take minutes per call; run one background pytest per model with `-k` to parallelize.
+- Live tests for models in `UNREACHABLE_MODELS` skip automatically (`tests/conftest.py`), so keep retired models in the lists as a record.
 
 ## Pointers
-- Detailed storage conventions, JSONL schema sketch, and provider notes live in `docs/spec.md`.
+- Layout, storage schema, puzzle/model workflows, and availability handling live in `docs/spec.md`.
+- `python -m scripts.list_models` shows what's reachable, retiring (with shutdown dates), and unreachable.
 
 ## Long-term insights
 - Cost modeling needs to support multi-tier pricing (modality, service tier, long-output tiers like Gemini) beyond simple input/output rates.
+- Availability changes silently: in Dec 2026 a check found 4 dead closed models and every Fireworks-hosted model gone. Before a big run, probe with `list_models` plus a tiny request per model; a 404 on a tiny request is the reliable signal (provider model lists lag in both directions).
+- OpenAI exposes `shutdown_date` on `GET /v1/models/{id}`; use it for `MODEL_SHUTDOWN_DATES`.
+- OpenAI accepts `max_output_tokens` far above the documented max (no model rejects max + 1), so the documented max is what we use and state in the system prompt.
+- Refactors of the runner can be checked offline: snapshot dry-run request payloads for every model × puzzle, plus full runs with the provider send mocked to return stored payloads, then diff before/after.

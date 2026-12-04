@@ -2,8 +2,12 @@
 
 - API: Responses (`POST https://api.openai.com/v1/responses`)
 - Auth: `OPENAI_API_KEY`
-- Docs: https://platform.openai.com/docs/api-reference/responses (blocked in this environment by Cloudflare)
-  - Local: pasted in
+- Docs: https://developers.openai.com/api/docs/ — every page is available as markdown by appending `.md`
+  (e.g. `curl -sL https://developers.openai.com/api/docs/models/gpt-5-pro.md`). Read whole pages.
+  - Local snapshots: `openai-docs-pasted.txt`, `openai-docs-responses-pasted.txt`, `openai-docs-gpt5.4.md`,
+    `openai-docs-models-retiring-2026-12.md` (o3-pro, GPT-5 pro/mini/nano pages as fetched 2026-12-04).
+- Shutdown dates: `GET /v1/models/{id}` returns `shutdown_date` (null if none announced); also
+  https://developers.openai.com/api/docs/deprecations. Mirrored in `MODEL_SHUTDOWN_DATES`.
 - SDK: openai-python `OpenAI()` client with Responses API, supports custom `base_url` (or `OPENAI_BASE_URL`) for OpenAI-compatible providers.
 
 ## Models
@@ -80,7 +84,18 @@
   - Supported: `system`/`user` input items, `max_output_tokens`, `temperature`, `top_p`, `tools` (expected based on model generation).
   - Not supported: `reasoning` (predates reasoning models).
   - Constraints: `max_output_tokens=8192`.
-- TODO: determine if `max_output_tokens` ever outputs an error for being too high; if so, what is the error point for o3 (and how does it relate to the 'true' max tokens, which are recorded as 100k by OAI).
+- Retiring batch (all shut down 2026-12-11; added and live-verified 2026-12-04):
+  - Common to o3-pro-2025-06-10, gpt-5-pro-2025-10-06, gpt-5-mini-2025-08-07, gpt-5-nano-2025-08-07:
+    - Supported: `system`/`user` input items, `max_output_tokens`, `reasoning` with `summary: "detailed"`, `tools` (`tool_choice: required`), `stream`.
+    - Not supported: `temperature`, `top_p` (400 unsupported parameter, with reasoning at the model default).
+    - `max_output_tokens`: the documented max is accepted, and so are max + 1 and 1,000,001 (not enforced). Values below 16 are rejected.
+  - o3-pro-2025-06-10: max output 100,000; $20 / $80 per M. Reasoning effort `low`/`medium`/`high` accepted; `none`/`minimal`/`xhigh` rejected. Streaming works even though the model page doesn't list it (page suggests background mode for long requests; not needed so far). Responses API only.
+  - gpt-5-pro-2025-10-06: max output 272,000; $15 / $120 per M. Reasoning effort only `high` (`none`/`minimal`/`low`/`medium`/`xhigh` rejected). Responses API only; calls take minutes even for trivial prompts.
+  - gpt-5-mini-2025-08-07: max output 128,000; $0.25 / $2 per M. Reasoning effort `minimal`/`low`/`medium`/`high` accepted; `none`/`xhigh` rejected.
+  - gpt-5-nano-2025-08-07: max output 128,000; $0.05 / $0.40 per M. Same effort support as mini.
+  - Defaults: effort `high` for all four (their highest), summary `detailed`, streaming.
+- Shut down 2026-10-23 (404 `model_not_found` as of 2026-12-04): gpt-4-0613, gpt-4o-2024-05-13. Their notes above are historical.
+- `max_output_tokens` above the documented max is never rejected for any model tested (o3 through GPT-5.4 Pro and the retiring batch); trust docs for the effective limit.
 
 ## Reasoning effort defaults (docs excerpt)
 - Supported values: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`.
@@ -96,3 +111,7 @@
 - gpt-5-2025-08-07: input $1.25 / output $10.00 per million tokens.
 - gpt-5.2-2025-12-11: input $1.75 / output $14.00 per million tokens.
 - gpt-4-0613: input $30.00 / output $60.00 per million tokens.
+- o3-pro-2025-06-10: input $20.00 / output $80.00 per million tokens.
+- gpt-5-pro-2025-10-06: input $15.00 / output $120.00 per million tokens.
+- gpt-5-mini-2025-08-07: input $0.25 / output $2.00 per million tokens.
+- gpt-5-nano-2025-08-07: input $0.05 / output $0.40 per million tokens.

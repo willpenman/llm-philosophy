@@ -3,13 +3,8 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
-
 from src.puzzles import load_puzzle
 from src.system_prompt import load_system_prompt
-
-ROOT = Path(__file__).resolve().parents[1]
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -27,10 +22,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    puzzle_dir = ROOT / "prompts" / "puzzles"
-    puzzle = load_puzzle(args.name, puzzle_dir)
+    puzzle = load_puzzle(args.name)
     system_prompt = load_system_prompt(
-        ROOT / "prompts" / "system.py",
         model=args.model,
         max_output_tokens=args.max_output_tokens,
     ).text

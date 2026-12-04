@@ -1,6 +1,16 @@
 """Live OpenAI API tests.
 
-Marked as live because they incur cost and require API access.
+Opt-in and paid: requires RUN_LIVE_OPENAI=1 and OPENAI_API_KEY (from env or .env).
+Cost: cents per model for most tests; the pro models (o3-pro, GPT-5 Pro, GPT-5.x Pro)
+cost more and take minutes per call, so filter with -k, e.g.
+    RUN_LIVE_OPENAI=1 pytest tests/test_openai_live.py -m live -k gpt-5-mini-2025-08-07
+
+Limits are tested from both sides where possible: the documented value should be
+accepted, and the first value past it should be rejected. When the API turns out not
+to enforce a documented limit, the model moves to the matching "accepts" test so the
+suite records the actual behavior.
+
+Models the provider has shut down are skipped automatically (see tests/conftest.py).
 """
 
 from __future__ import annotations
@@ -10,7 +20,11 @@ from pathlib import Path
 
 import pytest
 
-from src.providers.openai import create_response  # noqa: E402
+from src.providers.openai import (  # noqa: E402
+    MODEL_DEFAULTS,
+    create_response,
+    default_reasoning_effort_for_model,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,39 +63,109 @@ def _create_response_or_skip_on_server_error(request: pytest.FixtureRequest, **k
         raise
 
 
-# ACCEPTS SYSTEM
+def _expect_rejection(match: str, **kwargs) -> None:
+    """Assert the API rejects the request with an error mentioning `match`."""
+    try:
+        create_response(**kwargs)
+    except RuntimeError as exc:
+        message = str(exc)
+        if "server_error" in message or "Internal Server Error" in message:
+            pytest.skip("OpenAI server error; retry live test.")
+        assert match in message, message
+    else:
+        raise AssertionError(f"Expected the API to reject the request ({match}).")
+
+
+def _reasoning_for(model: str) -> dict[str, str] | None:
+    """Reasoning config matching the runner default, so rejections aren't about effort."""
+    effort = default_reasoning_effort_for_model(model)
+    return {"effort": effort} if effort is not None else None
+
+
+REASONING_MODELS = [
+    "o3-2025-04-16",
+    "o3-pro-2025-06-10",
+    "gpt-5-2025-08-07",
+    "gpt-5-pro-2025-10-06",
+    "gpt-5-mini-2025-08-07",
+    "gpt-5-nano-2025-08-07",
+    "gpt-5.2-2025-12-11",
+    "gpt-5.2-pro-2025-12-11",
+    "gpt-5.4-2026-03-05",
+    "gpt-5.4-pro-2026-03-05",
+]
+NON_REASONING_MODELS = ["gpt-4o-2024-05-13", "gpt-4-0613"]
+ALL_MODELS = REASONING_MODELS + NON_REASONING_MODELS
+
+# Live-verified reasoning.effort values per model: (accepted, rejected).
+REASONING_EFFORTS: dict[str, tuple[list[str], list[str]]] = {
+    "o3-2025-04-16": (["low", "medium", "high"], ["none", "minimal", "xhigh"]),
+    "o3-pro-2025-06-10": (["low", "medium", "high"], ["none", "minimal", "xhigh"]),
+    "gpt-5-2025-08-07": (["low", "medium", "high"], []),
+    "gpt-5-pro-2025-10-06": (["high"], ["none", "minimal", "low", "medium", "xhigh"]),
+    "gpt-5-mini-2025-08-07": (["minimal", "low", "medium", "high"], ["none", "xhigh"]),
+    "gpt-5-nano-2025-08-07": (["minimal", "low", "medium", "high"], ["none", "xhigh"]),
+    "gpt-5.2-2025-12-11": (["low", "medium", "high"], []),
+    "gpt-5.2-pro-2025-12-11": (["medium", "high", "xhigh"], []),
+    "gpt-5.4-2026-03-05": (["none", "low", "medium", "high", "xhigh"], []),
+    "gpt-5.4-pro-2026-03-05": (["medium", "high", "xhigh"], []),
+}
+EFFORT_ACCEPT_CASES = [(m, e) for m, (ok, _) in REASONING_EFFORTS.items() for e in ok]
+EFFORT_REJECT_CASES = [(m, e) for m, (_, bad) in REASONING_EFFORTS.items() for e in bad]
+
+# max_output_tokens: does the API reject values above the documented max (MODEL_DEFAULTS)?
+ENFORCES_STATED_MAX_OUTPUT: list[str] = []  # no OpenAI model so far; documented max is guidance only
+# Verified to accept stated max + 1 and values far above it (not enforced).
+IGNORES_STATED_MAX_OUTPUT = [
+    "o3-2025-04-16",
+    "o3-pro-2025-06-10",
+    "gpt-5-2025-08-07",
+    "gpt-5-pro-2025-10-06",
+    "gpt-5-mini-2025-08-07",
+    "gpt-5-nano-2025-08-07",
+    "gpt-5.2-2025-12-11",
+    "gpt-5.2-pro-2025-12-11",
+    "gpt-5.4-2026-03-05",
+    "gpt-5.4-pro-2026-03-05",
+]
+
+STREAMING_MODELS = [
+    "o3-2025-04-16",
+    "o3-pro-2025-06-10",
+    "gpt-5-2025-08-07",
+    "gpt-5-pro-2025-10-06",
+    "gpt-5-mini-2025-08-07",
+    "gpt-5-nano-2025-08-07",
+    "gpt-5.2-2025-12-11",
+    "gpt-5.2-pro-2025-12-11",
+    "gpt-5.4-2026-03-05",
+    "gpt-5.4-pro-2026-03-05",
+    "gpt-4o-2024-05-13",
+    "gpt-4-0613",
+]
+
+
+# SYSTEM PROMPT
 @pytest.mark.live
-@pytest.mark.parametrize(
-    "model",
-    [
-        "o3-2025-04-16",
-        "gpt-5-2025-08-07",
-        "gpt-5.2-2025-12-11",
-        "gpt-5.2-pro-2025-12-11",
-        "gpt-5.4-2026-03-05",
-        "gpt-4o-2024-05-13",
-        "gpt-4-0613",
-        "gpt-5.4-pro-2026-03-05"
-    ],
-)
+@pytest.mark.parametrize("model", ALL_MODELS)
 def test_openai_accepts_system_prompt_live(
     request: pytest.FixtureRequest, model: str
 ) -> None:
-    """GPT-5.4 Pro needs more output tokens as it uses more for reasoning."""
+    """Pro models spend output tokens on reasoning first, so allow generous headroom."""
     _skip_if_live_disabled()
     response = _create_response_or_skip_on_server_error(
         request=request,
         system_prompt="You are a test harness. Reply with OK.",
         user_prompt="Reply with OK.",
         model=model,
-        max_output_tokens=1600,
+        max_output_tokens=4000,
     )
     assert "OK" in response.output_text.upper()
 
 
 # TEMPERATURE AND TOP_P
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["gpt-4o-2024-05-13", "gpt-4-0613"])
+@pytest.mark.parametrize("model", NON_REASONING_MODELS)
 def test_openai_accepts_temperature_top_p_live(
     request: pytest.FixtureRequest, model: str
 ) -> None:
@@ -99,53 +183,33 @@ def test_openai_accepts_temperature_top_p_live(
 
 
 @pytest.mark.live
-@pytest.mark.parametrize(
-    "model",
-    [
-        "o3-2025-04-16",
-        "gpt-5-2025-08-07",
-        "gpt-5.2-2025-12-11",
-        "gpt-5.2-pro-2025-12-11",
-        "gpt-5.4-2026-03-05",
-        "gpt-5.4-pro-2026-03-05",
-    ],
-)
+@pytest.mark.parametrize("model", REASONING_MODELS)
 def test_openai_rejects_top_p_live(model: str) -> None:
     _skip_if_live_disabled()
-    with pytest.raises(RuntimeError, match=r"top_p"):
-        create_response(
-            system_prompt="You are a test harness. Reply with OK.",
-            user_prompt="Reply with OK.",
-            model=model,
-            max_output_tokens=16,
-            top_p=0.9,
-            reasoning={"effort":"medium"}
-        )
+    _expect_rejection(
+        "top_p",
+        system_prompt="You are a test harness. Reply with OK.",
+        user_prompt="Reply with OK.",
+        model=model,
+        max_output_tokens=16,
+        top_p=0.9,
+        reasoning=_reasoning_for(model),
+    )
 
 
 @pytest.mark.live
-@pytest.mark.parametrize(
-    "model",
-    [
-        "o3-2025-04-16",
-        "gpt-5-2025-08-07",
-        "gpt-5.2-2025-12-11",
-        "gpt-5.2-pro-2025-12-11",
-        "gpt-5.4-2026-03-05",
-        "gpt-5.4-pro-2026-03-05",
-    ],
-)
+@pytest.mark.parametrize("model", REASONING_MODELS)
 def test_openai_rejects_temperature_live(model: str) -> None:
     _skip_if_live_disabled()
-    with pytest.raises(RuntimeError, match=r"Unsupported parameter: 'temperature'"):
-        create_response(
-            system_prompt="You are a test harness. Reply with OK.",
-            user_prompt="Reply with OK.",
-            model=model,
-            max_output_tokens=16,
-            temperature=0.2,
-            reasoning={"effort": "medium"},
-        )
+    _expect_rejection(
+        "temperature",
+        system_prompt="You are a test harness. Reply with OK.",
+        user_prompt="Reply with OK.",
+        model=model,
+        max_output_tokens=16,
+        temperature=0.2,
+        reasoning=_reasoning_for(model),
+    )
 
 
 @pytest.mark.live
@@ -170,21 +234,9 @@ def test_openai_accepts_temperature_when_reasoning_none_live(
     assert "OK" in response.output_text.upper()
 
 
-# REASONING
+# TOOLS
 @pytest.mark.live
-@pytest.mark.parametrize(
-    "model",
-    [
-        "o3-2025-04-16",
-        "gpt-5-2025-08-07",
-        "gpt-5.2-2025-12-11",
-        "gpt-5.2-pro-2025-12-11",
-        "gpt-5.4-2026-03-05",
-        "gpt-5.4-pro-2026-03-05",
-        "gpt-4o-2024-05-13",
-        "gpt-4-0613",
-    ],
-)
+@pytest.mark.parametrize("model", ALL_MODELS)
 def test_openai_accepts_tools_live(
     request: pytest.FixtureRequest, model: str
 ) -> None:
@@ -207,9 +259,10 @@ def test_openai_accepts_tools_live(
     )
     assert isinstance(response.output_text, str)
 
+
+# REASONING
 @pytest.mark.live
-@pytest.mark.parametrize("effort", ["low", "medium", "high"])
-@pytest.mark.parametrize("model", ["o3-2025-04-16", "gpt-5-2025-08-07", "gpt-5.2-2025-12-11"])
+@pytest.mark.parametrize(("model", "effort"), EFFORT_ACCEPT_CASES)
 def test_openai_accepts_reasoning_effort_live(
     request: pytest.FixtureRequest, model: str, effort: str
 ) -> None:
@@ -219,23 +272,6 @@ def test_openai_accepts_reasoning_effort_live(
         system_prompt="System.",
         user_prompt="User.",
         model=model,
-        max_output_tokens=16,
-        reasoning={"effort": effort},
-    )
-    assert isinstance(response.output_text, str)
-
-@pytest.mark.live
-@pytest.mark.parametrize("effort", ["medium", "high", "xhigh"])
-@pytest.mark.parametrize("model", ["gpt-5.2-pro-2025-12-11"])
-def test_openai_accepts_gpt52_pro_reasoning_effort_live(
-    request: pytest.FixtureRequest, model: str, effort: str
-) -> None:
-    _skip_if_live_disabled()
-    response = _create_response_or_skip_on_server_error(
-        request=request,
-        system_prompt="System.",
-        user_prompt="User.",
-        model=model,
         max_output_tokens=32,
         reasoning={"effort": effort},
     )
@@ -243,95 +279,90 @@ def test_openai_accepts_gpt52_pro_reasoning_effort_live(
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("effort", ["none", "low", "medium", "high", "xhigh"])
-@pytest.mark.parametrize("model", ["gpt-5.4-2026-03-05"])
-def test_openai_accepts_gpt54_reasoning_effort_live(
-    request: pytest.FixtureRequest, model: str, effort: str
-) -> None:
-    """GPT-5.4 supports none, low, medium, high, and xhigh reasoning effort."""
+@pytest.mark.parametrize(("model", "effort"), EFFORT_REJECT_CASES)
+def test_openai_rejects_reasoning_effort_live(model: str, effort: str) -> None:
     _skip_if_live_disabled()
-    response = _create_response_or_skip_on_server_error(
-        request=request,
+    _expect_rejection(
+        "reasoning",
         system_prompt="System.",
         user_prompt="User.",
         model=model,
         max_output_tokens=32,
         reasoning={"effort": effort},
     )
-    assert isinstance(response.output_text, str)
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("effort", ["medium", "high", "xhigh"])
-@pytest.mark.parametrize("model", ["gpt-5.4-pro-2026-03-05"])
-def test_openai_accepts_gpt54_pro_reasoning_effort_live(
-    request: pytest.FixtureRequest, model: str, effort: str
+@pytest.mark.parametrize("model", REASONING_MODELS)
+def test_openai_accepts_detailed_reasoning_summary_live(
+    request: pytest.FixtureRequest, model: str
 ) -> None:
-    """GPT-5.4 Pro supports medium, high, and xhigh reasoning effort (slower model, specializes in high reasoning)."""
+    """The runner requests summary='detailed' at the model's default effort."""
     _skip_if_live_disabled()
+    reasoning = _reasoning_for(model)
+    assert reasoning is not None
     response = _create_response_or_skip_on_server_error(
         request=request,
         system_prompt="System.",
-        user_prompt="User.",
+        user_prompt="In one sentence, is 91 prime?",
         model=model,
-        max_output_tokens=32,
-        reasoning={"effort": effort},
+        max_output_tokens=4000,
+        reasoning={**reasoning, "summary": "detailed"},
     )
     assert isinstance(response.output_text, str)
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["gpt-4o-2024-05-13", "gpt-4-0613"])
+@pytest.mark.parametrize("model", NON_REASONING_MODELS)
 def test_openai_rejects_reasoning_live(model: str) -> None:
     _skip_if_live_disabled()
-    with pytest.raises(RuntimeError, match=r"reasoning"):
-        create_response(
-            system_prompt="System.",
-            user_prompt="User.",
-            model=model,
-            max_output_tokens=16,
-            reasoning={"effort": "medium"},
-        )
+    _expect_rejection(
+        "reasoning",
+        system_prompt="System.",
+        user_prompt="User.",
+        model=model,
+        max_output_tokens=16,
+        reasoning={"effort": "medium"},
+    )
 
-@pytest.mark.live
-@pytest.mark.parametrize("effort", ["none", "minimal", "xhigh"])
-@pytest.mark.parametrize("model", ["o3-2025-04-16"])
-def test_openai_rejects_invalid_reasoning_effort_live(model: str, effort: str) -> None:
-    _skip_if_live_disabled()
-    try:
-        create_response(
-            system_prompt="System.",
-            user_prompt="User.",
-            model=model,
-            max_output_tokens=16,
-            reasoning={"effort": effort},
-        )
-    except RuntimeError as exc:
-        message = str(exc)
-        if "server_error" in message or "Internal Server Error" in message:
-            pytest.skip("OpenAI server error; retry live test.")
-        if "reasoning" not in message and "reasoning.effort" not in message:
-            raise
-    else:
-        raise AssertionError("Expected reasoning.effort to be rejected.")
 
 # MAX OUTPUT TOKENS
-# max output tokens seems to not throw an error when too high, this "should" be an error
 @pytest.mark.live
-@pytest.mark.parametrize(
-    "model",
-    [
-        "o3-2025-04-16",
-        "gpt-5-2025-08-07",
-        "gpt-5.2-2025-12-11",
-        "gpt-5.2-pro-2025-12-11",
-        "gpt-5.4-2026-03-05",
-        "gpt-5.4-pro-2026-03-05",
-    ],
-)
+@pytest.mark.parametrize("model", REASONING_MODELS)
+def test_openai_accepts_stated_max_output_tokens_live(
+    request: pytest.FixtureRequest, model: str
+) -> None:
+    """The documented max (our default) must be accepted as-is."""
+    _skip_if_live_disabled()
+    response = _create_response_or_skip_on_server_error(
+        request=request,
+        system_prompt="System.",
+        user_prompt="Reply with OK.",
+        model=model,
+        max_output_tokens=MODEL_DEFAULTS[model]["max_output_tokens"],
+    )
+    assert isinstance(response.output_text, str)
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ENFORCES_STATED_MAX_OUTPUT)
+def test_openai_rejects_above_stated_max_output_tokens_live(model: str) -> None:
+    _skip_if_live_disabled()
+    _expect_rejection(
+        "max_output_tokens",
+        system_prompt="System.",
+        user_prompt="Reply with OK.",
+        model=model,
+        max_output_tokens=MODEL_DEFAULTS[model]["max_output_tokens"] + 1,
+    )
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", IGNORES_STATED_MAX_OUTPUT)
 def test_openai_accepts_high_max_output_tokens_live(
     request: pytest.FixtureRequest, model: str
 ) -> None:
+    """These models don't enforce their documented max; trust docs for the real limit."""
     _skip_if_live_disabled()
     response = _create_response_or_skip_on_server_error(
         request=request,
@@ -342,42 +373,23 @@ def test_openai_accepts_high_max_output_tokens_live(
     )
     assert isinstance(response.output_text, str)
 
+
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["o3-2025-04-16"])
+@pytest.mark.parametrize("model", REASONING_MODELS)
 def test_openai_rejects_too_low_max_output_tokens_live(model: str) -> None:
     _skip_if_live_disabled()
-    try:
-        create_response(
-            system_prompt="System.",
-            user_prompt="User.",
-            model=model,
-            max_output_tokens=1,
-        )
-    except RuntimeError as exc:
-        message = str(exc)
-        if "server_error" in message or "Internal Server Error" in message:
-            pytest.skip("OpenAI server error; retry live test.")
-        if "max_output_tokens" not in message:
-            raise
-    else:
-        raise AssertionError("Expected max_output_tokens to be rejected.")
+    _expect_rejection(
+        "max_output_tokens",
+        system_prompt="System.",
+        user_prompt="User.",
+        model=model,
+        max_output_tokens=1,
+    )
 
 
 # STREAMING
 @pytest.mark.live
-@pytest.mark.parametrize(
-    "model",
-    [
-        "o3-2025-04-16",
-        "gpt-5-2025-08-07",
-        "gpt-5.2-2025-12-11",
-        "gpt-5.2-pro-2025-12-11",
-        "gpt-5.4-2026-03-05",
-        "gpt-5.4-pro-2026-03-05",
-        "gpt-4o-2024-05-13",
-        "gpt-4-0613",
-    ],
-)
+@pytest.mark.parametrize("model", STREAMING_MODELS)
 def test_openai_streaming_captures_long_output_live(
     request: pytest.FixtureRequest, model: str
 ) -> None:
@@ -390,7 +402,7 @@ def test_openai_streaming_captures_long_output_live(
             "philosophical implications of model introspection. End with the word END."
         ),
         model=model,
-        max_output_tokens=4000,
+        max_output_tokens=16000,
         stream=True,
         stream_options={"include_obfuscation": False},
     )

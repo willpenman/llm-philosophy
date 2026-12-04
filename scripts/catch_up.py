@@ -11,6 +11,9 @@ Usage:
     # Run catch-up for specific models
     python -m scripts.catch_up --model gpt-5.4-2026-03-05 gpt-5.4-pro-2026-03-05
 
+    # Archive everything still missing for models with an announced shutdown date
+    python -m scripts.catch_up --model RETIRING --skip-baselines
+
     # Skip baselines (only run puzzles)
     python -m scripts.catch_up --model gpt-5.4-2026-03-05 --skip-baselines
 
@@ -21,78 +24,28 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 
 from baselines.prompts import BASELINE_PROMPTS
-from scripts.run_baselines import (
-    has_baseline_response,
-    run_all_baselines_for_model,
-    _get_provider_for_model,
-)
-from src.batch_runner import (
-    enumerate_all_models,
-    filter_models,
-    find_existing_responses,
-    ModelSpec,
-)
+from scripts.run_baselines import has_baseline_response, run_all_baselines_for_model
+from src.batch_runner import find_existing_responses
+from src.env import load_dotenv
+from src.models import ModelSpec, all_models, select_models
 from src.puzzles import list_puzzle_names, load_puzzle
-from src.runner import (
-    run_openai_puzzle,
-    run_anthropic_puzzle,
-    run_gemini_puzzle,
-    run_grok_puzzle,
-    run_fireworks_puzzle,
-)
+from src.runner import run_puzzle
 
 ROOT = Path(__file__).resolve().parents[1]
 RESPONSES_DIR = ROOT / "responses"
-BASELINES_DIR = ROOT / "baselines" / "responses"
 
 
-def _load_dotenv(path: Path) -> None:
-    if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or "=" not in stripped:
-            continue
-        key, value = stripped.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
-
-
-def _run_puzzle_for_model(
-    puzzle_name: str,
-    model: str,
-    runner_provider: str,
-    dry_run: bool = False,
-) -> bool:
+def _run_puzzle_for_model(puzzle_name: str, spec: ModelSpec) -> bool:
     """Run a single puzzle for a model. Returns True on success."""
-    if dry_run:
-        print(f"    [dry-run] {puzzle_name}")
-        return True
-
     try:
-        print(f"    [run] {puzzle_name}...", end=" ", flush=True)
-
-        if runner_provider == "openai":
-            result = run_openai_puzzle(puzzle_name=puzzle_name, model=model, stream=True)
-        elif runner_provider == "anthropic":
-            result = run_anthropic_puzzle(puzzle_name=puzzle_name, model=model, stream=True)
-        elif runner_provider == "gemini":
-            result = run_gemini_puzzle(puzzle_name=puzzle_name, model=model, stream=True)
-        elif runner_provider == "xai":
-            result = run_grok_puzzle(puzzle_name=puzzle_name, model=model, stream=False)
-        elif runner_provider == "fireworks":
-            result = run_fireworks_puzzle(puzzle_name=puzzle_name, model=model, stream=True)
-        else:
-            print(f"ERROR: Unknown provider {runner_provider}")
-            return False
-
-        print("done")
+        print(f"    [run] {puzzle_name}...", flush=True)
+        run_puzzle(puzzle_name=puzzle_name, model=spec.model, provider=spec.runner_provider)
         return True
     except Exception as e:
-        print(f"ERROR: {e}")
+        print(f"    ERROR: {e}")
         return False
 
 
@@ -177,12 +130,7 @@ def run_catch_up_for_model(
                 print(f"    [dry-run] {puzzle_name} (v{version})")
                 puzzles_run += 1
             else:
-                success = _run_puzzle_for_model(
-                    puzzle_name=puzzle_name,
-                    model=spec.model,
-                    runner_provider=spec.runner_provider,
-                    dry_run=dry_run,
-                )
+                success = _run_puzzle_for_model(puzzle_name, spec)
                 if success:
                     puzzles_run += 1
     else:
@@ -199,7 +147,7 @@ def main() -> None:
         "--model",
         nargs="+",
         required=True,
-        help="Model name(s) to catch up",
+        help="Model id(s) to catch up, or RETIRING / ALL",
     )
     parser.add_argument(
         "--skip-baselines",
@@ -218,13 +166,10 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    _load_dotenv(ROOT / ".env")
+    load_dotenv()
 
-    # Get all available model specs
-    all_specs = enumerate_all_models()
-
-    # Filter to requested models
-    specs = filter_models(all_specs, args.model, None)
+    all_specs = all_models()
+    specs = select_models(args.model)
 
     if not specs:
         print(f"No matching models found for: {args.model}")

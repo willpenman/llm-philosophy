@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
+from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
 
 
 DEFAULT_BASE_URL = "https://api.anthropic.com/v1/messages"
@@ -462,3 +463,107 @@ def send_messages_request(
     payload = json.loads(body)
     output_text = extract_output_text(payload) if isinstance(payload, dict) else ""
     return AnthropicResponse(payload=payload, output_text=output_text)
+
+
+class AnthropicAdapter(ProviderAdapter):
+    name = "anthropic"
+
+    def models(self) -> list[str]:
+        return sorted(SUPPORTED_MODELS)
+
+    def supports(self, model: str) -> bool:
+        return model in SUPPORTED_MODELS
+
+    def display_model(self, model: str) -> str:
+        return display_model_name(model)
+
+    def display_provider(self, storage_provider: str) -> str:
+        return display_provider_name(storage_provider)
+
+    def release_date(self, model: str) -> str | None:
+        return MODEL_RELEASE_DATES.get(model)
+
+    def max_output_tokens(self, model: str) -> int | None:
+        return MODEL_DEFAULTS.get(model, {}).get("max_output_tokens")
+
+    def supports_reasoning(self, model: str) -> bool:
+        return supports_reasoning(model)
+
+    def require_api_key(self) -> str:
+        return require_api_key()
+
+    def build_request(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str,
+        options: RunOptions,
+        stream: bool,
+    ) -> dict[str, Any]:
+        thinking = options.reasoning
+        if thinking is None and supports_reasoning(model):
+            thinking = default_thinking_config_for_model(model)
+        output_config = options.output_config
+        if output_config is None:
+            output_config = default_output_config_for_model(model)
+        return build_messages_request(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=model,
+            max_output_tokens=options.max_output_tokens,
+            temperature=options.temperature,
+            top_p=options.top_p,
+            top_k=options.top_k,
+            thinking=thinking,
+            output_config=output_config,
+            stream=stream,
+        )
+
+    def send(
+        self,
+        request: dict[str, Any],
+        *,
+        api_key: str,
+        stream: bool,
+        progress: Callable[[int], None] | None = None,
+        sse_event_path: Path | None = None,
+    ) -> SendResult:
+        response = send_messages_request(
+            request,
+            api_key=api_key,
+            progress_callback=progress if stream else None,
+            sse_event_path=sse_event_path,
+        )
+        text = response.output_text
+        if not text and isinstance(response.payload, dict):
+            text = extract_output_text(response.payload)
+        return SendResult(payload=response.payload, output_text=text)
+
+    def input_text(self, request: dict[str, Any]) -> tuple[str, str]:
+        system_text = text_from_blocks(request.get("system", []))
+        user_text = ""
+        for message in request.get("messages") or []:
+            if isinstance(message, dict) and message.get("role") == "user":
+                user_text = text_from_blocks(message.get("content"))
+                break
+        return system_text, user_text
+
+    def output_text(self, payload: dict[str, Any]) -> str:
+        return extract_output_text(payload)
+
+    def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
+        return extract_usage_breakdown(payload)
+
+    def cost(self, payload: dict[str, Any], model: str) -> CostBreakdown | None:
+        return calculate_cost_breakdown(payload, model=model)
+
+    def price_schedule(self, model: str) -> dict[str, Any] | None:
+        return price_schedule_for_model(model)
+
+    def reports_reasoning_tokens(self, model: str) -> bool:
+        # Anthropic bills thinking as output tokens and doesn't report it separately.
+        return False
+
+
+ADAPTER = AnthropicAdapter()

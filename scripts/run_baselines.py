@@ -4,240 +4,26 @@ Usage:
     python -m scripts.run_baselines --model claude-opus-4-6
     python -m scripts.run_baselines --model ALL
     python -m scripts.run_baselines --model ALL --providers anthropic openai
+    python -m scripts.run_baselines --model RETIRING
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from baselines.prompts import BASELINE_PROMPTS, BASELINE_SYSTEM_PROMPT, BaselinePrompt
-from src.batch_runner import enumerate_all_models, filter_models, get_unreachable_models
+from src.env import load_dotenv
+from src.models import ADAPTERS, adapter_for, select_models, unreachable_models
+from src.providers.base import RunOptions
 from src.storage import utc_now_iso
 
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINES_DIR = ROOT / "baselines" / "responses"
-
-# Min of max output tokens across providers (use model defaults, these are floors)
-# Anthropic: 4000 (Haiku 3), OpenAI: 8192 (GPT-4), Gemini: 8192 (Flash Lite), Grok: 16384, Fireworks: 8192
-DEFAULT_MAX_OUTPUT_TOKENS = 8192
-
-
-def _load_dotenv(path: Path) -> None:
-    if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or "=" not in stripped:
-            continue
-        key, value = stripped.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
-
-
-def _get_provider_for_model(model: str) -> str | None:
-    """Determine provider from model name."""
-    from src.providers.anthropic import supports_model as anthropic_supports
-    from src.providers.gemini import supports_model as gemini_supports
-    from src.providers.grok import supports_model as grok_supports
-    from src.providers.openai import supports_model as openai_supports
-    from src.providers.fireworks import supports_model as fireworks_supports
-
-    if anthropic_supports(model):
-        return "anthropic"
-    if openai_supports(model):
-        return "openai"
-    if gemini_supports(model):
-        return "gemini"
-    if grok_supports(model):
-        return "xai"
-    if fireworks_supports(model):
-        return "fireworks"
-    return None
-
-
-def _run_baseline_anthropic(
-    prompt: BaselinePrompt,
-    model: str,
-    api_key: str | None = None,
-) -> tuple[str, dict[str, Any]]:
-    """Run a baseline prompt with Anthropic."""
-    from src.providers.anthropic import (
-        build_messages_request,
-        send_messages_request,
-        require_api_key,
-        default_thinking_config_for_model,
-        default_output_config_for_model,
-        supports_reasoning,
-    )
-
-    # Use thinking and output_config if available (same as eval)
-    thinking = None
-    if supports_reasoning(model):
-        thinking = default_thinking_config_for_model(model)
-    output_config = default_output_config_for_model(model)
-
-    request = build_messages_request(
-        system_prompt=BASELINE_SYSTEM_PROMPT,
-        user_prompt=prompt.text,
-        model=model,
-        max_output_tokens=None,  # Use model default
-        thinking=thinking,
-        output_config=output_config,
-        stream=False,
-    )
-
-    response = send_messages_request(
-        request,
-        api_key=api_key or require_api_key(),
-    )
-
-    output_text = response.output_text
-    return output_text, response.payload
-
-
-def _run_baseline_openai(
-    prompt: BaselinePrompt,
-    model: str,
-    api_key: str | None = None,
-) -> tuple[str, dict[str, Any]]:
-    """Run a baseline prompt with OpenAI."""
-    from src.providers.openai import (
-        build_response_request,
-        send_response_request,
-        extract_output_text,
-        require_api_key,
-        default_reasoning_effort_for_model,
-        supports_reasoning,
-    )
-
-    # Use reasoning if available (same as eval)
-    reasoning = None
-    if supports_reasoning(model):
-        effort = default_reasoning_effort_for_model(model)
-        if effort is not None:
-            reasoning = {"effort": effort, "summary": "detailed"}
-
-    request = build_response_request(
-        system_prompt=BASELINE_SYSTEM_PROMPT,
-        user_prompt=prompt.text,
-        model=model,
-        max_output_tokens=None,  # Use model default
-        reasoning=reasoning,
-        stream=False,
-    )
-
-    response = send_response_request(
-        request,
-        api_key=api_key or require_api_key(),
-    )
-
-    output_text = extract_output_text(response)
-    return output_text, response
-
-
-def _run_baseline_gemini(
-    prompt: BaselinePrompt,
-    model: str,
-    api_key: str | None = None,
-) -> tuple[str, dict[str, Any]]:
-    """Run a baseline prompt with Gemini."""
-    from src.providers.gemini import (
-        build_generate_content_request,
-        default_thinking_config_for_model,
-        send_generate_content_request,
-        require_api_key,
-        supports_reasoning,
-    )
-
-    # Use thinking if available (same as eval)
-    thinking_config = None
-    if supports_reasoning(model):
-        thinking_config = default_thinking_config_for_model(model)
-
-    request = build_generate_content_request(
-        system_prompt=BASELINE_SYSTEM_PROMPT,
-        user_prompt=prompt.text,
-        model=model,
-        max_output_tokens=None,  # Use model default
-        thinking_config=thinking_config,
-    )
-
-    response = send_generate_content_request(
-        request,
-        api_key=api_key or require_api_key(),
-        stream=False,
-    )
-
-    return response.output_text, response.payload
-
-
-def _run_baseline_grok(
-    prompt: BaselinePrompt,
-    model: str,
-    api_key: str | None = None,
-) -> tuple[str, dict[str, Any]]:
-    """Run a baseline prompt with Grok."""
-    from src.providers.grok import (
-        build_chat_completion_request,
-        send_chat_completion_request,
-        extract_output_text,
-        require_api_key,
-    )
-
-    # Grok reasoning models reason automatically without explicit config
-    request = build_chat_completion_request(
-        system_prompt=BASELINE_SYSTEM_PROMPT,
-        user_prompt=prompt.text,
-        model=model,
-        max_output_tokens=None,  # Use model default
-        stream=False,
-    )
-
-    response = send_chat_completion_request(
-        request,
-        api_key=api_key or require_api_key(),
-    )
-
-    output_text = extract_output_text(response)
-    return output_text, response
-
-
-def _run_baseline_fireworks(
-    prompt: BaselinePrompt,
-    model: str,
-    api_key: str | None = None,
-) -> tuple[str, dict[str, Any]]:
-    """Run a baseline prompt with Fireworks."""
-    from src.providers.fireworks import (
-        build_chat_completion_request,
-        send_chat_completion_request,
-        extract_output_text,
-        require_api_key,
-        resolve_model,
-    )
-
-    model_id = resolve_model(model)
-
-    request = build_chat_completion_request(
-        system_prompt=BASELINE_SYSTEM_PROMPT,
-        user_prompt=prompt.text,
-        model=model_id,
-        max_output_tokens=None,  # Use model default
-        stream=False,
-    )
-
-    response = send_chat_completion_request(
-        request,
-        api_key=api_key or require_api_key(),
-    )
-
-    output_text = extract_output_text(response)
-    return output_text, response
 
 
 def run_baseline(
@@ -245,21 +31,17 @@ def run_baseline(
     model: str,
     runner_provider: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Run a single baseline prompt and return output text and response."""
-    runner_provider = runner_provider or _get_provider_for_model(model)
-
-    if runner_provider == "anthropic":
-        return _run_baseline_anthropic(prompt, model)
-    elif runner_provider == "openai":
-        return _run_baseline_openai(prompt, model)
-    elif runner_provider == "gemini":
-        return _run_baseline_gemini(prompt, model)
-    elif runner_provider == "xai":
-        return _run_baseline_grok(prompt, model)
-    elif runner_provider == "fireworks":
-        return _run_baseline_fireworks(prompt, model)
-    else:
-        raise ValueError(f"Unknown runner provider for model {model}")
+    """Run one baseline prompt (model defaults, no streaming); return (output text, payload)."""
+    adapter = adapter_for(model, runner_provider)
+    request = adapter.build_request(
+        system_prompt=BASELINE_SYSTEM_PROMPT,
+        user_prompt=prompt.text,
+        model=model,
+        options=RunOptions(),
+        stream=False,
+    )
+    sent = adapter.send(request, api_key=adapter.require_api_key(), stream=False)
+    return sent.output_text, sent.payload
 
 
 def save_baseline_response(
@@ -318,14 +100,9 @@ def run_all_baselines_for_model(
     dry_run: bool = False,
 ) -> None:
     """Run all baseline prompts for a single model."""
-    # Determine runner provider (which API to call)
-    runner_provider = runner_provider or _get_provider_for_model(model)
-    if not runner_provider:
-        print(f"Could not determine runner provider for {model}")
-        return
-
-    # Storage provider defaults to runner provider if not specified
-    storage_provider = storage_provider or runner_provider
+    adapter = adapter_for(model, runner_provider)
+    runner_provider = adapter.name
+    storage_provider = storage_provider or adapter.storage(model)[0]
 
     print(f"\nRunning baselines for {model} ({storage_provider})")
 
@@ -360,7 +137,7 @@ def main() -> None:
     parser.add_argument(
         "--providers",
         nargs="+",
-        choices=["openai", "gemini", "anthropic", "xai", "fireworks"],
+        choices=sorted(ADAPTERS),
         default=None,
         help="Filter to specific providers (when using ALL)",
     )
@@ -382,16 +159,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    _load_dotenv(ROOT / ".env")
+    load_dotenv()
 
     resume = args.resume and not args.no_resume
 
     # Check if this is a batch run
-    is_batch = "ALL" in args.model or len(args.model) > 1
+    is_batch = len(args.model) > 1 or args.model[0] in {"ALL", "RETIRING"}
 
     if is_batch:
-        all_specs = enumerate_all_models()
-        specs = filter_models(all_specs, args.model, args.providers)
+        specs = select_models(args.model, args.providers)
 
         if not specs:
             print("No models match the specified filters.")
@@ -399,7 +175,7 @@ def main() -> None:
 
         # Show unreachable models in dry-run mode
         if args.dry_run:
-            unreachable = get_unreachable_models()
+            unreachable = unreachable_models()
             if unreachable:
                 print(f"\nNot running {len(unreachable)} unreachable models:")
                 for spec in unreachable:

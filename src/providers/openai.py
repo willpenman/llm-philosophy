@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
+from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
 
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -22,6 +23,10 @@ MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
     "gpt-5.4-2026-03-05": {"max_output_tokens": 128000},
     "gpt-5.4-pro-2026-03-05": {"max_output_tokens": 128000},
     "gpt-4-0613": {"max_output_tokens": 8192},
+    "o3-pro-2025-06-10": {"max_output_tokens": 100000},
+    "gpt-5-pro-2025-10-06": {"max_output_tokens": 272000},
+    "gpt-5-mini-2025-08-07": {"max_output_tokens": 128000},
+    "gpt-5-nano-2025-08-07": {"max_output_tokens": 128000},
 }
 
 SUPPORTED_MODELS: set[str] = set(MODEL_DEFAULTS.keys())
@@ -35,6 +40,10 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
     "gpt-5.4-2026-03-05": {"input": 2.5, "output": 15.0},
     "gpt-5.4-pro-2026-03-05": {"input": 30.0, "output": 180.0},
     "gpt-4-0613": {"input": 30.0, "output": 60.0},
+    "o3-pro-2025-06-10": {"input": 20.0, "output": 80.0},
+    "gpt-5-pro-2025-10-06": {"input": 15.0, "output": 120.0},
+    "gpt-5-mini-2025-08-07": {"input": 0.25, "output": 2.0},
+    "gpt-5-nano-2025-08-07": {"input": 0.05, "output": 0.4},
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
@@ -46,6 +55,23 @@ MODEL_RELEASE_DATES: dict[str, str] = {
     "gpt-5.4-2026-03-05": "2026-03-05",
     "gpt-5.4-pro-2026-03-05": "2026-03-05",
     "gpt-4-0613": "2023-03-14",
+    "o3-pro-2025-06-10": "2025-06-10",
+    "gpt-5-pro-2025-10-06": "2025-08-07",  # announced with GPT-5; API snapshot dated 2025-10-06
+    "gpt-5-mini-2025-08-07": "2025-08-07",
+    "gpt-5-nano-2025-08-07": "2025-08-07",
+}
+
+# Provider-announced shutdown dates (source: GET /v1/models/{id} -> shutdown_date,
+# cross-checked against developers.openai.com/api/docs/deprecations). Used by --model RETIRING.
+MODEL_SHUTDOWN_DATES: dict[str, str] = {
+    "gpt-4-0613": "2026-10-23",
+    "gpt-4o-2024-05-13": "2026-10-23",
+    "o3-2025-04-16": "2026-12-11",
+    "o3-pro-2025-06-10": "2026-12-11",
+    "gpt-5-2025-08-07": "2026-12-11",
+    "gpt-5-pro-2025-10-06": "2026-12-11",
+    "gpt-5-mini-2025-08-07": "2026-12-11",
+    "gpt-5-nano-2025-08-07": "2026-12-11",
 }
 
 MODEL_ALIASES: dict[str, str] = {
@@ -57,6 +83,10 @@ MODEL_ALIASES: dict[str, str] = {
     "gpt-5.4-2026-03-05": "GPT 5.4",
     "gpt-5.4-pro-2026-03-05": "GPT 5.4 Pro",
     "gpt-4-0613": "GPT-4 update 1",
+    "o3-pro-2025-06-10": "o3-pro",
+    "gpt-5-pro-2025-10-06": "GPT 5 Pro",
+    "gpt-5-mini-2025-08-07": "GPT 5 mini",
+    "gpt-5-nano-2025-08-07": "GPT 5 nano",
 }
 
 PROVIDER_ALIASES: dict[str, str] = {
@@ -65,6 +95,10 @@ PROVIDER_ALIASES: dict[str, str] = {
 
 REASONING_MODELS: set[str] = {
     "o3-2025-04-16",
+    "o3-pro-2025-06-10",
+    "gpt-5-pro-2025-10-06",
+    "gpt-5-mini-2025-08-07",
+    "gpt-5-nano-2025-08-07",
     "gpt-5-2025-08-07",
     "gpt-5.2-2025-12-11",
     "gpt-5.2-pro-2025-12-11",
@@ -484,3 +518,136 @@ def create_response(
         payload=response_payload,
         output_text=extract_output_text(response_payload),
     )
+
+
+def _attach_reasoning_summary(payload: dict[str, Any], summary: str | None) -> None:
+    """Store a streamed reasoning summary inside the payload's reasoning item."""
+    if not summary:
+        return
+    for item in payload.get("output") or []:
+        if not isinstance(item, dict) or item.get("type") != "reasoning":
+            continue
+        if not item.get("summary"):
+            item["summary"] = [{"type": "summary_text", "text": summary}]
+        break
+
+
+class OpenAIAdapter(ProviderAdapter):
+    name = "openai"
+
+    def models(self) -> list[str]:
+        return sorted(SUPPORTED_MODELS)
+
+    def supports(self, model: str) -> bool:
+        return model in SUPPORTED_MODELS
+
+    def display_model(self, model: str) -> str:
+        return display_model_name(model)
+
+    def display_provider(self, storage_provider: str) -> str:
+        return display_provider_name(storage_provider)
+
+    def release_date(self, model: str) -> str | None:
+        return MODEL_RELEASE_DATES.get(model)
+
+    def shutdown_date(self, model: str) -> str | None:
+        return MODEL_SHUTDOWN_DATES.get(model)
+
+    def max_output_tokens(self, model: str) -> int | None:
+        return MODEL_DEFAULTS.get(model, {}).get("max_output_tokens")
+
+    def supports_reasoning(self, model: str) -> bool:
+        return supports_reasoning(model)
+
+    def require_api_key(self) -> str:
+        return require_api_key()
+
+    def build_request(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str,
+        options: RunOptions,
+        stream: bool,
+    ) -> dict[str, Any]:
+        reasoning = options.reasoning
+        if reasoning is None:
+            effort = default_reasoning_effort_for_model(model)
+            if effort is not None:
+                reasoning = {"effort": effort, "summary": "detailed"}
+        return build_response_request(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=model,
+            max_output_tokens=options.max_output_tokens,
+            temperature=options.temperature,
+            top_p=options.top_p,
+            reasoning=reasoning,
+            seed=options.seed,
+            stream=stream,
+        )
+
+    def request_max_tokens(self, request: dict[str, Any]) -> int | None:
+        value = request.get("max_output_tokens")
+        return value if isinstance(value, int) else None
+
+    def send(
+        self,
+        request: dict[str, Any],
+        *,
+        api_key: str,
+        stream: bool,
+        progress: Callable[[int], None] | None = None,
+        sse_event_path: Path | None = None,
+    ) -> SendResult:
+        chunks: list[str] = []
+        capture: dict[str, Any] | None = {} if stream else None
+        payload = send_response_request(
+            request,
+            api_key=api_key,
+            progress_callback=progress if stream else None,
+            stream_text_callback=chunks.append if stream else None,
+            sse_event_path=sse_event_path,
+            stream_capture=capture,
+        )
+        _attach_reasoning_summary(payload, extract_reasoning_summary_from_stream(capture))
+        text = extract_output_text(payload)
+        if stream and chunks and not text:
+            text = "".join(chunks)
+        return SendResult(payload=payload, output_text=text)
+
+    def input_text(self, request: dict[str, Any]) -> tuple[str, str]:
+        system_text = ""
+        user_text = ""
+        for item in request.get("input") or []:
+            if not isinstance(item, dict):
+                continue
+            if item.get("role") == "system":
+                system_text = text_from_blocks(item.get("content"))
+            elif item.get("role") == "user":
+                user_text = text_from_blocks(item.get("content"))
+        return system_text, user_text
+
+    def output_text(self, payload: dict[str, Any]) -> str:
+        return extract_output_text(payload)
+
+    def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
+        return extract_usage_breakdown(payload)
+
+    def cost(self, payload: dict[str, Any], model: str) -> CostBreakdown | None:
+        return calculate_cost_breakdown(payload, model=model)
+
+    def price_schedule(self, model: str) -> dict[str, Any] | None:
+        return price_schedule_for_model(model)
+
+    def reasoning_disabled(self, options: RunOptions, model: str) -> bool:
+        effort = options.reasoning.get("effort") if isinstance(options.reasoning, dict) else None
+        return (
+            supports_reasoning(model)
+            and isinstance(effort, str)
+            and effort.lower() in {"none", "off", "disabled"}
+        )
+
+
+ADAPTER = OpenAIAdapter()

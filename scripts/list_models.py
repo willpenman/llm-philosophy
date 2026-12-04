@@ -1,116 +1,50 @@
-"""List available models grouped by provider."""
+"""List supported models grouped by provider, with release and announced shutdown dates."""
 
 from __future__ import annotations
 
 from collections import defaultdict
-from src.batch_runner import UNREACHABLE_MODELS
-from src.providers.anthropic import (
-    SUPPORTED_MODELS as ANTHROPIC_MODELS,
-    display_model_name as display_anthropic_model_name,
-    display_provider_name as display_anthropic_provider_name,
-)
-from src.providers.gemini import (
-    SUPPORTED_MODELS as GEMINI_MODELS,
-    display_model_name as display_gemini_model_name,
-    display_provider_name as display_gemini_provider_name,
-)
-from src.providers.grok import (
-    SUPPORTED_MODELS as GROK_MODELS,
-    display_model_name as display_grok_model_name,
-    display_provider_name as display_grok_provider_name,
-)
-from src.providers.openai import (
-    SUPPORTED_MODELS as OPENAI_MODELS,
-    display_model_name as display_openai_model_name,
-    display_provider_name as display_openai_provider_name,
-)
-from src.providers.fireworks import (
-    CANONICAL_MODELS as FIREWORKS_CANONICAL_MODELS,
-    display_model_name as display_fireworks_model_name,
-    display_provider_name as display_fireworks_provider_name,
-    provider_for_model as fireworks_provider_for_model,
-    storage_model_name as fireworks_storage_model_name,
-)
+
+from src.models import ModelSpec, all_models, display_names, retiring_models
 
 
-def _format_model_name(model: str, display_name: str) -> str:
-    if model == display_name:
-        return model
-    return f"{model} ({display_name})"
+def _line(spec: ModelSpec) -> str:
+    name = spec.model if spec.model == spec.display_name else f"{spec.model} ({spec.display_name})"
+    notes = []
+    if spec.release_date:
+        notes.append(f"released {spec.release_date}")
+    if spec.shutdown_date:
+        notes.append(f"shuts down {spec.shutdown_date}")
+    return f"- {name}" + (f"  [{'; '.join(notes)}]" if notes else "")
 
 
 def main() -> None:
-    grouped: dict[str, list[str]] = defaultdict(list)
-    unreachable_models: list[str] = []
-
-    for model in sorted(OPENAI_MODELS):
-        if ("openai", model) in UNREACHABLE_MODELS:
-            unreachable_models.append(
-                _format_model_name(model, display_openai_model_name(model))
-            )
+    specs = all_models(include_unreachable=True)
+    grouped: dict[str, list[ModelSpec]] = defaultdict(list)
+    unreachable: list[ModelSpec] = []
+    for spec in specs:
+        if spec.unreachable:
+            unreachable.append(spec)
         else:
-            grouped[display_openai_provider_name("openai")].append(
-                _format_model_name(model, display_openai_model_name(model))
-            )
+            grouped[display_names(spec.provider, spec.model)[1]].append(spec)
 
-    for model in sorted(GEMINI_MODELS):
-        if ("gemini", model) in UNREACHABLE_MODELS:
-            unreachable_models.append(
-                _format_model_name(model, display_gemini_model_name(model))
-            )
-        else:
-            grouped[display_gemini_provider_name("gemini")].append(
-                _format_model_name(model, display_gemini_model_name(model))
-            )
-
-    for model in sorted(ANTHROPIC_MODELS):
-        if ("anthropic", model) in UNREACHABLE_MODELS:
-            unreachable_models.append(
-                _format_model_name(model, display_anthropic_model_name(model))
-            )
-        else:
-            grouped[display_anthropic_provider_name("anthropic")].append(
-                _format_model_name(model, display_anthropic_model_name(model))
-            )
-
-    for model in sorted(GROK_MODELS):
-        if ("xai", model) in UNREACHABLE_MODELS:
-            unreachable_models.append(
-                _format_model_name(model, display_grok_model_name(model))
-            )
-        else:
-            grouped[display_grok_provider_name("xai")].append(
-                _format_model_name(model, display_grok_model_name(model))
-            )
-
-    fireworks_models = sorted(FIREWORKS_CANONICAL_MODELS.keys())
-    for model in fireworks_models:
-        provider = fireworks_provider_for_model(model)
-        storage_name = fireworks_storage_model_name(model)
-        if (provider, storage_name) in UNREACHABLE_MODELS:
-            unreachable_models.append(
-                _format_model_name(model, display_fireworks_model_name(model))
-            )
-        else:
-            grouped[display_fireworks_provider_name(provider)].append(
-                _format_model_name(model, display_fireworks_model_name(model))
-            )
-
-    reachable_count = sum(len(models) for models in grouped.values())
-    unreachable_count = len(unreachable_models)
-
-    for provider in sorted(grouped.keys()):
+    for provider in sorted(grouped):
         print(provider)
-        for model in grouped[provider]:
-            print(f"- {model}")
+        for spec in grouped[provider]:
+            print(_line(spec))
 
-    if unreachable_models:
-        print("Unreachable ⚠")
-        for model in unreachable_models:
-            print(f"- {model}")
+    retiring = retiring_models()
+    if retiring:
+        print("\nRetiring (archive these first: --model RETIRING)")
+        for spec in sorted(retiring, key=lambda s: (s.shutdown_date or "", s.model)):
+            print(_line(spec))
 
-    print()
-    print(f"Total: {reachable_count} reachable, {unreachable_count} unreachable")
+    if unreachable:
+        print("\nUnreachable ⚠ (responses kept; can't run)")
+        for spec in unreachable:
+            print(_line(spec))
+
+    reachable = len(specs) - len(unreachable)
+    print(f"\nTotal: {reachable} reachable, {len(unreachable)} unreachable")
 
 
 if __name__ == "__main__":

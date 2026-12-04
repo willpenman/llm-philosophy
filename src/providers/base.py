@@ -1,0 +1,187 @@
+"""The interface every provider adapter implements.
+
+Each provider module (openai.py, anthropic.py, ...) keeps its own request builders,
+senders, and model metadata, and exposes one `ADAPTER` instance that maps those onto
+this interface. The runner, batch runner, baselines, and readers only talk to adapters,
+so provider quirks stay inside the provider module.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from src.costs import CostBreakdown, TokenBreakdown
+
+
+@dataclass(frozen=True)
+class RunOptions:
+    """Per-run overrides. None means "use the model default"."""
+
+    max_output_tokens: int | None = None
+    temperature: float | None = None
+    top_p: float | None = None
+    top_k: int | None = None
+    # Provider-specific reasoning config: OpenAI `reasoning` dict, Anthropic `thinking`
+    # dict, Gemini `thinking_config` dict, Fireworks `reasoning_effort` string.
+    reasoning: Any = None
+    output_config: dict[str, Any] | None = None  # Anthropic only
+    seed: int | None = None  # OpenAI only
+
+
+@dataclass(frozen=True)
+class SendResult:
+    payload: dict[str, Any]
+    output_text: str
+
+
+def text_from_blocks(blocks: Any) -> str:
+    """Plain text from a string or a list of provider content blocks."""
+    if isinstance(blocks, str):
+        return blocks
+    if isinstance(blocks, list):
+        parts: list[str] = []
+        for item in blocks:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("text"), str):
+                parts.append(item["text"])
+        return "\n\n".join(parts)
+    return ""
+
+
+def chat_messages_input_text(request: dict[str, Any]) -> tuple[str, str]:
+    """(system, user) text from a chat-completions style `messages` list."""
+    system_text = ""
+    user_text = ""
+    for message in request.get("messages") or []:
+        if not isinstance(message, dict):
+            continue
+        if message.get("role") == "system":
+            system_text = text_from_blocks(message.get("content"))
+        elif message.get("role") == "user":
+            user_text = text_from_blocks(message.get("content"))
+    return system_text, user_text
+
+
+def price_schedule_from_table(
+    table: dict[str, dict[str, float | None]], model: str
+) -> dict[str, Any] | None:
+    schedule = table.get(model)
+    if schedule is None:
+        return None
+    return {
+        "currency": "usd",
+        "unit": "per_million_tokens",
+        "input": schedule["input"],
+        "output": schedule["output"],
+    }
+
+
+class ProviderAdapter:
+    """Base adapter. Subclasses override what differs per provider."""
+
+    #: Runner key used on the CLI (--provider) and in batch display, e.g. "openai", "xai".
+    name: str = ""
+    #: Whether runs stream by default.
+    default_stream: bool = True
+
+    # --- Model catalog -------------------------------------------------------------
+    def models(self) -> list[str]:
+        """Runnable model ids, as stored under responses/<provider>/<model>/."""
+        raise NotImplementedError
+
+    def supports(self, model: str) -> bool:
+        return model in self.models()
+
+    def api_model(self, model: str) -> str:
+        """The model id sent to the provider API."""
+        return model
+
+    def storage(self, model: str) -> tuple[str, str]:
+        """(storage provider dir, storage model dir) for responses/<provider>/<model>/."""
+        return self.name, model
+
+    def storage_providers(self) -> set[str]:
+        """Storage provider dirs whose records this adapter can read."""
+        return {self.name}
+
+    def display_model(self, model: str) -> str:
+        return model
+
+    def display_provider(self, storage_provider: str) -> str:
+        return storage_provider
+
+    def release_date(self, model: str) -> str | None:
+        return None
+
+    def shutdown_date(self, model: str) -> str | None:
+        return None
+
+    def max_output_tokens(self, model: str) -> int | None:
+        return None
+
+    def supports_reasoning(self, model: str) -> bool:
+        return False
+
+    # --- Requests --------------------------------------------------------------------
+    def require_api_key(self) -> str:
+        raise NotImplementedError
+
+    def build_request(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str,
+        options: RunOptions,
+        stream: bool,
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def request_max_tokens(self, request: dict[str, Any]) -> int | None:
+        value = request.get("max_tokens")
+        return value if isinstance(value, int) else None
+
+    def send(
+        self,
+        request: dict[str, Any],
+        *,
+        api_key: str,
+        stream: bool,
+        progress: Callable[[int], None] | None = None,
+        sse_event_path: Path | None = None,
+    ) -> SendResult:
+        """Send the request; `progress` receives cumulative streamed output chars."""
+        raise NotImplementedError
+
+    def special_settings(self, options: RunOptions, model: str) -> str | None:
+        """Label for non-default sampling settings when none is given explicitly.
+
+        None means "default". Only providers that auto-label override this.
+        """
+        return None
+
+    # --- Reading payloads -----------------------------------------------------------
+    def input_text(self, request: dict[str, Any]) -> tuple[str, str]:
+        raise NotImplementedError
+
+    def output_text(self, payload: dict[str, Any]) -> str:
+        raise NotImplementedError
+
+    def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
+        return None
+
+    def cost(self, payload: dict[str, Any], model: str) -> CostBreakdown | None:
+        return None
+
+    def price_schedule(self, model: str) -> dict[str, Any] | None:
+        return None
+
+    def reasoning_disabled(self, options: RunOptions, model: str) -> bool:
+        return False
+
+    def reports_reasoning_tokens(self, model: str) -> bool:
+        """False when the API folds thinking into output tokens (summary shows them combined)."""
+        return True

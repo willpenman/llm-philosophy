@@ -13,7 +13,7 @@ from src.response_reader import (
     find_response,
     format_response_plaintext,
 )
-from src.storage import _format_display_date, normalize_special_settings
+from src.storage import format_display_date, normalize_special_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,7 +46,7 @@ def main() -> None:
     input_text = f"System\n{system_text}\n\nUser\n{user_text}"
     output_text = extract_output_text(provider, response_payload)
 
-    puzzle = load_puzzle(puzzle_name, ROOT / "prompts" / "puzzles")
+    puzzle = load_puzzle(puzzle_name)
     display_name = puzzle.title or puzzle_name
     model_display, provider_display = display_names(provider, model)
     settings_display = (
@@ -54,7 +54,7 @@ def main() -> None:
         if special_settings == "default"
         else f", {special_settings}"
     )
-    display_date = _format_display_date(created_at)
+    display_date = format_display_date(created_at)
 
     plaintext = format_response_plaintext(
         puzzle_prefix="Philosophy problem",

@@ -10,13 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_list_puzzle_names_includes_panopticon() -> None:
-    puzzle_dir = ROOT / "prompts" / "puzzles"
+    puzzle_dir = ROOT / "puzzles"
     names = list_puzzle_names(puzzle_dir)
     assert "panopticon" in names
+    assert "_system" not in names  # shared system prompt lives beside the puzzles
 
 
 def test_load_puzzle_smoke() -> None:
-    puzzle_dir = ROOT / "prompts" / "puzzles"
+    puzzle_dir = ROOT / "puzzles"
     puzzle = load_puzzle("panopticon", puzzle_dir)
     assert puzzle.name == "panopticon"
     assert puzzle.text.strip()
