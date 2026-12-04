@@ -12,6 +12,7 @@ from src.costs import CostBreakdown, TokenBreakdown, format_cost_line
 from src.models import adapter_for
 from src.providers.base import RunOptions
 from src.puzzles import load_puzzle
+from src.rate_limits import paced
 from src.storage import ResponseStore, normalize_special_settings, utc_now_iso
 from src.system_prompt import load_system_prompt
 
@@ -56,6 +57,7 @@ def run_puzzle(
     api_key: str | None = None,
     quiet: bool = False,
     on_first_data: Callable[[], None] | None = None,
+    on_send: Callable[[float], None] | None = None,
 ) -> RunResult:
     """Run `puzzle_name` on `model`, appending request/response records to storage.
 
@@ -63,6 +65,8 @@ def run_puzzle(
     provider). `provider` forces an adapter (openai, anthropic, gemini, xai, fireworks).
     `reasoning` is provider-specific; see RunOptions. `dry_run` records the request only;
     `debug_sse` dumps raw stream events under tmp/ and records nothing.
+    Requests hold one of the model's rate-limit slots while in flight (src/rate_limits.py);
+    `on_send` is called with the seconds spent waiting for it, right before sending.
     """
     adapter = adapter_for(model, provider)
     options = RunOptions(
@@ -142,13 +146,18 @@ def run_puzzle(
         if not quiet:
             print(f"DEBUG MODE: skips storage; writing stream events to {sse_event_path}")
 
-    sent = adapter.send(
-        request_payload,
-        api_key=api_key or adapter.require_api_key(),
-        stream=stream,
-        progress=progress if stream else None,
-        sse_event_path=sse_event_path,
-    )
+    with paced(adapter, model) as waited:
+        if waited >= 1 and not quiet:
+            print(f"Waited {waited:.0f}s for a slot under the rate limit.", flush=True)
+        if on_send is not None:
+            on_send(waited)
+        sent = adapter.send(
+            request_payload,
+            api_key=api_key or adapter.require_api_key(),
+            stream=stream,
+            progress=progress if stream else None,
+            sse_event_path=sse_event_path,
+        )
     if not quiet and stream and max_tokens is not None:
         print("", flush=True)
     request_completed_at = utc_now_iso()

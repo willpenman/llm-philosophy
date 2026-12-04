@@ -1,6 +1,7 @@
 """Bring models up to date: run every puzzle (then baseline) each one is missing.
 
-All missing requests run in parallel (capped by --workers); puzzles are queued ahead of
+All missing requests run in parallel, up to the number each model's rate limits allow in
+flight at 50% usage (src/rate_limits.py; e.g. o3-pro runs 10 at a time). Puzzles are queued ahead of
 baselines so the archive fills in first. A puzzle counts as done for a model when it has
 a response at the puzzle's current version.
 
@@ -32,6 +33,7 @@ from src.costs import format_cost
 from src.env import load_dotenv
 from src.models import ModelSpec, adapter_for, select_models
 from src.puzzles import list_puzzle_names, load_puzzle
+from src.rate_limits import limiter_for_model
 from src.runner import run_puzzle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,8 +66,23 @@ def _log(spec: ModelSpec, message: str) -> None:
 
 
 def _elapsed(start: float) -> str:
-    seconds = time.perf_counter() - start
+    return _elapsed_seconds(time.perf_counter() - start)
+
+
+def _waited(seconds: float) -> str:
+    return f" (waited {_elapsed_seconds(seconds)} for rate limit)" if seconds >= 1 else ""
+
+
+def _elapsed_seconds(seconds: float) -> str:
     return f"{seconds / 60:.1f} min" if seconds >= 60 else f"{seconds:.0f}s"
+
+
+def _pacing_note(spec: ModelSpec, requests: int) -> str:
+    """How many of this model's requests the rate limiter lets run at once, if that binds."""
+    limiter = limiter_for_model(adapter_for(spec.model, spec.runner_provider), spec.model)
+    if limiter is None or limiter.max_in_flight >= requests:
+        return ""
+    return f" [rate limit: {limiter.max_in_flight} at a time]"
 
 
 def get_missing_puzzles(spec: ModelSpec, puzzle_names: list[str]) -> list[tuple[str, str]]:
@@ -94,9 +111,14 @@ def make_plan(
 
 def run_puzzle_task(spec: ModelSpec, name: str, version: str) -> tuple[bool, float, str]:
     start = time.perf_counter()
-    _log(spec, f"{name} v{version}: started")
     try:
-        result = run_puzzle(puzzle_name=name, model=spec.model, provider=spec.runner_provider, quiet=True)
+        result = run_puzzle(
+            puzzle_name=name,
+            model=spec.model,
+            provider=spec.runner_provider,
+            quiet=True,
+            on_send=lambda waited: _log(spec, f"{name} v{version}: sent{_waited(waited)}"),
+        )
     except Exception as exc:  # keep going; report at the end
         _log(spec, f"{name} v{version}: FAILED after {_elapsed(start)}: {exc}")
         return False, 0.0, f"{name}: {exc}"
@@ -107,9 +129,13 @@ def run_puzzle_task(spec: ModelSpec, name: str, version: str) -> tuple[bool, flo
 
 def run_baseline_task(spec: ModelSpec, prompt: BaselinePrompt) -> tuple[bool, float, str]:
     start = time.perf_counter()
-    _log(spec, f"baseline {prompt.name}: started")
     try:
-        _, payload = run_baseline(prompt, spec.model, spec.runner_provider)
+        _, payload = run_baseline(
+            prompt,
+            spec.model,
+            spec.runner_provider,
+            on_send=lambda waited: _log(spec, f"baseline {prompt.name}: sent{_waited(waited)}"),
+        )
         save_baseline_response(spec.provider, spec.model, prompt, payload)
     except Exception as exc:
         _log(spec, f"baseline {prompt.name}: FAILED after {_elapsed(start)}: {exc}")
@@ -125,7 +151,9 @@ def main() -> None:
     parser.add_argument("--model", nargs="+", required=True, help="Model id(s), RETIRING, or ALL")
     parser.add_argument("--skip-baselines", action="store_true", help="Only run puzzles")
     parser.add_argument("--skip-puzzles", action="store_true", help="Only run baselines")
-    parser.add_argument("--workers", type=int, default=32, help="Max concurrent requests (default 32)")
+    parser.add_argument(
+        "--workers", type=int, default=None, help="Cap on concurrent requests (default: no cap; rate limits pace starts)"
+    )
     parser.add_argument("--sequential", action="store_true", help="Run one request at a time")
     parser.add_argument("--dry-run", action="store_true", help="Show the plan without running")
     args = parser.parse_args()
@@ -146,15 +174,16 @@ def main() -> None:
     print(f"Catch-up plan ({len(work)} of {len(plans)} models have missing work):")
     for plan in plans:
         puzzles = ", ".join(f"{name} v{version}" for name, version in plan.puzzles) or "none"
-        print(f"  {plan.spec.display_name}: puzzles: {puzzles}; baselines: {len(plan.baselines)}")
+        pacing = _pacing_note(plan.spec, plan.size)
+        print(f"  {plan.spec.display_name}: puzzles: {puzzles}; baselines: {len(plan.baselines)}{pacing}")
     if args.dry_run or not work:
         return
 
-    # Puzzles first, so they start first if the worker cap binds.
+    # Puzzles first, so they're first in line for each model's rate-limit slots.
     tasks = [(plan, run_puzzle_task, (plan.spec, name, version)) for plan in work for name, version in plan.puzzles]
     tasks += [(plan, run_baseline_task, (plan.spec, prompt)) for plan in work for prompt in plan.baselines]
-    workers = 1 if args.sequential else max(1, min(args.workers, len(tasks)))
-    print(f"\nRunning {len(tasks)} requests, up to {workers} at a time...\n")
+    workers = 1 if args.sequential else max(1, min(args.workers or len(tasks), len(tasks)))
+    print(f"\nRunning {len(tasks)} requests (up to {workers} threads; per-model rate-limit slots apply)...\n")
     start = time.perf_counter()
     outcomes = {id(plan): Outcome() for plan in work}
     with ThreadPoolExecutor(max_workers=workers) as executor:

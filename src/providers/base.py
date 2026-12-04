@@ -125,6 +125,10 @@ class ProviderAdapter:
     def supports_reasoning(self, model: str) -> bool:
         return False
 
+    def rate_limit(self, model: str) -> tuple[str, Any] | None:
+        """(limit group, RateLimit) for pacing requests, or None if unknown/unlimited."""
+        return None
+
     # --- Requests --------------------------------------------------------------------
     def require_api_key(self) -> str:
         raise NotImplementedError

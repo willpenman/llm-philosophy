@@ -8,6 +8,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - For API reference, do not trust your intuition. Consult local docs in provider-specific file (e.g. `docs/providers/openai.md`) and/or use web search to identify current api syntax. When unsure, highlight to user and wait to finish the task until given confirmation.
   - Read whole doc pages, not web-agent summaries. OpenAI docs are fetchable as markdown: `curl -sL https://developers.openai.com/api/docs/<path>.md` (e.g. `models/gpt-5-pro`, `deprecations`, `guides/background`).
 - Work on main; no feature branches needed for puzzles or models.
+- Runners stay at or under 50% of each model's provider rate limits (`TARGET_FRACTION` in `src/rate_limits.py`). Don't raise concurrency by bypassing the limiter; record new limits in the provider module instead (OpenAI's are condensed in `docs/providers/openai.md`).
 - Task wrap-up: 
   - Document any long-term insights about agent abilities and directions here
   - Document model-specific parameter availability in the provider-specific file.

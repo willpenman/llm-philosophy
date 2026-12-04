@@ -66,7 +66,9 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
 2. When it reads right, archive it where it matters most first:
    `python -m scripts.run_puzzle <name> --model RETIRING`, then `--model ALL --resume`.
    Batch runs are parallel by default: `run_puzzle` sends every model's request at once, and
-   `catch_up` runs all missing puzzles/baselines with up to 32 in flight (`--workers`, `--sequential`).
+   `catch_up` runs all missing puzzles/baselines concurrently (`--workers` caps it, `--sequential`).
+   Each model stays at or under 50% of its provider rate limits (`src/rate_limits.py`): in-flight
+   requests are budgeted at 10k output tokens/min each, which caps e.g. o3-pro at 10 at a time.
 3. That's it. No plots, README edits, or branch needed. Duds are fine: keep them at whatever
    version they reached (e.g. braggadocio at 0.2); the archive records what was asked.
 
@@ -77,7 +79,9 @@ version for models that don't have that version yet.
 0. Read `docs/providers/<provider>.md`. For OpenAI, fetch full doc pages as markdown:
    `curl -sL https://developers.openai.com/api/docs/models/<id>.md` (don't rely on summaries).
 1. Add metadata in `src/providers/<provider>.py`: `MODEL_DEFAULTS` (max output), prices, alias,
-   release date, reasoning flags/defaults, and shutdown date if announced. Use the snapshot id.
+   release date, reasoning flags/defaults, shutdown date if announced, and rate limits if the
+   provider publishes per-model limits (OpenAI: `RATE_LIMITS`, from the org limits page; condensed
+   in `docs/providers/openai.md`). Use the snapshot id.
    (Fireworks also needs `CANONICAL_MODELS` and `MODEL_PROVIDERS`.)
 2. Static tests in `tests/test_<provider>_request.py` (defaults, price, alias, reasoning default).
    `tests/test_models.py` fails if metadata is incomplete.

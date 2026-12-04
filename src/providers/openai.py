@@ -10,6 +10,7 @@ from typing import Any, Callable
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
 from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
+from src.rate_limits import RateLimit
 
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -73,6 +74,23 @@ MODEL_SHUTDOWN_DATES: dict[str, str] = {
     "gpt-5-mini-2025-08-07": "2026-12-11",
     "gpt-5-nano-2025-08-07": "2026-12-11",
 }
+
+# Will's org rate limits (OpenAI limits page, 2026-12-04): model -> (shared-limit group, TPM, RPM).
+# Runners pace each group to TARGET_FRACTION of these (src/rate_limits.py); see docs/providers/openai.md.
+RATE_LIMITS: dict[str, tuple[str, int, int]] = {
+    "o3-2025-04-16": ("o3", 2_000_000, 10_000),
+    "o3-pro-2025-06-10": ("o3-pro", 200_000, 1_000),
+    "gpt-4o-2024-05-13": ("gpt-4o", 2_000_000, 10_000),
+    "gpt-5-2025-08-07": ("gpt-5", 4_000_000, 10_000),
+    "gpt-5-pro-2025-10-06": ("gpt-5-pro", 400_000, 1_000),
+    "gpt-5-mini-2025-08-07": ("gpt-5-mini", 10_000_000, 10_000),
+    "gpt-5-nano-2025-08-07": ("gpt-5-nano", 10_000_000, 10_000),
+    "gpt-5.2-2025-12-11": ("gpt-5.2", 4_000_000, 10_000),
+    "gpt-5.2-pro-2025-12-11": ("gpt-5.2-pro", 400_000, 1_000),
+    "gpt-5.4-2026-03-05": ("gpt-5.4", 4_000_000, 10_000),
+    "gpt-5.4-pro-2026-03-05": ("gpt-5.4-pro", 400_000, 1_000),
+}
+DEFAULT_RATE_LIMIT: tuple[str, int, int] = ("*", 250_000, 3_000)  # applies to unlisted models
 
 MODEL_ALIASES: dict[str, str] = {
     "o3-2025-04-16": "o3",
@@ -558,6 +576,10 @@ class OpenAIAdapter(ProviderAdapter):
 
     def supports_reasoning(self, model: str) -> bool:
         return supports_reasoning(model)
+
+    def rate_limit(self, model: str) -> tuple[str, RateLimit] | None:
+        group, tpm, rpm = RATE_LIMITS.get(model, DEFAULT_RATE_LIMIT)
+        return group, RateLimit(tpm=tpm, rpm=rpm)
 
     def require_api_key(self) -> str:
         return require_api_key()

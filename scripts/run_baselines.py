@@ -12,13 +12,14 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from uuid import uuid4
 
 from baselines.prompts import BASELINE_PROMPTS, BASELINE_SYSTEM_PROMPT, BaselinePrompt
 from src.env import load_dotenv
 from src.models import ADAPTERS, adapter_for, select_models, unreachable_models
 from src.providers.base import RunOptions
+from src.rate_limits import paced
 from src.storage import utc_now_iso
 
 
@@ -30,8 +31,12 @@ def run_baseline(
     prompt: BaselinePrompt,
     model: str,
     runner_provider: str | None = None,
+    on_send: Callable[[float], None] | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Run one baseline prompt (model defaults, no streaming); return (output text, payload)."""
+    """Run one baseline prompt (model defaults, no streaming); return (output text, payload).
+
+    Paced like puzzle runs; `on_send` gets the seconds waited for the rate limit.
+    """
     adapter = adapter_for(model, runner_provider)
     request = adapter.build_request(
         system_prompt=BASELINE_SYSTEM_PROMPT,
@@ -40,7 +45,10 @@ def run_baseline(
         options=RunOptions(),
         stream=False,
     )
-    sent = adapter.send(request, api_key=adapter.require_api_key(), stream=False)
+    with paced(adapter, model) as waited:
+        if on_send is not None:
+            on_send(waited)
+        sent = adapter.send(request, api_key=adapter.require_api_key(), stream=False)
     return sent.output_text, sent.payload
 
 

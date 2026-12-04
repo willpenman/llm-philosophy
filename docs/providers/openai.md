@@ -115,3 +115,32 @@
 - gpt-5-pro-2025-10-06: input $15.00 / output $120.00 per million tokens.
 - gpt-5-mini-2025-08-07: input $0.25 / output $2.00 per million tokens.
 - gpt-5-nano-2025-08-07: input $0.05 / output $0.40 per million tokens.
+
+## Rate limits (Will's org, recorded 2026-12-04)
+Runners keep each model at or under **50%** of these (`TARGET_FRACTION` in `src/rate_limits.py`;
+per-model values in `RATE_LIMITS` in `src/providers/openai.py`). A streaming request spends tokens
+at its output speed while it runs; our logs (output incl. reasoning ÷ duration) peak around 9k
+tokens/min per request, and pro models run ~1.2k/min. Budgeting 10k/min per in-flight request, each
+model may have 50% × TPM / 10k requests in flight: o3-pro 10, GPT-5 Pro 20, o3 100, GPT-5 200,
+GPT-5 mini/nano 500. Request starts also stay under 50% of RPM. Re-copy from
+https://platform.openai.com/settings/organization/limits when the tier changes.
+
+| Model / shared-limit group | TPM | RPM |
+| --- | ---: | ---: |
+| o3 (`o3-2025-04-16`, shares with `chatgpt-o-latest`) | 2M | 10k |
+| o3-pro (`o3-pro-2025-06-10`) | 200k | 1k |
+| gpt-4o (incl. `gpt-4o-2024-05-13`), gpt-4.1 | 2M | 10k |
+| gpt-4o-mini, gpt-4.1-mini | 10M | 10k |
+| gpt-5, gpt-5.1, gpt-5.2, gpt-5.3-codex, gpt-5.4, gpt-5.5 | 4M | 10k |
+| gpt-5-mini, gpt-5-nano, gpt-5.4-mini, gpt-5.4-nano | 10M | 10k |
+| gpt-5-pro (`gpt-5-pro-2025-10-06`), gpt-5.2-pro, gpt-5.4-pro | 400k | 1k |
+| gpt-5.5-pro | 1M | 1k |
+| gpt-5.6-sol (also `gpt-5.6`), gpt-5.6-terra, chat-latest | 4M | 10k |
+| gpt-5.6-luna, gpt-6-luna | 10M | 10k |
+| gpt-6-astra, gpt-6-sol, gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-astra, gpt-6.2-sol (and `-healthcare` variants) | 4M | 10k |
+| gpt-5-search-api (unused) | 200k | 1k |
+| Default for any unlisted model (`*`) | 250k | 3k |
+
+Long-context variants have separate limits: gpt-4.1 5M/1k, gpt-4.1-mini 10M/2k, gpt-5.4 10M/2k,
+gpt-5.4-pro 1M/200, gpt-5.5 10M/2k, gpt-5.5-pro 5M/1k (TPM/RPM). Our prompts are short, so these
+don't apply. Omitted: audio, realtime, transcription, TTS, image, embeddings, moderation.
