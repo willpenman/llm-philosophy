@@ -30,7 +30,7 @@ MODEL_ALIASES: dict[str, str] = {
 }
 
 PROVIDER_ALIASES: dict[str, str] = {
-    "grok": "xAI",
+    "xai": "xAI",
 }
 
 REASONING_MODELS: set[str] = {"grok-4-1-fast-reasoning"}

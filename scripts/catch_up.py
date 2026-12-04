@@ -81,7 +81,7 @@ def _run_puzzle_for_model(
             result = run_anthropic_puzzle(puzzle_name=puzzle_name, model=model, stream=True)
         elif runner_provider == "gemini":
             result = run_gemini_puzzle(puzzle_name=puzzle_name, model=model, stream=True)
-        elif runner_provider == "grok":
+        elif runner_provider == "xai":
             result = run_grok_puzzle(puzzle_name=puzzle_name, model=model, stream=False)
         elif runner_provider == "fireworks":
             result = run_fireworks_puzzle(puzzle_name=puzzle_name, model=model, stream=True)

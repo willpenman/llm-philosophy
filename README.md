@@ -99,7 +99,7 @@ The supported models are a subset of *all* models that have been released. Provi
       <td valign="top">Anthropic</td>
       <td valign="top"><strong>Claude Opus 4.7 (Apr 16)</strong><br><br>Claude Mythos Preview* (Apr 7)<br><br><strong>Claude Sonnet 4.6 (Feb 17)</strong><br><br><strong>Claude Opus 4.6 (Feb 5)</strong></td>
       <td valign="top"><strong>Claude Opus 4.5 (Nov 24)</strong><br><br>Claude Haiku 4.5 (Oct 15)<br><br>Claude Sonnet 4.5 (Sep 29)<br><br>Claude Opus 4.1 (Aug 5)<br><br><strong>Claude Opus 4 (May 22)</strong><br>Claude Sonnet 4 (May 22)<br><br><del>Claude 3.7 Sonnet (Feb 24)</del></td>
-      <td valign="top"><strong>Claude 3 Haiku (Mar 13)</strong><br><br><del>Claude 3.5 Haiku (Oct 22)</del><br><br><del>Claude 3.5 Sonnet v2 (Oct 22)</del><br><br><del>Claude 3.5 Sonnet (Jun 20)</del><br><br><del>Claude 3 Opus (Mar 4)</del><br><del>Claude 3 Sonnet (Mar 4)</del></td>
+      <td valign="top"><strong><del>Claude 3 Haiku (Mar 13)</del></strong><br><br><del>Claude 3.5 Haiku (Oct 22)</del><br><br><del>Claude 3.5 Sonnet v2 (Oct 22)</del><br><br><del>Claude 3.5 Sonnet (Jun 20)</del><br><br><del>Claude 3 Opus (Mar 4)</del><br><del>Claude 3 Sonnet (Mar 4)</del></td>
       <td valign="top"></td>
       <td valign="top"></td>
     </tr>
@@ -115,7 +115,7 @@ The supported models are a subset of *all* models that have been released. Provi
       <td valign="top">xAI</td>
       <td valign="top">Grok 4.2 (Feb 17)</td>
       <td valign="top"><strong>Grok 4.1 (Nov 17)</strong><br><br>Grok 4 Fast (Sep 19)<br><br>Grok 2.5 (Aug)<br><br>Grok 4 (Jul 9)<br>Grok 4 Code (Jul 9)<br><br><strong>Grok 3 (Feb 19)</strong></td>
-      <td valign="top"><del><strong>Grok 2 Vision (Dec 12)</strong></del><br><br><del>Grok 2 (Aug)</del><br><del>Grok 2 mini (Aug)</del><br><br><del>Grok 1.5 Vision (Apr 12)</del><br><br><del>Grok 1.5 (Mar 29)</del></td>
+      <td valign="top"><strong><del>Grok 2 Vision (Dec 12)</del></strong><br><br><del>Grok 2 (Aug)</del><br><del>Grok 2 mini (Aug)</del><br><br><del>Grok 1.5 Vision (Apr 12)</del><br><br><del>Grok 1.5 (Mar 29)</del></td>
       <td valign="top"><del>Grok 1 (Nov 4)</del></td>
       <td valign="top"></td>
     </tr>
@@ -154,7 +154,7 @@ The supported models are a subset of *all* models that have been released. Provi
     <tr>
       <td valign="top">Moonshot AI</td>
       <td valign="top">Kimi K2.6 (Apr 20)<br><br><strong>Kimi K2.5 (Jan 27)</strong></td>
-      <td valign="top">Kimi K2 Thinking (Nov 6)<br><br><strong>Kimi K2 (Jul 11)</strong><br><br><del>Kimi K1.5 (Jan 20)</del></td>
+      <td valign="top">Kimi K2 Thinking (Nov 6)<br><br><strong><del>Kimi K2 (Jul 11)</del></strong><br><br><del>Kimi K1.5 (Jan 20)</del></td>
       <td valign="top"></td>
       <td valign="top"><del>Kimi (Oct)</del></td>
       <td valign="top"></td>

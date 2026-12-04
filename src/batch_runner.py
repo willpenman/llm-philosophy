@@ -42,7 +42,9 @@ from src.providers.fireworks import (
 UNREACHABLE_MODELS: set[tuple[str, str]] = {
     ("qwen", "qwen3-vl-235b-thinking"),  # 2026-02: removed from Fireworks serverless
     ("qwen", "qwen2p5-vl-32b"),  # 2026-02: removed from Fireworks serverless
-    ("xai", "grok-2-vision-1212"), # 2026-03-21: discovered removed from Grok model list; note that grok 3 is also unlisted but IS reachable in practice
+    ("xai", "grok-2-vision-1212"),  # 2026-03-21: discovered removed from Grok model list; note that grok 3 is also unlisted but IS reachable in practice
+    ("anthropic", "claude-3-haiku-20240307"),  # 2026-04-25: API errors during fermi run
+    ("kimi", "kimi-k2-instruct-0905"),  # 2026-04-25: API errors during fermi run
     # 2025-03-09 Google claims that Gemini 3 Pro Preview is unreachable, but in fact it still is.
 }
 from src.runner import (
@@ -97,7 +99,7 @@ RUNNER_MAP: dict[str, Callable[..., RunResult]] = {
     "openai": run_openai_puzzle,
     "anthropic": run_anthropic_puzzle,
     "gemini": run_gemini_puzzle,
-    "grok": run_grok_puzzle,
+    "xai": run_grok_puzzle,
     "fireworks": run_fireworks_puzzle,
 }
 
@@ -106,7 +108,7 @@ STREAM_DEFAULTS: dict[str, bool] = {
     "openai": True,
     "anthropic": True,
     "gemini": True,
-    "grok": False,  # Streaming loses usage stats
+    "xai": False,  # Streaming loses usage stats
     "fireworks": True,
 }
 
@@ -153,14 +155,14 @@ def enumerate_all_models(*, include_unreachable: bool = False) -> list[ModelSpec
             )
         )
 
-    # Grok
+    # xAI (Grok)
     for model in sorted(GROK_MODELS):
         specs.append(
             ModelSpec(
-                provider="grok",
+                provider="xai",
                 model=model,
                 display_name=grok_display_model_name(model),
-                runner_provider="grok",
+                runner_provider="xai",
             )
         )
 

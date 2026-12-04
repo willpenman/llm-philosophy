@@ -95,13 +95,13 @@ def main() -> None:
     parser.add_argument(
         "--provider",
         default=None,
-        choices=["openai", "gemini", "anthropic", "grok", "fireworks"],
+        choices=["openai", "gemini", "anthropic", "xai", "fireworks"],
         help="Override provider selection (single model) or filter providers (batch mode)",
     )
     parser.add_argument(
         "--providers",
         nargs="+",
-        choices=["openai", "gemini", "anthropic", "grok", "fireworks"],
+        choices=["openai", "gemini", "anthropic", "xai", "fireworks"],
         default=None,
         help="Filter to specific providers (batch mode only)",
     )
@@ -187,7 +187,7 @@ def main() -> None:
             debug_sse=args.debug_sse,
             stream=stream_override if stream_override is not None else True,
         )
-    elif args.provider == "grok":
+    elif args.provider == "xai":
         result = run_grok_puzzle(
             puzzle_name=args.name,
             model=model,
@@ -221,7 +221,7 @@ def main() -> None:
             "openai": openai_supported,
             "gemini": gemini_supported,
             "anthropic": anthropic_supported,
-            "grok": grok_supported,
+            "xai": grok_supported,
             "fireworks": fireworks_supported,
         }.items() if ok]
         if len(matches) > 1:
