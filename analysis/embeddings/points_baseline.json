@@ -73,13 +73,13 @@
       "y": -0.13824352303433507
     },
     {
-      "provider": "grok",
+      "provider": "xai",
       "model": "grok-3",
       "x": -0.07209031600056111,
       "y": 0.19468004105574416
     },
     {
-      "provider": "grok",
+      "provider": "xai",
       "model": "grok-4-1-fast-reasoning",
       "x": 0.10916107580588519,
       "y": -0.22044675312709203
