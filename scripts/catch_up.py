@@ -1,226 +1,185 @@
-"""Run baselines and all puzzles for one or more models.
+"""Bring models up to date: run every puzzle (then baseline) each one is missing.
 
-This script brings new models up to parity with existing ones by running:
-1. All baseline prompts (for embedding comparison)
-2. All puzzles (philosophy responses)
+All missing requests run in parallel (capped by --workers); puzzles are queued ahead of
+baselines so the archive fills in first. A puzzle counts as done for a model when it has
+a response at the puzzle's current version.
 
 Usage:
-    # Dry run to see what would happen
-    python -m scripts.catch_up --model gpt-5.4-2026-03-05 --dry-run
-
-    # Run catch-up for specific models
-    python -m scripts.catch_up --model gpt-5.4-2026-03-05 gpt-5.4-pro-2026-03-05
-
-    # Archive everything still missing for models with an announced shutdown date
+    # Everything still missing for models with an announced shutdown date
+    python -m scripts.catch_up --model RETIRING
     python -m scripts.catch_up --model RETIRING --skip-baselines
 
-    # Skip baselines (only run puzzles)
-    python -m scripts.catch_up --model gpt-5.4-2026-03-05 --skip-baselines
+    # Specific models; see the plan first
+    python -m scripts.catch_up --model gpt-5.4-2026-03-05 gpt-5.4-pro-2026-03-05 --dry-run
 
-    # Skip puzzles (only run baselines)
-    python -m scripts.catch_up --model gpt-5.4-2026-03-05 --skip-puzzles
+    # One request at a time
+    python -m scripts.catch_up --model ALL --sequential
 """
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
+import threading
+import time
 
-from baselines.prompts import BASELINE_PROMPTS
-from scripts.run_baselines import has_baseline_response, run_all_baselines_for_model
+from baselines.prompts import BASELINE_PROMPTS, BaselinePrompt
+from scripts.run_baselines import has_baseline_response, run_baseline, save_baseline_response
 from src.batch_runner import find_existing_responses
+from src.costs import format_cost
 from src.env import load_dotenv
-from src.models import ModelSpec, all_models, select_models
+from src.models import ModelSpec, adapter_for, select_models
 from src.puzzles import list_puzzle_names, load_puzzle
 from src.runner import run_puzzle
 
 ROOT = Path(__file__).resolve().parents[1]
 RESPONSES_DIR = ROOT / "responses"
 
+_print_lock = threading.Lock()
 
-def _run_puzzle_for_model(puzzle_name: str, spec: ModelSpec) -> bool:
-    """Run a single puzzle for a model. Returns True on success."""
+
+@dataclass
+class Plan:
+    spec: ModelSpec
+    puzzles: list[tuple[str, str]]  # (puzzle name, current version)
+    baselines: list[BaselinePrompt]
+
+    @property
+    def size(self) -> int:
+        return len(self.puzzles) + len(self.baselines)
+
+
+@dataclass
+class Outcome:
+    done: int = 0
+    failed: list[str] = field(default_factory=list)
+    cost: float = 0.0
+
+
+def _log(spec: ModelSpec, message: str) -> None:
+    with _print_lock:
+        print(f"[{spec.display_name}] {message}", flush=True)
+
+
+def _elapsed(start: float) -> str:
+    seconds = time.perf_counter() - start
+    return f"{seconds / 60:.1f} min" if seconds >= 60 else f"{seconds:.0f}s"
+
+
+def get_missing_puzzles(spec: ModelSpec, puzzle_names: list[str]) -> list[tuple[str, str]]:
+    """(puzzle_name, version) pairs with no response at the puzzle's current version."""
+    missing = []
+    for name in puzzle_names:
+        version = load_puzzle(name).version
+        if (spec.provider, spec.model) not in find_existing_responses(name, version, RESPONSES_DIR):
+            missing.append((name, version or "unknown"))
+    return missing
+
+
+def get_missing_baselines(spec: ModelSpec) -> list[BaselinePrompt]:
+    return [p for p in BASELINE_PROMPTS if not has_baseline_response(spec.provider, spec.model, p.name)]
+
+
+def make_plan(
+    spec: ModelSpec, puzzle_names: list[str], *, skip_puzzles: bool, skip_baselines: bool
+) -> Plan:
+    return Plan(
+        spec=spec,
+        puzzles=[] if skip_puzzles else get_missing_puzzles(spec, puzzle_names),
+        baselines=[] if skip_baselines else get_missing_baselines(spec),
+    )
+
+
+def run_puzzle_task(spec: ModelSpec, name: str, version: str) -> tuple[bool, float, str]:
+    start = time.perf_counter()
+    _log(spec, f"{name} v{version}: started")
     try:
-        print(f"    [run] {puzzle_name}...", flush=True)
-        run_puzzle(puzzle_name=puzzle_name, model=spec.model, provider=spec.runner_provider)
-        return True
-    except Exception as e:
-        print(f"    ERROR: {e}")
-        return False
+        result = run_puzzle(puzzle_name=name, model=spec.model, provider=spec.runner_provider, quiet=True)
+    except Exception as exc:  # keep going; report at the end
+        _log(spec, f"{name} v{version}: FAILED after {_elapsed(start)}: {exc}")
+        return False, 0.0, f"{name}: {exc}"
+    cost = result.cost.total_cost if result.cost else 0.0
+    _log(spec, f"{name} v{version}: done in {_elapsed(start)}, {format_cost(cost)}")
+    return True, cost, ""
 
 
-def get_missing_baselines(provider: str, model: str) -> list[str]:
-    """Return list of baseline prompt names that are missing for this model."""
-    missing = []
-    for prompt in BASELINE_PROMPTS:
-        if not has_baseline_response(provider, model, prompt.name):
-            missing.append(prompt.name)
-    return missing
-
-
-def get_missing_puzzles(
-    provider: str,
-    model: str,
-    puzzle_names: list[str],
-) -> list[tuple[str, str]]:
-    """Return list of (puzzle_name, version) that are missing for this model."""
-    missing = []
-    for puzzle_name in puzzle_names:
-        puzzle = load_puzzle(puzzle_name)
-        existing = find_existing_responses(puzzle_name, puzzle.version, RESPONSES_DIR)
-        if (provider, model) not in existing:
-            missing.append((puzzle_name, puzzle.version or "unknown"))
-    return missing
-
-
-def run_catch_up_for_model(
-    spec: ModelSpec,
-    puzzle_names: list[str],
-    *,
-    skip_baselines: bool = False,
-    skip_puzzles: bool = False,
-    dry_run: bool = False,
-) -> tuple[int, int, int, int]:
-    """Run catch-up for a single model.
-
-    Returns (baselines_run, baselines_skipped, puzzles_run, puzzles_skipped).
-    """
-    baselines_run = 0
-    baselines_skipped = 0
-    puzzles_run = 0
-    puzzles_skipped = 0
-
-    print(f"\n{'=' * 60}")
-    print(f"Model: {spec.display_name}")
-    print(f"  Storage: {spec.provider}/{spec.model}")
-    print(f"  Runner: {spec.runner_provider}")
-    print("=" * 60)
-
-    # Phase 1: Baselines
-    if not skip_baselines:
-        missing_baselines = get_missing_baselines(spec.provider, spec.model)
-        total_baselines = len(BASELINE_PROMPTS)
-        baselines_skipped = total_baselines - len(missing_baselines)
-
-        print(f"\n  Baselines: {len(missing_baselines)} to run, {baselines_skipped} already done")
-
-        if missing_baselines:
-            # Use the existing baseline runner
-            run_all_baselines_for_model(
-                model=spec.model,
-                storage_provider=spec.provider,
-                runner_provider=spec.runner_provider,
-                resume=True,
-                dry_run=dry_run,
-            )
-            baselines_run = len(missing_baselines)
-    else:
-        print("\n  Baselines: skipped (--skip-baselines)")
-
-    # Phase 2: Puzzles
-    if not skip_puzzles:
-        missing_puzzles = get_missing_puzzles(spec.provider, spec.model, puzzle_names)
-        total_puzzles = len(puzzle_names)
-        puzzles_skipped = total_puzzles - len(missing_puzzles)
-
-        print(f"\n  Puzzles: {len(missing_puzzles)} to run, {puzzles_skipped} already done")
-
-        for puzzle_name, version in missing_puzzles:
-            if dry_run:
-                print(f"    [dry-run] {puzzle_name} (v{version})")
-                puzzles_run += 1
-            else:
-                success = _run_puzzle_for_model(puzzle_name, spec)
-                if success:
-                    puzzles_run += 1
-    else:
-        print("\n  Puzzles: skipped (--skip-puzzles)")
-
-    return baselines_run, baselines_skipped, puzzles_run, puzzles_skipped
+def run_baseline_task(spec: ModelSpec, prompt: BaselinePrompt) -> tuple[bool, float, str]:
+    start = time.perf_counter()
+    _log(spec, f"baseline {prompt.name}: started")
+    try:
+        _, payload = run_baseline(prompt, spec.model, spec.runner_provider)
+        save_baseline_response(spec.provider, spec.model, prompt, payload)
+    except Exception as exc:
+        _log(spec, f"baseline {prompt.name}: FAILED after {_elapsed(start)}: {exc}")
+        return False, 0.0, f"baseline {prompt.name}: {exc}"
+    breakdown = adapter_for(spec.model, spec.runner_provider).cost(payload, spec.model)
+    cost = breakdown.total_cost if breakdown else 0.0
+    _log(spec, f"baseline {prompt.name}: done in {_elapsed(start)}, {format_cost(cost)}")
+    return True, cost, ""
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Run baselines and puzzles for new models to bring them up to parity."
-    )
-    parser.add_argument(
-        "--model",
-        nargs="+",
-        required=True,
-        help="Model id(s) to catch up, or RETIRING / ALL",
-    )
-    parser.add_argument(
-        "--skip-baselines",
-        action="store_true",
-        help="Skip running baselines",
-    )
-    parser.add_argument(
-        "--skip-puzzles",
-        action="store_true",
-        help="Skip running puzzles",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Show what would be run without executing",
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", nargs="+", required=True, help="Model id(s), RETIRING, or ALL")
+    parser.add_argument("--skip-baselines", action="store_true", help="Only run puzzles")
+    parser.add_argument("--skip-puzzles", action="store_true", help="Only run baselines")
+    parser.add_argument("--workers", type=int, default=32, help="Max concurrent requests (default 32)")
+    parser.add_argument("--sequential", action="store_true", help="Run one request at a time")
+    parser.add_argument("--dry-run", action="store_true", help="Show the plan without running")
     args = parser.parse_args()
-
     load_dotenv()
 
-    all_specs = all_models()
     specs = select_models(args.model)
-
     if not specs:
-        print(f"No matching models found for: {args.model}")
-        print("\nAvailable models:")
-        for spec in all_specs[:10]:
-            print(f"  - {spec.model} ({spec.display_name})")
-        if len(all_specs) > 10:
-            print(f"  ... and {len(all_specs) - 10} more")
+        print(f"No matching models for {args.model}; see `python -m scripts.list_models`.")
         return
 
-    # Get all puzzle names
     puzzle_names = list_puzzle_names()
+    plans = [
+        make_plan(spec, puzzle_names, skip_puzzles=args.skip_puzzles, skip_baselines=args.skip_baselines)
+        for spec in specs
+    ]
+    work = [plan for plan in plans if plan.size]
 
-    print(f"Catch-up for {len(specs)} model(s)")
-    print(f"Baselines: {len(BASELINE_PROMPTS)} prompts")
-    print(f"Puzzles: {len(puzzle_names)} puzzles ({', '.join(puzzle_names)})")
+    print(f"Catch-up plan ({len(work)} of {len(plans)} models have missing work):")
+    for plan in plans:
+        puzzles = ", ".join(f"{name} v{version}" for name, version in plan.puzzles) or "none"
+        print(f"  {plan.spec.display_name}: puzzles: {puzzles}; baselines: {len(plan.baselines)}")
+    if args.dry_run or not work:
+        return
 
-    if args.dry_run:
-        print("\n*** DRY RUN MODE ***")
+    # Puzzles first, so they start first if the worker cap binds.
+    tasks = [(plan, run_puzzle_task, (plan.spec, name, version)) for plan in work for name, version in plan.puzzles]
+    tasks += [(plan, run_baseline_task, (plan.spec, prompt)) for plan in work for prompt in plan.baselines]
+    workers = 1 if args.sequential else max(1, min(args.workers, len(tasks)))
+    print(f"\nRunning {len(tasks)} requests, up to {workers} at a time...\n")
+    start = time.perf_counter()
+    outcomes = {id(plan): Outcome() for plan in work}
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [(plan, executor.submit(fn, *fn_args)) for plan, fn, fn_args in tasks]
+        for plan, future in futures:
+            ok, cost, error = future.result()
+            outcome = outcomes[id(plan)]
+            outcome.cost += cost
+            if ok:
+                outcome.done += 1
+            else:
+                outcome.failed.append(error)
+    outcomes = [outcomes[id(plan)] for plan in work]
 
-    # Totals
-    total_baselines_run = 0
-    total_baselines_skipped = 0
-    total_puzzles_run = 0
-    total_puzzles_skipped = 0
-
-    for spec in specs:
-        b_run, b_skip, p_run, p_skip = run_catch_up_for_model(
-            spec=spec,
-            puzzle_names=puzzle_names,
-            skip_baselines=args.skip_baselines,
-            skip_puzzles=args.skip_puzzles,
-            dry_run=args.dry_run,
-        )
-        total_baselines_run += b_run
-        total_baselines_skipped += b_skip
-        total_puzzles_run += p_run
-        total_puzzles_skipped += p_skip
-
-    # Summary
-    print("\n" + "=" * 60)
-    print("CATCH-UP SUMMARY")
-    print("=" * 60)
-    print(f"Models processed: {len(specs)}")
-    if not args.skip_baselines:
-        print(f"Baselines run:    {total_baselines_run}")
-        print(f"Baselines skipped:{total_baselines_skipped}")
-    if not args.skip_puzzles:
-        print(f"Puzzles run:      {total_puzzles_run}")
-        print(f"Puzzles skipped:  {total_puzzles_skipped}")
-    print("\nDone!")
+    print(f"\nCATCH-UP SUMMARY ({_elapsed(start)})")
+    total_cost = 0.0
+    for plan, outcome in zip(work, outcomes):
+        total_cost += outcome.cost
+        status = f"{outcome.done}/{plan.size} done, {format_cost(outcome.cost)}"
+        if outcome.failed:
+            status += f", {len(outcome.failed)} failed"
+        print(f"  {plan.spec.display_name}: {status}")
+        for failure in outcome.failed:
+            print(f"    - {failure}")
+    print(f"Total cost: {format_cost(total_cost)}")
 
 
 if __name__ == "__main__":

@@ -41,8 +41,11 @@ def main() -> None:
     parser.add_argument(
         "--mode",
         choices=[mode.value for mode in ExecutionMode],
-        default=ExecutionMode.PARALLEL_PROVIDER.value,
-        help="Batch execution mode (default: one model at a time per provider, providers in parallel)",
+        default=ExecutionMode.PARALLEL_ALL.value,
+        help=(
+            "Batch execution mode (default: every model at once, one request each; "
+            "parallel-provider runs one model at a time per provider)"
+        ),
     )
     parser.add_argument("--resume", action="store_true", help="Skip models that already have this puzzle+version")
     parser.add_argument("--max-output-tokens", type=int, default=None)

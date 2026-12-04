@@ -65,6 +65,8 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
    (`python -m scripts.run_puzzle <name> --model <id>`), bump the version when the text changes.
 2. When it reads right, archive it where it matters most first:
    `python -m scripts.run_puzzle <name> --model RETIRING`, then `--model ALL --resume`.
+   Batch runs are parallel by default: `run_puzzle` sends every model's request at once, and
+   `catch_up` runs all missing puzzles/baselines with up to 32 in flight (`--workers`, `--sequential`).
 3. That's it. No plots, README edits, or branch needed. Duds are fine: keep them at whatever
    version they reached (e.g. braggadocio at 0.2); the archive records what was asked.
 
