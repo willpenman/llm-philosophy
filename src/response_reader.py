@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from src.models import adapter_for_storage_provider, display_names, release_date
+from src.models import adapter_for_record, display_names, release_date
 
 __all__ = [
     "display_names",
@@ -18,15 +18,15 @@ __all__ = [
 ]
 
 
-def extract_input_text(provider: str, request_payload: dict[str, Any]) -> tuple[str, str]:
+def extract_input_text(provider: str, request_payload: dict[str, Any], model: str = "") -> tuple[str, str]:
     """(system, user) text from a stored request payload."""
-    adapter = adapter_for_storage_provider(provider)
+    adapter = adapter_for_record(provider, model)
     return adapter.input_text(request_payload) if adapter is not None else ("", "")
 
 
-def extract_output_text(provider: str, response_payload: dict[str, Any]) -> str:
+def extract_output_text(provider: str, response_payload: dict[str, Any], model: str = "") -> str:
     """Final output text (no reasoning) from a stored response payload."""
-    adapter = adapter_for_storage_provider(provider)
+    adapter = adapter_for_record(provider, model)
     return adapter.output_text(response_payload) if adapter is not None else ""
 
 

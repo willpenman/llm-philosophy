@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from src.providers import anthropic, fireworks, gemini, grok, openai
+from src.providers import anthropic, fireworks, gemini, grok, openai, openrouter
 from src.providers.base import ProviderAdapter
 
 ADAPTERS: dict[str, ProviderAdapter] = {
@@ -21,6 +21,7 @@ ADAPTERS: dict[str, ProviderAdapter] = {
         gemini.ADAPTER,
         grok.ADAPTER,
         fireworks.ADAPTER,
+        openrouter.ADAPTER,
     )
 }
 
@@ -66,7 +67,14 @@ class ModelSpec:
 
     @property
     def unreachable(self) -> bool:
-        return (self.provider, self.model) in UNREACHABLE_MODELS
+        """Listed in UNREACHABLE_MODELS, or past its announced shutdown date.
+
+        The date check matters because a retired id may keep answering as another model that we
+        can't detect (e.g. OpenRouter keeps the slug when Google routes Argon to Carbon).
+        """
+        if (self.provider, self.model) in UNREACHABLE_MODELS:
+            return True
+        return self.shutdown_date is not None and self.shutdown_date < date.today().isoformat()
 
 
 def adapter_for(model: str, provider: str | None = None) -> ProviderAdapter:
@@ -88,11 +96,23 @@ def adapter_for(model: str, provider: str | None = None) -> ProviderAdapter:
 
 
 def adapter_for_storage_provider(storage_provider: str) -> ProviderAdapter | None:
-    """The adapter that reads records stored under responses/<storage_provider>/."""
+    """The default adapter for records stored under responses/<storage_provider>/."""
     for adapter in ADAPTERS.values():
         if storage_provider in adapter.storage_providers():
             return adapter
     return None
+
+
+def adapter_for_record(storage_provider: str, model: str) -> ProviderAdapter | None:
+    """The adapter that wrote responses/<storage_provider>/<model>/.
+
+    A maker's directory can hold models from several hosts (gemini/gemini-4-argon comes from
+    OpenRouter, the other gemini/ models from the Gemini API), so match the model first.
+    """
+    for adapter in ADAPTERS.values():
+        if adapter.supports(model) and adapter.storage(model) == (storage_provider, model):
+            return adapter
+    return adapter_for_storage_provider(storage_provider)
 
 
 def _spec(adapter: ProviderAdapter, model: str) -> ModelSpec:
@@ -121,7 +141,7 @@ def unreachable_models() -> list[ModelSpec]:
 
 def unreachable_model_names() -> set[str]:
     """Model ids (storage names) that can no longer be called."""
-    return {model for _, model in UNREACHABLE_MODELS}
+    return {spec.model for spec in unreachable_models()}
 
 
 def retiring_models(today: date | None = None) -> list[ModelSpec]:
@@ -166,12 +186,12 @@ def max_output_tokens_for(model: str) -> int | None:
 
 def display_names(storage_provider: str, model: str) -> tuple[str, str]:
     """(model display name, provider display name) for a stored record."""
-    adapter = adapter_for_storage_provider(storage_provider)
+    adapter = adapter_for_record(storage_provider, model)
     if adapter is None:
         return model, storage_provider
     return adapter.display_model(model), adapter.display_provider(storage_provider)
 
 
 def release_date(storage_provider: str, model: str) -> str | None:
-    adapter = adapter_for_storage_provider(storage_provider)
+    adapter = adapter_for_record(storage_provider, model)
     return adapter.release_date(model) if adapter is not None else None

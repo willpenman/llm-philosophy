@@ -10,7 +10,7 @@ from src.models import (
     ADAPTERS,
     UNREACHABLE_MODELS,
     adapter_for,
-    adapter_for_storage_provider,
+    adapter_for_record,
     all_models,
     retiring_models,
     select_models,
@@ -26,8 +26,8 @@ def test_model_resolves_to_exactly_its_adapter(spec) -> None:
 
 
 @pytest.mark.parametrize("spec", ALL_SPECS, ids=lambda s: s.model)
-def test_storage_provider_reads_back_with_same_adapter(spec) -> None:
-    adapter = adapter_for_storage_provider(spec.provider)
+def test_storage_location_reads_back_with_same_adapter(spec) -> None:
+    adapter = adapter_for_record(spec.provider, spec.model)
     assert adapter is not None and adapter.name == spec.runner_provider
 
 

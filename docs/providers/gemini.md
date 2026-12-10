@@ -11,7 +11,8 @@
 - **Deprecated models are closed to projects that never called them**: 404 "This model ... is no longer
   available to new users". As of 2026-12-10 this applies to `gemini-4-argon`, `gemini-2.5-flash`, and
   `gemini-2.5-flash-lite` (the last isn't even deprecated). So add a Gemini model before it's deprecated. After
-  that, only third-party routes remain (OpenRouter lists Google AI Studio and Vertex endpoints for Argon).
+  that, only third-party routes remain: Argon is supported through OpenRouter (`docs/providers/openrouter.md`), and
+  `gemini-2.5-flash-lite` answers there too.
 - Probe results 2026-12-10 (16-token request, served `modelVersion`): these answer as themselves:
   `gemini-3.1-pro-preview`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-3.8-flash`,
   `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`,
@@ -23,7 +24,7 @@
     id (2026-03-21 on) were moved to `responses/gemini/gemini-3.1-pro-preview/` with an `amended` note.
   - `gemini-2.5-pro` → `gemini-3.8-flash` since 2026-12-01; `gemini-2.5-flash` → `gemini-3.5-flash-lite`.
   - `gemini-3.5-flash` → `gemini-3.6-flash` and `gemini-3.7-flash` → `gemini-3.8-flash` since 2026-10-08.
-  - `gemini-4-argon` → `gemini-4-carbon` from 2026-12-15 (already 404 for us: closed to new users).
+  - `gemini-4-argon` → `gemini-4-carbon` from 2026-12-15 (404 for our key; supported via OpenRouter until then).
 - Shut down: `gemini-2.0-flash(-001)`, `gemini-2.0-flash-lite(-001)` on 2026-06-01.
 - Sources: changelog `https://ai.google.dev/gemini-api/docs/changelog.md.txt` (every docs page has a
   `.md.txt` version) and `gemini-docs-deprecations-2026-12-10.md`.

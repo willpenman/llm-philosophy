@@ -14,7 +14,9 @@ Availability last checked **2026-12-10**:
 - Supported models: `python -m scripts.probe_models` (one tiny real request each).
 - Other OpenAI, Anthropic, xAI, and Fireworks ids: one tiny raw request each. A 404 means gone. A 200 counts only if the payload's `model` matches: xAI answers retired ids with grok-4.3.
 - Google: one tiny request each (after the AI Studio credits were topped up), plus the changelog. Mistral, DeepSeek, Qwen: the provider's changelog or deprecations page, since we have no keys for them.
+- OpenRouter (one key, ~470 models across hosts incl. Azure, Amazon Bedrock, Google Vertex): one tiny request per slug on 2026-12-10, noting the host that served it. A 200 there doesn't override a maker-side redirect (Gemini 3.5/3.7 Flash still answer through OpenRouter but Google reroutes them).
 - "unverified" means nothing was called.
+- `available` says whether the model can be called anywhere we could use, and how. A model counts as available even when our runner doesn't support it or Fireworks doesn't host it; Fireworks gaps are noted for reference.
 - Dates without a maker's changelog come from announcements or press; "(OpenRouter listing)" marks the date OpenRouter added the model (`GET https://openrouter.ai/api/v1/models` → `created`).
 
 | provider | model | release_date | available | source | notes |
@@ -37,10 +39,10 @@ Availability last checked **2026-12-10**:
 | Anthropic | Claude Opus 4.6 (`claude-opus-4-6`) | 2026-02-05 | yes | https://www.anthropic.com/news/claude-opus-4-6 | Supported. |
 | Anthropic | Claude Opus 4.5 (`claude-opus-4-5-20251101`) | 2025-11-24 | yes (retiring 2027-01-22) | https://www.anthropic.com/news/claude-opus-4-5 | Supported. Deprecated 2026-11-23. |
 | Anthropic | Claude Haiku 4.5 (`claude-haiku-4-5-20251001`) | 2025-10-15 | yes | https://www.anthropic.com/news/claude-haiku-4-5 | Not supported. Retirement "not sooner than 2026-10-15", so it could be deprecated soon. |
-| Anthropic | Claude Sonnet 4.5 (`claude-sonnet-4-5-20250929`) | 2025-09-29 | no (retired 2026-11-30) | https://www.anthropic.com/news/claude-sonnet-4-5 | Not supported. |
-| Anthropic | Claude Opus 4.1 (`claude-opus-4-1-20250805`) | 2025-08-05 | no (retired 2026-08-05) | https://www.anthropic.com/news/claude-opus-4-1 | Not supported. |
-| Anthropic | Claude Opus 4 (`claude-opus-4-20250514`) | 2025-05-22 | no (retired 2026-06-15) | https://www.anthropic.com/news/claude-4 | Supported; responses archived. API returns 404 "retired on 2026-06-15". |
-| Anthropic | Claude Sonnet 4 (`claude-sonnet-4-20250514`) | 2025-05-22 | no (retired 2026-06-15) | https://www.anthropic.com/news/claude-4 | Not supported. |
+| Anthropic | Claude Sonnet 4.5 (`claude-sonnet-4-5-20250929`) | 2025-09-29 | Anthropic no (retired 2026-11-30); yes via OpenRouter (Amazon Bedrock) | https://www.anthropic.com/news/claude-sonnet-4-5 | Not supported. |
+| Anthropic | Claude Opus 4.1 (`claude-opus-4-1-20250805`) | 2025-08-05 | Anthropic no (retired 2026-08-05); yes via OpenRouter (Amazon Bedrock); also Google Cloud | https://www.anthropic.com/news/claude-opus-4-1 | Not supported. |
+| Anthropic | Claude Opus 4 (`claude-opus-4-20250514`) | 2025-05-22 | Anthropic no (retired 2026-06-15); Google Cloud (Google managed) only, per Anthropic; not on OpenRouter | https://www.anthropic.com/news/claude-4 | Supported; responses archived. API returns 404 "retired on 2026-06-15". |
+| Anthropic | Claude Sonnet 4 (`claude-sonnet-4-20250514`) | 2025-05-22 | Anthropic no (retired 2026-06-15); Google Cloud (Google managed) only, per Anthropic; not on OpenRouter | https://www.anthropic.com/news/claude-4 | Not supported. |
 | Anthropic | Claude 3.7 Sonnet (`claude-3-7-sonnet-20250219`) | 2025-02-24 | no (retired 2026-02-19) | https://www.anthropic.com/news/claude-3-7-sonnet | Deprecated October 28, 2025. |
 | Anthropic | Claude 3.5 Haiku (`claude-3-5-haiku-20241022`) | 2024-10-22 | no (retired 2026-02-19) | https://www.anthropic.com/news/3-5-models-and-computer-use | Deprecated December 19, 2025. |
 | Anthropic | Claude 3.5 Sonnet v2 (`claude-3-5-sonnet-20241022`) | 2024-10-22 | no (retired 2025-10-28) | https://www.anthropic.com/news/3-5-models-and-computer-use | Retired October 28, 2025. |
@@ -71,30 +73,30 @@ Availability last checked **2026-12-10**:
 | OpenAI | GPT-5.3 Codex (`gpt-5.3-codex`) | 2026-02-05 | yes (shutdown 2027-04-01) | https://openai.com/index/introducing-gpt-5-3-codex/ | Not supported. Answers on the Responses API. |
 | OpenAI | GPT-5.2 (`gpt-5.2-2025-12-11`) | 2025-12-11 | yes | https://openai.com/index/introducing-gpt-5-2/ | Supported. |
 | OpenAI | GPT-5.2 Pro (`gpt-5.2-pro-2025-12-11`) | 2025-12-11 | yes | https://openai.com/index/introducing-gpt-5-2/ | Supported. |
-| OpenAI | GPT-5.2-Codex (`gpt-5.2-codex`) | 2025-12-18 | no (shut down 2026-07-23) | https://developers.openai.com/codex/changelog | Codex-only release. |
+| OpenAI | GPT-5.2-Codex (`gpt-5.2-codex`) | 2025-12-18 | OpenAI no (shut down 2026-07-23); yes via OpenRouter (Azure) | https://developers.openai.com/codex/changelog | Codex-only release. |
 | OpenAI | GPT-5.1 (`gpt-5.1-2025-11-13`) | 2025-11-13 | yes (shutdown 2027-04-01) | https://openai.com/index/gpt-5-1-for-developers/ | Not supported. |
-| OpenAI | GPT-5.1-Codex (`gpt-5.1-codex`) | 2025-11-13 | no (shut down 2026-07-23) | https://developers.openai.com/codex/changelog | Codex release note. |
-| OpenAI | GPT-5.1-Codex-Mini (`gpt-5.1-codex-mini`) | 2025-11-13 | no (shut down 2026-07-23) | https://developers.openai.com/codex/changelog | Codex release note. |
-| OpenAI | GPT-5.1-Codex-Max (`gpt-5.1-codex-max`) | 2025-11-13 | no (shut down 2026-07-23) | https://developers.openai.com/codex/changelog | Codex release note. |
+| OpenAI | GPT-5.1-Codex (`gpt-5.1-codex`) | 2025-11-13 | OpenAI no (shut down 2026-07-23); yes via OpenRouter (Azure) | https://developers.openai.com/codex/changelog | Codex release note. |
+| OpenAI | GPT-5.1-Codex-Mini (`gpt-5.1-codex-mini`) | 2025-11-13 | OpenAI no (shut down 2026-07-23); yes via OpenRouter (Azure) | https://developers.openai.com/codex/changelog | Codex release note. |
+| OpenAI | GPT-5.1-Codex-Max (`gpt-5.1-codex-max`) | 2025-11-13 | OpenAI no (shut down 2026-07-23); yes via OpenRouter (Azure) | https://developers.openai.com/codex/changelog | Codex release note. |
 | OpenAI | GPT-5 (`gpt-5-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5/ | Announcement. Supported. |
 | OpenAI | GPT-5 Pro (`gpt-5-pro-2025-10-06`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5/ | Pro availability listed in announcement; API snapshot 2025-10-06. Supported (added 2026-12-04). |
 | OpenAI | GPT-5 mini (`gpt-5-mini-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported (added 2026-12-04). |
 | OpenAI | GPT-5 nano (`gpt-5-nano-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported (added 2026-12-04). |
-| OpenAI (open weights) | gpt-oss-120b | 2025-08-05 | open weights; not served by Fireworks (404 2026-12-10, though listed) | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. Not on the OpenAI API. |
-| OpenAI (open weights) | gpt-oss-20b | 2025-08-05 | open weights; not served by Fireworks (404 2026-12-10) | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. |
+| OpenAI (open weights) | gpt-oss-120b | 2025-08-05 | yes via OpenRouter (many hosts); Fireworks 404 | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. Not on the OpenAI API. |
+| OpenAI (open weights) | gpt-oss-20b | 2025-08-05 | yes via OpenRouter (many hosts); Fireworks 404 | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. |
 | OpenAI | GPT-5-Codex (`gpt-5-codex`) | 2025-09-15 | no (shut down 2026-07-23) | https://developers.openai.com/codex/changelog | Codex-only release. |
 | OpenAI | GPT-5-Codex-Mini (`gpt-5-codex-mini`) | 2025-11-06 | no (404 on 2026-12-10) | https://developers.openai.com/codex/changelog | Codex-only release. |
 | OpenAI | GPT-4.5 Preview (`gpt-4.5-preview`) | 2025-02-27 | no (shut down 2025-07-14) | https://openai.com/index/introducing-gpt-4-5/ | Research preview. |
 | OpenAI | GPT-4.1 (`gpt-4.1-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Not supported. API release (4.1, 4.1 mini, 4.1 nano). |
 | OpenAI | GPT-4.1 mini (`gpt-4.1-mini-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Not supported. |
-| OpenAI | GPT-4.1 nano (`gpt-4.1-nano`) | 2025-04-14 | no (shut down 2026-10-23) | https://openai.com/index/gpt-4-1/ | |
+| OpenAI | GPT-4.1 nano (`gpt-4.1-nano`) | 2025-04-14 | OpenAI no (shut down 2026-10-23); yes via OpenRouter (Azure) | https://openai.com/index/gpt-4-1/ | |
 | OpenAI | OpenAI o3 (`o3-2025-04-16`) | 2025-04-16 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. Supported. |
 | OpenAI | OpenAI o4-mini (`o4-mini`) | 2025-04-16 | no (shut down 2026-10-23) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. |
 | OpenAI | OpenAI o3-pro (`o3-pro-2025-06-10`) | 2025-06-10 | yes (shutdown 2026-12-11) | https://help.openai.com/en/articles/9624314-model-release-notes | Pro release note. Supported (added 2026-12-04). |
 | OpenAI | OpenAI o3-mini (`o3-mini`) | 2025-01-31 | no (shut down 2026-10-23) | https://openai.com/index/openai-o3-mini/ | Announcement. |
 | OpenAI | GPT-4o (`gpt-4o-2024-11-20`) | 2024-11-20 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Not supported. Last GPT-4o snapshot. |
 | OpenAI | GPT-4o (`gpt-4o-2024-08-06`) | 2024-08-06 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Not supported. Structured-outputs snapshot. |
-| OpenAI | GPT-4o (`gpt-4o-2024-05-13`) | 2024-05-13 | no (shut down 2026-10-23) | https://openai.com/index/gpt-4o-and-more-tools-to-chatgpt-free/ | Announcement. Supported; responses archived. |
+| OpenAI | GPT-4o (`gpt-4o-2024-05-13`) | 2024-05-13 | OpenAI no (shut down 2026-10-23); yes via OpenRouter (Azure) | https://openai.com/index/gpt-4o-and-more-tools-to-chatgpt-free/ | Announcement. Supported; responses archived. Our runner uses the OpenAI API, so it can't call it until it's moved to OpenRouter. |
 | OpenAI | GPT-4o mini (`gpt-4o-mini-2024-07-18`) | 2024-07-18 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/ | Not supported. |
 | OpenAI | OpenAI o1-preview (`o1-preview`) | 2024-09-12 | no (shut down 2025-07-28) | https://openai.com/index/introducing-openai-o1-preview/ | Preview release. |
 | OpenAI | OpenAI o1-mini (`o1-mini`) | 2024-09-12 | no (shut down 2025-10-27) | https://openai.com/index/openai-o1-mini-advancing-cost-efficient-reasoning/ | Preview release. |
@@ -108,7 +110,7 @@ Availability last checked **2026-12-10**:
 | Google | Gemini 4 Neon (`gemini-4-neon`) | 2026-11-18 | yes | https://ai.google.dev/gemini-api/docs/changelog | Not supported. $3 / $15. Thinking levels `low`/`medium`/`high` (default)/`xhigh`. |
 | Google | Gemini 4 Hydrogen (`gemini-4-hydrogen`) | 2026-11-12 | yes | https://ai.google.dev/gemini-api/docs/changelog | Not supported. $1.50 / $7.50. Free tier. |
 | Google | Gemini 4 Carbon (`gemini-4-carbon`) | 2026-11-10 | yes | https://ai.google.dev/gemini-api/docs/changelog | Not supported. "Most capable reasoning model." $4 / $20 from 2026-12-01. |
-| Google | Gemini 4 Argon (`gemini-4-argon`) | 2026-10-13 | no for us (404 "no longer available to new users"); routes to Carbon from 2026-12-15 | https://ai.google.dev/gemini-api/docs/changelog | Not supported. Deprecated 2026-12-01. OpenRouter still lists Google AI Studio and Vertex endpoints for it. |
+| Google | Gemini 4 Argon (`gemini-4-argon`) | 2026-10-13 | yes via OpenRouter (Google); our Gemini key gets 404 "no longer available to new users"; routes to Carbon from 2026-12-15 | https://ai.google.dev/gemini-api/docs/changelog | **Supported via OpenRouter** (added 2026-12-10, retiring list). Deprecated 2026-12-01. |
 | Google | Gemini 3.8 Flash (`gemini-3.8-flash`) | 2026-09-02 | yes | https://ai.google.dev/gemini-api/docs/changelog | Not supported. Retired ids `gemini-2.5-pro` and `gemini-3.7-flash` route here. |
 | Google | Gemini 3.7 Flash (`gemini-3.7-flash`) | 2026-08-13 | no (routes to 3.8 Flash since 2026-10-08) | https://ai.google.dev/gemini-api/docs/changelog | Redirect confirmed 2026-12-10 (`modelVersion`). |
 | Google | Gemini 3.6 Flash (`gemini-3.6-flash`) | 2026-07-21 | yes | https://ai.google.dev/gemini-api/docs/changelog | Not supported. `temperature`/`top_p`/`top_k` deprecated from this release on. |
@@ -120,7 +122,7 @@ Availability last checked **2026-12-10**:
 | Google | Gemini 3.1 Pro Preview (`gemini-3.1-pro-preview`) | 2026-02-19 | preview | https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-1-pro/ | Supported. Not deprecated per Google. `gemini-pro-latest` points here. |
 | Google | Gemini 3 Flash Preview (`gemini-3-flash-preview`) | 2025-12-17 | preview | https://ai.google.dev/gemini-api/docs/changelog | Not supported. |
 | Google | Gemini 3 Pro Preview (`gemini-3-pro-preview`) | 2025-11-18 | no (shut down 2026-03-09; routed to 3.1 Pro Preview, now 404) | https://ai.google.dev/gemini-api/docs/changelog | Supported; responses archived. Four runs from 2026-03-21 on (rehearsals 0.5, fermi 0.1/0.2/0.5) were answered by 3.1 Pro Preview; on 2026-12-10 they were moved to its directory with an `amended` note. |
-| Google | Gemini 2.5 Flash-Lite (`gemini-2.5-flash-lite`) | 2025-07-22 | no for us (404 "no longer available to new users") | https://cloud.google.com/blog/products/ai-machine-learning/gemini-2-5-flash-lite-flash-pro-ga-vertex-ai | Stable version release. Not supported. Not deprecated per Google, but closed to projects that never used it. |
+| Google | Gemini 2.5 Flash-Lite (`gemini-2.5-flash-lite`) | 2025-07-22 | yes via OpenRouter (Google AI Studio); our key gets 404 "no longer available to new users" | https://cloud.google.com/blog/products/ai-machine-learning/gemini-2-5-flash-lite-flash-pro-ga-vertex-ai | Stable version release. Not supported. Not deprecated per Google, but closed to projects that never used it. |
 | Google | Gemini 2.5 Pro (`gemini-2.5-pro`) | 2025-06-17 | no (routes to 3.8 Flash since 2026-12-01) | https://cloud.google.com/blog/products/ai-machine-learning/gemini-2-5-flash-lite-flash-pro-ga-vertex-ai | Supported; responses archived. No snapshot name available. |
 | Google | Gemini 2.5 Flash (`gemini-2.5-flash`) | 2025-06-17 | no (routes to 3.5 Flash-Lite since 2026-12-01; 404 for us as a new user) | https://cloud.google.com/blog/products/ai-machine-learning/gemini-2-5-flash-lite-flash-pro-ga-vertex-ai | GA release. Not supported. |
 | Google | Gemini 2.0 Flash Lite (`gemini-2.0-flash-lite-001`) | 2025-02-25 | no (shut down 2026-06-01; 404) | https://cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/2-0-flash-lite | Supported; responses archived. |
@@ -149,106 +151,106 @@ Availability last checked **2026-12-10**:
 | xAI | Grok 1.5 Vision | 2024-04-12 | no (deprecated) | https://console.x.ai | Deprecated in xAI console (user-verified). |
 | xAI | Grok 1.5 | 2024-03-29 | no (deprecated) | https://console.x.ai | Deprecated in xAI console (user-verified). |
 | xAI | Grok 1 | 2023-11-04 | no (deprecated) | https://console.x.ai | Deprecated in xAI console (user-verified). |
-| DeepSeek | DeepSeek V4.1 Flash 1017 | 2026-10-17 | yes (DeepSeek API `deepseek-flash`, unverified; Fireworks `deepseek-v4p1-flash-1017`) | https://api-docs.deepseek.com/updates | Not supported. Top model by OpenRouter tokens in Nov 2026. |
-| DeepSeek | DeepSeek V4.1 Flash | 2026-09-10 | yes (Fireworks `deepseek-v4p1-flash`) | https://api-docs.deepseek.com/updates | Not supported. On DeepSeek's API, `deepseek-flash` now means the 1017 update. |
-| DeepSeek | DeepSeek V4 Flash Vision Exp | 2026-08-21 | no (retired 2026-09-10; routes to V4.1 Flash) | https://api-docs.deepseek.com/updates | Experimental. |
-| DeepSeek | DeepSeek V4 Pro GA (`deepseek-v4-pro`) | 2026-08-13 | yes (DeepSeek API, unverified) | https://api-docs.deepseek.com/updates | Not supported. Replaced the April preview under the same id; thinking effort `low`/`high`/`max`. DeepSeek reversed a plan to retire it on 2026-09-14. |
-| DeepSeek | DeepSeek V4 Flash GA | 2026-07-31 | no (retired 2026-09-10; routes to V4.1 Flash) | https://api-docs.deepseek.com/updates | |
-| DeepSeek | DeepSeek V4 Pro | 2026-04-24 | no (replaced in place by GA 2026-08-13; not on Fireworks) | https://api-docs.deepseek.com/news/news260424 | |
-| DeepSeek | DeepSeek V4 Flash | 2026-04-24 | no (retired 2026-09-10) | https://api-docs.deepseek.com/news/news260424 | |
-| DeepSeek | DeepSeek V3.2 (`deepseek-v3p2`) | 2025-12-01 | open weights; not served by Fireworks (404) | https://api-docs.deepseek.com/news/news251201 | Open-source release announcement. Supported; responses archived; off Fireworks serverless as of 2026-12-04. |
+| DeepSeek | DeepSeek V4.1 Flash 1017 | 2026-10-17 | yes (DeepSeek API `deepseek-flash`, unverified; OpenRouter, many hosts incl. DeepSeek; Fireworks `deepseek-v4p1-flash-1017`) | https://api-docs.deepseek.com/updates | Not supported. Top model by OpenRouter tokens in Nov 2026. |
+| DeepSeek | DeepSeek V4.1 Flash | 2026-09-10 | yes (OpenRouter, many hosts; Fireworks `deepseek-v4p1-flash`) | https://api-docs.deepseek.com/updates | Not supported. On DeepSeek's API, `deepseek-flash` now means the 1017 update. |
+| DeepSeek | DeepSeek V4 Flash Vision Exp | 2026-08-21 | DeepSeek API no (retired 2026-09-10); yes via OpenRouter (DeepInfra) | https://api-docs.deepseek.com/updates | Experimental. |
+| DeepSeek | DeepSeek V4 Pro GA (`deepseek-v4-pro`) | 2026-08-13 | yes (DeepSeek API, unverified; OpenRouter `deepseek-v4-pro-0813`, many hosts incl. DeepSeek) | https://api-docs.deepseek.com/updates | Not supported. Replaced the April preview under the same id; thinking effort `low`/`high`/`max`. DeepSeek reversed a plan to retire it on 2026-09-14. |
+| DeepSeek | DeepSeek V4 Flash GA | 2026-07-31 | DeepSeek API no (retired 2026-09-10); yes via OpenRouter (`deepseek-v4-flash-0731`, many hosts) | https://api-docs.deepseek.com/updates | |
+| DeepSeek | DeepSeek V4 Pro | 2026-04-24 | DeepSeek API no (replaced in place by GA); yes via OpenRouter (third-party hosts); Fireworks 404 | https://api-docs.deepseek.com/news/news260424 | |
+| DeepSeek | DeepSeek V4 Flash | 2026-04-24 | DeepSeek API no (retired 2026-09-10); yes via OpenRouter (many hosts); Fireworks 404 | https://api-docs.deepseek.com/news/news260424 | |
+| DeepSeek | DeepSeek V3.2 (`deepseek-v3p2`) | 2025-12-01 | yes via OpenRouter (Baidu, DeepInfra, Featherless, SiliconFlow); Fireworks 404 | https://api-docs.deepseek.com/news/news251201 | Open-source release announcement. Supported; responses archived. Our runner uses Fireworks, which dropped it 2026-12-04; move it to OpenRouter to run it again. |
 | DeepSeek | DeepSeek V3.2-Speciale | 2025-12-01 | no | https://api-docs.deepseek.com/news/news251201 | Advanced reasoning variant. Not supported. |
-| DeepSeek | DeepSeek V3.2-Exp | 2025-09-29 | no (deprecated) | https://api-docs.deepseek.com/news/news250929 | Experimental. Superseded by V3.2. |
-| DeepSeek | DeepSeek V3.1 (`deepseek-v3p1`) | 2025-08-21 | open weights; not served by Fireworks (404) | https://huggingface.co/deepseek-ai/DeepSeek-V3.1 | Hybrid V3+R1 model. Supported; responses archived; off Fireworks serverless as of 2026-12-04. |
-| DeepSeek | DeepSeek R1-0528 (`deepseek-reasoner`) | 2025-05-28 | no | https://api-docs.deepseek.com/updates/ | Updated R1 with function calling. Not supported. |
-| DeepSeek | DeepSeek V3-0324 (`deepseek-v3-0324`) | 2025-03-24 | no (Fireworks 404 2026-12-10) | https://api-docs.deepseek.com/updates/ | MIT License release. Not supported. |
+| DeepSeek | DeepSeek V3.2-Exp | 2025-09-29 | OpenRouter: provisional host only (SiliconFlow; excluded by default account settings) | https://api-docs.deepseek.com/news/news250929 | Experimental. Superseded by V3.2. |
+| DeepSeek | DeepSeek V3.1 (`deepseek-v3p1`) | 2025-08-21 | yes via OpenRouter (DeepInfra, SiliconFlow); Fireworks 404 | https://huggingface.co/deepseek-ai/DeepSeek-V3.1 | Hybrid V3+R1 model. Supported; responses archived. Our runner uses Fireworks, which dropped it 2026-12-04; move it to OpenRouter to run it again. |
+| DeepSeek | DeepSeek R1-0528 (`deepseek-reasoner`) | 2025-05-28 | yes via OpenRouter (DeepInfra, Featherless, SiliconFlow, StreamLake) | https://api-docs.deepseek.com/updates/ | Updated R1 with function calling. Not supported. |
+| DeepSeek | DeepSeek V3-0324 (`deepseek-v3-0324`) | 2025-03-24 | yes via OpenRouter (Featherless, SiliconFlow); Fireworks 404 | https://api-docs.deepseek.com/updates/ | MIT License release. Not supported. |
 | DeepSeek | DeepSeek R1 | 2025-01-20 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| DeepSeek | DeepSeek V3 | 2024-12-26 | no (deprecated) | https://en.wikipedia.org/wiki/DeepSeek | 671B MoE model. Superseded by V3.2. |
+| DeepSeek | DeepSeek V3 | 2024-12-26 | yes via OpenRouter (`deepseek/deepseek-chat`: DeepInfra, StreamLake) | https://en.wikipedia.org/wiki/DeepSeek | 671B MoE model. |
 | DeepSeek | DeepSeek V2.5 | 2024-09 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | DeepSeek | DeepSeek Coder V2 | 2024-07 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | DeepSeek | DeepSeek V2 | 2024-05 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | DeepSeek | DeepSeek LLM | 2023-12 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | DeepSeek | DeepSeek Coder | 2023-11 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Moonshot AI | Kimi K3.1 Pro | 2026-10-23 | yes (Fireworks `kimi-k3p1-pro`) | https://openrouter.ai/moonshotai/kimi-k3.1-pro | Not supported. Post-trained K3. Date is the OpenRouter listing. |
-| Moonshot AI | Kimi K3 | 2026-07-16 | yes (Fireworks `kimi-k3`) | https://github.com/MoonshotAI/Kimi-K3 | Not supported. Hosted 2026-07-16; open weights (2.8T MoE, custom license) 2026-07-27. |
-| Moonshot AI | Kimi K2.6 | 2026-04-20 | open weights; not served by Fireworks (404); Moonshot API unverified | https://huggingface.co/moonshotai/Kimi-K2.6 | |
-| Moonshot AI | Kimi K2.5 (`kimi-k2p5`) | 2026-01-27 | open weights; not served by Fireworks (404) | https://techcrunch.com/2026/01/27/chinas-moonshot-releases-a-new-open-source-model-kimi-k2-5-and-a-coding-agent/ | Open-source K2.5 release. Supported; responses archived; off Fireworks serverless as of 2026-12-04. |
-| Moonshot AI | Kimi K2 Thinking (`kimi-k2-thinking`) | 2025-11-06 | Fireworks 404; Moonshot API unverified | https://platform.moonshot.ai/blog/posts/changelog | K2 Think release on Kimi Open Platform. Not supported. |
-| Moonshot AI | Kimi K2 (`kimi-k2-instruct-0905`) | 2025-09-05 | no (Fireworks 404) | https://huggingface.co/moonshotai/Kimi-K2-Instruct-0905 | K2 Instruct release on HuggingFace. Supported; responses archived. |
+| Moonshot AI | Kimi K3.1 Pro | 2026-10-23 | yes (OpenRouter; Fireworks `kimi-k3p1-pro`) | https://openrouter.ai/moonshotai/kimi-k3.1-pro | Not supported. Post-trained K3. Date is the OpenRouter listing. |
+| Moonshot AI | Kimi K3 | 2026-07-16 | yes (OpenRouter; Fireworks `kimi-k3`) | https://github.com/MoonshotAI/Kimi-K3 | Not supported. Hosted 2026-07-16; open weights (2.8T MoE, custom license) 2026-07-27. |
+| Moonshot AI | Kimi K2.6 | 2026-04-20 | yes via OpenRouter (incl. Moonshot AI); Fireworks 404 | https://huggingface.co/moonshotai/Kimi-K2.6 | |
+| Moonshot AI | Kimi K2.5 (`kimi-k2p5`) | 2026-01-27 | yes via OpenRouter (Amazon Bedrock, SiliconFlow); Fireworks 404 | https://techcrunch.com/2026/01/27/chinas-moonshot-releases-a-new-open-source-model-kimi-k2-5-and-a-coding-agent/ | Open-source K2.5 release. Supported; responses archived. Our runner uses Fireworks, which dropped it 2026-12-04; move it to OpenRouter to run it again. |
+| Moonshot AI | Kimi K2 Thinking (`kimi-k2-thinking`) | 2025-11-06 | not on OpenRouter; Fireworks 404; Moonshot API unverified | https://platform.moonshot.ai/blog/posts/changelog | K2 Think release on Kimi Open Platform. Not supported. |
+| Moonshot AI | Kimi K2 (`kimi-k2-instruct-0905`) | 2025-09-05 | no (Fireworks 404; not on OpenRouter) | https://huggingface.co/moonshotai/Kimi-K2-Instruct-0905 | K2 Instruct release on HuggingFace. Supported; responses archived. |
 | Moonshot AI | Kimi K2 (`kimi-k2-0711-preview`) | 2025-07-11 | preview | https://platform.moonshot.ai/blog/posts/changelog | K2 preview release on Kimi Open Platform. Not supported. |
 | Moonshot AI | Kimi K1.5 | 2025-01-20 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Moonshot AI | Kimi (chatbot) | 2023-10 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Meta | Muse Ember 1.1 | 2026-12-08 | unverified | https://openrouter.ai/meta/muse-ember-1.1 | Not supported. Date is the OpenRouter listing. |
-| Meta | Muse Ember | 2026-11-09 | unverified | https://research.meta.ai/blog/muse-ember | Not supported. Smallest Muse model; $0.10 / $0.50. |
-| Meta (open weights) | Muse Spark Open | 2026-10-15 | yes (Fireworks `muse-spark-open`) | https://huggingface.co/blog/apiextensions/what-is-muse-spark-open | Not supported. 816B MoE (42B active), proprietary license. |
-| Meta | Muse Wonder | 2026-10-12 | unverified | https://openrouter.ai/meta/muse-wonder | Not supported. Meta's top tier. Date is the OpenRouter listing. |
-| Meta | Muse Spark 1.3 | 2026-09-02 | unverified | https://cryptobriefing.com/meta-muse-models-google-cloud/ | Not supported. Updates 1.1 (2026-07-16) and 1.2 (2026-08-05) per OpenRouter listings. |
-| Meta (open weights) | Muse Glimmer 30B | 2026-08-10 | unverified | https://www.cnbc.com/2026/08/10/meta-muse-glimmer-open-weight-ai.html | Not supported. Dense, distilled from Muse Spark. |
-| Meta | Muse Spark | 2026-04-08 | unverified | https://techcrunch.com/2026/04/08/meta-debuts-the-muse-spark-model-in-a-ground-up-overhaul-of-its-ai/ | First Meta Superintelligence Labs model; private API preview at launch (https://ai.meta.com/blog/introducing-muse-spark-msl/). |
-| Meta (open weights) | Llama 4 Scout | 2025-04-05 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Meta (open weights) | Llama 4 Maverick | 2025-04-05 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Meta (open weights) | Llama 3.3 70B (`llama-v3p3-70b-instruct`) | 2024-12-06 | open weights; not served by Fireworks (404) | https://techcommunity.microsoft.com/blog/machinelearningblog/microsoft-azure-ai-foundry-welcomes-meta-llama-3-3-70b-model/4355199 | Supported; responses archived; off Fireworks serverless as of 2026-12-04. |
-| Meta (open weights) | Llama 3.2 | 2024-09-25 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Meta (open weights) | Llama 3.1 | 2024-07-23 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
+| Meta | Muse Ember 1.1 | 2026-12-08 | unverified (OpenRouter lists only a `:free` variant) | https://openrouter.ai/meta/muse-ember-1.1 | Not supported. Date is the OpenRouter listing. |
+| Meta | Muse Ember | 2026-11-09 | yes via OpenRouter (Google) | https://research.meta.ai/blog/muse-ember | Not supported. Smallest Muse model; $0.10 / $0.50. |
+| Meta (open weights) | Muse Spark Open | 2026-10-15 | yes (OpenRouter; Fireworks `muse-spark-open`) | https://huggingface.co/blog/apiextensions/what-is-muse-spark-open | Not supported. 816B MoE (42B active), proprietary license. |
+| Meta | Muse Wonder | 2026-10-12 | yes via OpenRouter (Google) | https://openrouter.ai/meta/muse-wonder | Not supported. Meta's top tier. Date is the OpenRouter listing. |
+| Meta | Muse Spark 1.3 | 2026-09-02 | yes via OpenRouter (Meta) | https://cryptobriefing.com/meta-muse-models-google-cloud/ | Not supported. Updates 1.1 (2026-07-16) and 1.2 (2026-08-05) per OpenRouter listings. |
+| Meta (open weights) | Muse Glimmer 30B | 2026-08-10 | yes via OpenRouter (DeepInfra) | https://www.cnbc.com/2026/08/10/meta-muse-glimmer-open-weight-ai.html | Not supported. Dense, distilled from Muse Spark. |
+| Meta | Muse Spark | 2026-04-08 | superseded by 1.1–1.3 (OpenRouter lists 1.1 onward) | https://techcrunch.com/2026/04/08/meta-debuts-the-muse-spark-model-in-a-ground-up-overhaul-of-its-ai/ | First Meta Superintelligence Labs model; private API preview at launch (https://ai.meta.com/blog/introducing-muse-spark-msl/). |
+| Meta (open weights) | Llama 4 Scout | 2025-04-05 | yes via OpenRouter (DeepInfra) | https://fireworks.ai/models | Not supported. |
+| Meta (open weights) | Llama 4 Maverick | 2025-04-05 | yes via OpenRouter (Parasail) | https://fireworks.ai/models | Not supported. |
+| Meta (open weights) | Llama 3.3 70B (`llama-v3p3-70b-instruct`) | 2024-12-06 | yes via OpenRouter (Groq, Bedrock, DeepInfra, ...); Fireworks 404 | https://techcommunity.microsoft.com/blog/machinelearningblog/microsoft-azure-ai-foundry-welcomes-meta-llama-3-3-70b-model/4355199 | Supported; responses archived. Our runner uses Fireworks, which dropped it 2026-12-04; move it to OpenRouter to run it again. |
+| Meta (open weights) | Llama 3.2 | 2024-09-25 | yes via OpenRouter (3B; Parasail, rate-limited at check) | https://fireworks.ai/models | Not supported. |
+| Meta (open weights) | Llama 3.1 | 2024-07-23 | yes via OpenRouter (70B Bedrock; 8B Groq, Bedrock, ...) | https://fireworks.ai/models | Not supported. |
 | Meta (open weights) | Llama 3 | 2024-04-18 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Meta (open weights) | Llama 2 | 2023-07-18 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Meta (open weights) | Llama 1 (LLaMA) | 2023-02-27 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Mistral | Mistral Large 4 (`mistral-large-4-0`) | 2026-10-05 | yes (Mistral API, unverified) | https://docs.mistral.ai/models/mistral-large-4-0 | Not supported. Open weights (1T MoE, 49B active), Mistral Ecosystem Open-Weight license; weights published 2026-10-29. |
-| Mistral | Mistral Medium 3.5 (`mistral-medium-3-5`) | 2026-04-28 | yes (deprecated; retires 2027-04-30) | https://docs.mistral.ai/models/mistral-medium-3-5-26-04 | Not supported. Configurable reasoning effort. |
-| Mistral (open weights) | Mistral Small 4 (`mistral-small-2603`) | 2026-03-16 | yes (Mistral API, unverified) | https://docs.mistral.ai/models/mistral-small-4-0-26-03 | Not supported. Apache 2.0; merges Magistral, Pixtral, and Devstral. |
-| Mistral (open weights) | Mistral Large 3 (`mistral-large-2512`) | 2025-12-02 | yes (deprecated; retires 2027-04-30) | https://docs.mistral.ai/models/mistral-large-3-25-12 | Not supported. Apache 2.0. |
-| Mistral (open weights) | Mistral Small 3.1 | 2025-03-17 | no (retired 2025-11-30) | https://mistral.ai/news/mistral-small-3-1 | Not supported. |
-| Mistral (open weights) | Mistral Small 3 | 2025-01-30 | no (retired 2025-11-30) | https://mistral.ai/en/news/mistral-small-3 | Not supported. |
+| Mistral | Mistral Large 4 (`mistral-large-4-0`) | 2026-10-05 | yes (Mistral API, unverified; OpenRouter served by Mistral) | https://docs.mistral.ai/models/mistral-large-4-0 | Not supported. Open weights (1T MoE, 49B active), Mistral Ecosystem Open-Weight license; weights published 2026-10-29. |
+| Mistral | Mistral Medium 3.5 (`mistral-medium-3-5`) | 2026-04-28 | yes (deprecated; retires 2027-04-30; OpenRouter served by Mistral) | https://docs.mistral.ai/models/mistral-medium-3-5-26-04 | Not supported. Configurable reasoning effort. |
+| Mistral (open weights) | Mistral Small 4 (`mistral-small-2603`) | 2026-03-16 | yes (OpenRouter served by Mistral) | https://docs.mistral.ai/models/mistral-small-4-0-26-03 | Not supported. Apache 2.0; merges Magistral, Pixtral, and Devstral. |
+| Mistral (open weights) | Mistral Large 3 (`mistral-large-2512`) | 2025-12-02 | yes (deprecated; retires 2027-04-30; OpenRouter served by Mistral) | https://docs.mistral.ai/models/mistral-large-3-25-12 | Not supported. Apache 2.0. |
+| Mistral (open weights) | Mistral Small 3.1 | 2025-03-17 | Mistral no (retired 2025-11-30); yes via OpenRouter (Cloudflare) | https://mistral.ai/news/mistral-small-3-1 | Not supported. |
+| Mistral (open weights) | Mistral Small 3 | 2025-01-30 | Mistral no (retired 2025-11-30); OpenRouter lists one host (rate-limited at check) | https://mistral.ai/en/news/mistral-small-3 | Not supported. |
 | Mistral (open weights) | Mistral Large 2 | 2024-07-24 | no (retired 2025-03-30) | https://mistral.ai/en/news/mistral-large-2407 | Research license release. Not supported. |
 | Mistral (open weights) | Mixtral 8x22B | 2024-04-17 | no (retired 2025-03-30) | https://mistral.ai/news/mixtral-8x22b | Announcement. |
 | Mistral (open weights) | Mixtral 8x7B | 2023-12-11 | no (retired 2025-03-30) | https://legal.mistral.ai/ai-governance/models/mixtral-8-7b | Model lifecycle table. |
 | Mistral (open weights) | Mistral 7B | 2023-09-27 | no (retired 2025-03-30) | https://legal.mistral.ai/ai-governance/models/mistral-7-b | Model lifecycle table. |
-| Qwen (open weights) | Qwen4-35B-A3B | 2026-12-04 | unverified | https://docs.qwencloud.com/changelog/models | Not supported. First open Qwen 4 model. |
-| Qwen | Qwen4-Max (`qwen4-max`) | 2026-11-16 | yes (Fireworks `qwen4-max`) | https://siliconangle.com/2026/11/16/alibaba-launches-qwen4-max-with-training-attention-optimizations/ | Not supported. Closed weights; preview from 2026-11-11 (retired 2026-11-25, routes to `qwen4-max`). |
-| Qwen (open weights) | Qwen3.8-2.4T-A95B | 2026-08-12 | yes (Fireworks `qwen3p8-2p4t-a95b`) | https://docs.qwencloud.com/changelog/models | Not supported. Open-weights version of Qwen3.8-Max. Fireworks reports it as "Qwen 3.8 Max". |
-| Qwen | Qwen3.8-Max (`qwen3.8-max`) | 2026-08-03 | yes (Fireworks `qwen3p8-max`) | https://docs.qwencloud.com/changelog/models | Not supported. Snapshot `qwen3.8-max-0902` 2026-09-02. |
-| Qwen | Qwen3.7-Max (`qwen3.7-max-2026-05-20`) | 2026-05-20 | unverified | https://docs.qwencloud.com/changelog/models | Not supported. Text-only, thinking on by default. |
-| Qwen | Qwen3.6 (`qwen3.6-plus`; open `qwen3.6-35b-a3b`) | 2026-04-02 | unverified | https://docs.qwencloud.com/changelog/models | Not supported. Plus 2026-04-02; open 35B-A3B 2026-04-16; Max-Preview 2026-04-20. |
-| Qwen (open weights) | Qwen3.5 (397B-A17B and smaller) | 2026-02-16 | unverified | https://github.com/QwenLM/Qwen3.5 | Not supported. |
-| Qwen (open weights) | Qwen3-VL 235B Thinking (`qwen3-vl-235b-thinking`) | 2025-09-21 | no (Fireworks 404) | https://huggingface.co/Qwen/Qwen3-VL-235B-A22B-Thinking/tree/main | Supported; responses archived. Commit history shows Sep 21 release. |
-| Qwen (open weights) | Qwen3 | 2025-04-29 | yes | https://www.alibabagroup.com/document-1853940226976645120 | Not supported. |
-| Qwen (open weights) | Qwen2.5-VL 32B (`qwen2p5-vl-32b`) | 2025-01-26 | no (Fireworks 404) | https://qwenlm.github.io/blog/qwen2.5-vl/ | Supported; responses archived. |
-| Qwen (open weights) | Qwen2.5-VL | 2025-01-26 | yes | https://qwenlm.github.io/blog/qwen2.5-vl/ | Not supported. |
-| Qwen (open weights) | Qwen2.5-Coder | 2024-10-21 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Qwen (open weights) | Qwen2.5 | 2024-09-19 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
+| Qwen (open weights) | Qwen4-35B-A3B | 2026-12-04 | yes via OpenRouter (PrimeIntellect) | https://docs.qwencloud.com/changelog/models | Not supported. First open Qwen 4 model. |
+| Qwen | Qwen4-Max (`qwen4-max`) | 2026-11-16 | yes (OpenRouter served by Alibaba; Fireworks `qwen4-max`) | https://siliconangle.com/2026/11/16/alibaba-launches-qwen4-max-with-training-attention-optimizations/ | Not supported. Closed weights; preview from 2026-11-11 (retired 2026-11-25, routes to `qwen4-max`). |
+| Qwen (open weights) | Qwen3.8-2.4T-A95B | 2026-08-12 | yes (OpenRouter; Fireworks `qwen3p8-2p4t-a95b`) | https://docs.qwencloud.com/changelog/models | Not supported. Open-weights version of Qwen3.8-Max. Fireworks reports it as "Qwen 3.8 Max". |
+| Qwen | Qwen3.8-Max (`qwen3.8-max`) | 2026-08-03 | yes (OpenRouter `qwen3.8-max-0902` via Alibaba; Fireworks `qwen3p8-max`) | https://docs.qwencloud.com/changelog/models | Not supported. Snapshot `qwen3.8-max-0902` 2026-09-02. |
+| Qwen | Qwen3.7-Max (`qwen3.7-max-2026-05-20`) | 2026-05-20 | yes via OpenRouter (Alibaba) | https://docs.qwencloud.com/changelog/models | Not supported. Text-only, thinking on by default. |
+| Qwen | Qwen3.6 (`qwen3.6-plus`; open `qwen3.6-35b-a3b`) | 2026-04-02 | yes via OpenRouter (Alibaba) | https://docs.qwencloud.com/changelog/models | Not supported. Plus 2026-04-02; open 35B-A3B 2026-04-16; Max-Preview 2026-04-20. |
+| Qwen (open weights) | Qwen3.5 (397B-A17B and smaller) | 2026-02-16 | yes via OpenRouter (DeepInfra) | https://github.com/QwenLM/Qwen3.5 | Not supported. |
+| Qwen (open weights) | Qwen3-VL 235B Thinking (`qwen3-vl-235b-thinking`) | 2025-09-21 | no (Fireworks 404; OpenRouter has only the Instruct variant) | https://huggingface.co/Qwen/Qwen3-VL-235B-A22B-Thinking/tree/main | Supported; responses archived. Commit history shows Sep 21 release. |
+| Qwen (open weights) | Qwen3 | 2025-04-29 | original April checkpoint not served; the 2507 update is (OpenRouter `qwen3-235b-a22b-2507`) | https://www.alibabagroup.com/document-1853940226976645120 | Not supported. |
+| Qwen (open weights) | Qwen2.5-VL 32B (`qwen2p5-vl-32b`) | 2025-01-26 | no (Fireworks 404; OpenRouter has only 72B) | https://qwenlm.github.io/blog/qwen2.5-vl/ | Supported; responses archived. |
+| Qwen (open weights) | Qwen2.5-VL | 2025-01-26 | yes via OpenRouter (72B; Parasail, rate-limited at check) | https://qwenlm.github.io/blog/qwen2.5-vl/ | Not supported. |
+| Qwen (open weights) | Qwen2.5-Coder | 2024-10-21 | yes via OpenRouter (32B; Cloudflare) | https://fireworks.ai/models | Not supported. |
+| Qwen (open weights) | Qwen2.5 | 2024-09-19 | yes via OpenRouter (72B; DeepInfra) | https://fireworks.ai/models | Not supported. |
 | Qwen (open weights) | Qwen2 | 2024-06-07 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Qwen (open weights) | Qwen1.5 | 2024-02-04 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Qwen (open weights) | Qwen-1.8B | 2023-11-30 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Qwen (open weights) | Qwen-72B | 2023-11-30 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Qwen (open weights) | Qwen-14B | 2023-09-25 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
 | Qwen (open weights) | Qwen-7B | 2023-08-03 | no (deprecated) | https://fireworks.ai/models | Deprecated in Fireworks serverless (user-verified). |
-| Thinking Machines (open weights) | Inkling 2 Mini | 2026-11-20 | yes (Fireworks `inkling-2-mini`) | https://thinkingmachines.ai/news/inkling-2-mini/ | Not supported. Apache 2.0; 26.4B total / 3.4B active, "small enough to run on your laptop". |
-| Thinking Machines | Inkling 2 Small | 2026-11-05 | yes (Fireworks `inkling-2-small`) | https://thinkingmachines.ai/news/ | Not supported. Launched on Tinker first; weights reported 2026-11-12. |
-| Thinking Machines (open weights) | Inkling-Small | 2026-07-30 | unverified | https://thinkingmachines.ai/news/ | Not supported. |
-| Thinking Machines (open weights) | Inkling | 2026-07-15 | open weights; Fireworks lists it but returns 404 | https://thinkingmachines.ai/news/introducing-inkling/ | Not supported. First Thinking Machines model; 975B MoE (41B active), Apache 2.0, controllable reasoning effort. Also served through Tinker. |
-| Z.ai (Zhipu) | GLM-5.4 | 2026-12-02 | unverified | https://openrouter.ai/z-ai/glm-5.4 | Not supported. Native vision. Date is the OpenRouter listing; not yet on Z.ai's release page. |
-| Z.ai (Zhipu) (open weights) | GLM-5.3-Flash | 2026-08-26 | yes (Fireworks `glm-5p3-flash`) | https://docs.z.ai/release-notes/new-released | Not supported. 320B total / 18B active. |
-| Z.ai (Zhipu) (open weights) | GLM-5.3 | 2026-08-18 | yes (Fireworks `glm-5p3`) | https://docs.z.ai/release-notes/new-released | Not supported. |
-| Z.ai (Zhipu) (open weights) | GLM-5.2 | 2026-06-16 | unverified | https://docs.z.ai/release-notes/new-released | Not supported. |
-| Z.ai (Zhipu) (open weights) | GLM-5.1 | 2026-04-07 | unverified | https://docs.z.ai/release-notes/new-released | Not supported. |
-| Z.ai (Zhipu) (open weights) | GLM-5 | 2026-02-12 | unverified | https://docs.z.ai/release-notes/new-released | Not supported. |
-| Z.ai (Zhipu) (open weights) | GLM-4.7 | 2025-12-22 | unverified | https://docs.z.ai/release-notes/new-released | Not supported. |
-| Z.ai (Zhipu) (open weights) | GLM-4.6 | 2025-09-30 | unverified | https://docs.z.ai/release-notes/new-released | Not supported. Fireworks `glm-4p6` 404. |
-| Z.ai (Zhipu) (open weights) | GLM-4.5 | 2025-07-28 | unverified | https://z.ai/blog/glm-4.5 | Not supported. |
-| MiniMax (open weights) | MiniMax M4 | 2026-12-03 | unverified | https://platform.minimax.io/docs/release-notes/models | Not supported. Open-weight flagship (2.74T total / 66B active per OpenRouter). |
-| MiniMax (open weights) | MiniMax M3.1 Flash | 2026-10-19 | yes (Fireworks `minimax-m3p1-flash`) | https://www.minimax.io/blog/minimax-m31f | Not supported. |
-| MiniMax (open weights) | MiniMax M3 | 2026-06-01 | yes (Fireworks `minimax-m3`) | https://www.minimax.io/blog/minimax-m3 | Not supported. 428B MoE, 1M context; weights published after launch. |
-| MiniMax (open weights) | MiniMax M2.7 | 2026-03-18 | unverified | https://platform.minimax.io/docs/release-notes/models | Not supported. |
-| MiniMax (open weights) | MiniMax M2.5 | 2026-02 | unverified | https://platform.minimax.io/docs/release-notes/models | Not supported. |
-| MiniMax (open weights) | MiniMax M2.1 | 2025-12-22 | unverified | https://www.minimax.io/news/minimax-m21 | Not supported. |
-| MiniMax (open weights) | MiniMax M2 | 2025-10-27 | unverified | https://www.minimax.io/news/minimax-m2 | Not supported. |
-| Tencent (open weights) | Hy4 Flash | 2026-11-16 | yes (Fireworks `hy4-flash`) | https://openrouter.ai/tencent/hy4-flash | Not supported. Second-most tokens on OpenRouter in Nov 2026. Date is the OpenRouter listing. |
-| Tencent | Hy4 | 2026-11-04 | unverified | https://www.tencent.com/tencent-releases-and-open-sources-ten | Not supported. Weights and system card announced to follow. |
-| Tencent (open weights) | Hy4 Preview | 2026-08-28 | unverified | https://huggingface.co/tencent/Hy4-Preview | Not supported. 770B MoE (49B active), Apache 2.0. |
-| Tencent (open weights) | Hy3 | 2026-07-06 | unverified | https://ai-tldr.dev/releases/tencent-hunyuan-hy3/ | Not supported. 295B MoE (21B active), Apache 2.0; preview in April. |
-| NVIDIA (open weights) | Nemotron 3.5 Super VL | 2026-10-15 | unverified | https://openrouter.ai/nvidia/nemotron-3.5-super-vl | Not supported. 120B MoE (12B active). Date is the OpenRouter listing. |
-| NVIDIA (open weights) | Nemotron 3.5 Lightning | 2026-08-11 | yes (Fireworks `nemotron-lightning-3p5-30b-a3b`) | https://openrouter.ai/nvidia/nemotron-3.5-lightning | Not supported. 30B MoE (3B active). Date is the OpenRouter listing (Fireworks 2026-08-07). |
-| NVIDIA (open weights) | Nemotron 3 Ultra (550B-A55B) | 2026-06-04 | Fireworks `nemotron-3-ultra-nvfp4` (503 overloaded 2026-12-10) | https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard | Not supported. OpenMDW license. |
-| NVIDIA (open weights) | Nemotron 3 Nano | 2025-12 | unverified | https://nvidianews.nvidia.com/news/nvidia-debuts-nemotron-3-family-of-open-models | Not supported. Nemotron 3 family announcement. |
-| Xiaomi (open weights) | MiMo-V2.6 Pro | 2026-09-21 | unverified | https://epoch.ai/models/mimo-v2-6-pro | Not supported. MIT license; >1T parameters. |
-| Xiaomi (open weights) | MiMo-V2.6 Flash | 2026-09-21 | unverified | https://technode.com/2026/09/22/xiaomi-open-sources-mimo-v2-6-models-after-scaling-reinforcement-learning/ | Not supported. |
+| Thinking Machines (open weights) | Inkling 2 Mini | 2026-11-20 | yes (OpenRouter; Fireworks `inkling-2-mini`) | https://thinkingmachines.ai/news/inkling-2-mini/ | Not supported. Apache 2.0; 26.4B total / 3.4B active, "small enough to run on your laptop". |
+| Thinking Machines | Inkling 2 Small | 2026-11-05 | yes (OpenRouter; Fireworks `inkling-2-small`) | https://thinkingmachines.ai/news/ | Not supported. Launched on Tinker first; weights reported 2026-11-12. |
+| Thinking Machines (open weights) | Inkling-Small | 2026-07-30 | yes via OpenRouter (DeepInfra) | https://thinkingmachines.ai/news/ | Not supported. |
+| Thinking Machines (open weights) | Inkling | 2026-07-15 | yes via OpenRouter (Modal); Fireworks lists it but 404s | https://thinkingmachines.ai/news/introducing-inkling/ | Not supported. First Thinking Machines model; 975B MoE (41B active), Apache 2.0, controllable reasoning effort. Also served through Tinker. |
+| Z.ai (Zhipu) | GLM-5.4 | 2026-12-02 | yes via OpenRouter | https://openrouter.ai/z-ai/glm-5.4 | Not supported. Native vision. Date is the OpenRouter listing; not yet on Z.ai's release page. |
+| Z.ai (Zhipu) (open weights) | GLM-5.3-Flash | 2026-08-26 | yes (OpenRouter; Fireworks `glm-5p3-flash`) | https://docs.z.ai/release-notes/new-released | Not supported. 320B total / 18B active. |
+| Z.ai (Zhipu) (open weights) | GLM-5.3 | 2026-08-18 | yes (OpenRouter; Fireworks `glm-5p3`) | https://docs.z.ai/release-notes/new-released | Not supported. |
+| Z.ai (Zhipu) (open weights) | GLM-5.2 | 2026-06-16 | yes via OpenRouter | https://docs.z.ai/release-notes/new-released | Not supported. |
+| Z.ai (Zhipu) (open weights) | GLM-5.1 | 2026-04-07 | yes via OpenRouter | https://docs.z.ai/release-notes/new-released | Not supported. |
+| Z.ai (Zhipu) (open weights) | GLM-5 | 2026-02-12 | yes via OpenRouter | https://docs.z.ai/release-notes/new-released | Not supported. |
+| Z.ai (Zhipu) (open weights) | GLM-4.7 | 2025-12-22 | yes via OpenRouter | https://docs.z.ai/release-notes/new-released | Not supported. |
+| Z.ai (Zhipu) (open weights) | GLM-4.6 | 2025-09-30 | yes via OpenRouter | https://docs.z.ai/release-notes/new-released | Not supported. Fireworks `glm-4p6` 404. |
+| Z.ai (Zhipu) (open weights) | GLM-4.5 | 2025-07-28 | yes via OpenRouter | https://z.ai/blog/glm-4.5 | Not supported. |
+| MiniMax (open weights) | MiniMax M4 | 2026-12-03 | OpenRouter: provisional hosts only (excluded by default account settings) | https://platform.minimax.io/docs/release-notes/models | Not supported. Open-weight flagship (2.74T total / 66B active per OpenRouter). |
+| MiniMax (open weights) | MiniMax M3.1 Flash | 2026-10-19 | yes (OpenRouter; Fireworks `minimax-m3p1-flash`) | https://www.minimax.io/blog/minimax-m31f | Not supported. |
+| MiniMax (open weights) | MiniMax M3 | 2026-06-01 | yes (OpenRouter; Fireworks `minimax-m3`) | https://www.minimax.io/blog/minimax-m3 | Not supported. 428B MoE, 1M context; weights published after launch. |
+| MiniMax (open weights) | MiniMax M2.7 | 2026-03-18 | yes via OpenRouter | https://platform.minimax.io/docs/release-notes/models | Not supported. |
+| MiniMax (open weights) | MiniMax M2.5 | 2026-02 | yes via OpenRouter | https://platform.minimax.io/docs/release-notes/models | Not supported. |
+| MiniMax (open weights) | MiniMax M2.1 | 2025-12-22 | unverified (not on OpenRouter) | https://www.minimax.io/news/minimax-m21 | Not supported. |
+| MiniMax (open weights) | MiniMax M2 | 2025-10-27 | unverified (not on OpenRouter) | https://www.minimax.io/news/minimax-m2 | Not supported. |
+| Tencent (open weights) | Hy4 Flash | 2026-11-16 | yes (OpenRouter; Fireworks `hy4-flash`) | https://openrouter.ai/tencent/hy4-flash | Not supported. Second-most tokens on OpenRouter in Nov 2026. Date is the OpenRouter listing. |
+| Tencent | Hy4 | 2026-11-04 | yes via OpenRouter | https://www.tencent.com/tencent-releases-and-open-sources-ten | Not supported. Weights and system card announced to follow. |
+| Tencent (open weights) | Hy4 Preview | 2026-08-28 | unverified (not on OpenRouter) | https://huggingface.co/tencent/Hy4-Preview | Not supported. 770B MoE (49B active), Apache 2.0. |
+| Tencent (open weights) | Hy3 | 2026-07-06 | yes via OpenRouter (Tencent) | https://ai-tldr.dev/releases/tencent-hunyuan-hy3/ | Not supported. 295B MoE (21B active), Apache 2.0; preview in April. |
+| NVIDIA (open weights) | Nemotron 3.5 Super VL | 2026-10-15 | yes via OpenRouter | https://openrouter.ai/nvidia/nemotron-3.5-super-vl | Not supported. 120B MoE (12B active). Date is the OpenRouter listing. |
+| NVIDIA (open weights) | Nemotron 3.5 Lightning | 2026-08-11 | yes (OpenRouter; Fireworks `nemotron-lightning-3p5-30b-a3b`) | https://openrouter.ai/nvidia/nemotron-3.5-lightning | Not supported. 30B MoE (3B active). Date is the OpenRouter listing (Fireworks 2026-08-07). |
+| NVIDIA (open weights) | Nemotron 3 Ultra (550B-A55B) | 2026-06-04 | yes via OpenRouter (DeepInfra); Fireworks 503 overloaded at check | https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard | Not supported. OpenMDW license. |
+| NVIDIA (open weights) | Nemotron 3 Nano | 2025-12 | yes via OpenRouter (`nemotron-3-nano-30b-a3b`) | https://nvidianews.nvidia.com/news/nvidia-debuts-nemotron-3-family-of-open-models | Not supported. Nemotron 3 family announcement. |
+| Xiaomi (open weights) | MiMo-V2.6 Pro | 2026-09-21 | yes via OpenRouter | https://epoch.ai/models/mimo-v2-6-pro | Not supported. MIT license; >1T parameters. |
+| Xiaomi (open weights) | MiMo-V2.6 Flash | 2026-09-21 | yes via OpenRouter | https://technode.com/2026/09/22/xiaomi-open-sources-mimo-v2-6-models-after-scaling-reinforcement-learning/ | Not supported. |

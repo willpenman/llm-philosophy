@@ -26,6 +26,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - Group tests thematically using section comments (keep similar live checks clustered).
 - When adding support for a new model, use the parametrize lists to add it per live test; test only the new one by passing the -k flag
 - Paid/live provider tests must be opt-in and clearly labeled with cost and env requirements, pass in the relevant RUN_LIVE flag (e.g., `source .venv/bin/activate && RUN_LIVE_OPENAI=1 pytest -k streaming_captures_long_output_live -m live`). Default runs should skip them.
+- OpenRouter live tests: `RUN_LIVE_OPENROUTER=1 pytest tests/test_openrouter_live.py -m live -k <model>`.
 - Live streaming tests can take longer than typical unit tests; allow up to ~60s for them to complete. Pro models (o3-pro, GPT-5.x Pro) take minutes per call; run one background pytest per model with `-k` to parallelize.
 - Live tests for models in `UNREACHABLE_MODELS` skip automatically (`tests/conftest.py`), so keep retired models in the lists as a record.
 
@@ -33,7 +34,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - Layout, storage schema, puzzle/model workflows, and availability handling live in `docs/spec.md`.
 - `python -m scripts.list_models` shows what's reachable, retiring (with shutdown dates), and unreachable.
 - `python -m scripts.probe_models` sends one tiny real request per supported model and reports ok / gone / redirected / couldn't tell. Run it before a big run.
-- `docs/providers/other-labs.md`: how to reach labs we don't have adapters for yet.
+- `docs/providers/other-labs.md`: how to reach labs we don't have adapters for yet. `docs/providers/openrouter.md`: the OpenRouter adapter (one key for most labs; Gemini 4 Argon runs through it).
 
 ## Long-term insights
 - Cost modeling needs to support multi-tier pricing (modality, service tier, long-output tiers like Gemini) beyond simple input/output rates.
@@ -43,6 +44,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - A 200 doesn't mean the model still exists. Providers retire ids by routing them to a newer model: xAI sent grok-3 and grok-4.1-fast to grok-4.3 on 2026-05-15, Google sent gemini-3-pro-preview to 3.1 on 2026-03-09 (four runs filed as "3 Pro" were 3.1's; they were moved to 3.1 with an `amended` note) and gemini-2.5-pro to 3.8 Flash on 2026-12-01, and DeepSeek, Qwen, and Mistral do the same. The payload's `model` (`model_version` on Gemini) is the truth. The runner and baselines now refuse to store a mismatch (`check_served_model`).
 - Provider docs are mostly fetchable as whole markdown pages: OpenAI `<url>.md`, Anthropic `platform.claude.com/docs/en/<path>.md`, Gemini `<url>.md.txt`, xAI `docs.grok.com/...md`, Mistral `docs.mistral.ai/llms/.../llms.txt`, Z.ai / MiniMax / QwenCloud `<url>.md`. The changelogs give exact launch and shutdown dates. Web search summaries of post-2026 releases often conflict, so prefer the maker's page.
 - Gemini checks billing before the model id, so a 402 "prepayment credits are depleted" says nothing about availability.
+- A model retired by its maker may still be served elsewhere: OpenRouter reaches Azure (gpt-4o-2024-05-13), Amazon Bedrock (Claude Opus 4.1, Sonnet 4.5), and third-party open-weights hosts. The README chart strikes a model only when no such route remains. OpenRouter's response `model` is always the slug, so it hides upstream redirects; that's why a model past its `shutdown_date` now counts as unreachable automatically.
 - Google closes deprecated models to projects that never called them (404 "no longer available to new users"; Gemini 4 Argon was lost this way). Add a Gemini model while it's current, not when its deprecation is announced.
 - OpenAI accepts `max_output_tokens` far above the documented max (no model rejects max + 1), so the documented max is what we use and state in the system prompt.
 - Refactors of the runner can be checked offline: snapshot dry-run request payloads for every model × puzzle, plus full runs with the provider send mocked to return stored payloads, then diff before/after.

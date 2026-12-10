@@ -11,7 +11,7 @@ The major design goal is to make puzzles that are informative about the kind of 
 ## Usage
 
 #### Model landscape
-The supported models are a subset of *all* models that have been released. Models in bold are currently supported by the system (meaning new responses can be generated, and each one has at least one response on record for a provisional version of a puzzle). Providers regularly turn off their old models, so a model is struck through once it can no longer be called: closed models through their maker's API, open-weights models through their maker's API or Fireworks serverless. An id that the provider silently redirects to a newer model counts as gone. Models in bold and struck through have responses on record but can no longer be called. Sources, exact ids, and availability for every entry are in [docs/model_release_registry.md](docs/model_release_registry.md) (last checked 2026-12-10).
+The supported models are a subset of *all* models that have been released. Models in bold have responses on record. A model is struck through only once it can't be called anywhere we could use: its maker's API, or another host through [OpenRouter](https://openrouter.ai) (which includes Azure, Amazon Bedrock, and Google Vertex) or Fireworks. A model that is still served but not wired into our runner is not struck. An id that its maker silently redirects to a newer model counts as gone. Bold models that aren't struck can still get new responses, though a few (GPT-4o May 13, DeepSeek V3.1/V3.2, Kimi K2.5, Llama 3.3) need moving to OpenRouter first, and Claude Opus 4 is only on Google Cloud. Sources, exact ids, and how each model can be reached are in [docs/model_release_registry.md](docs/model_release_registry.md) (last checked 2026-12-10).
 
 <table>
   <thead>
@@ -28,23 +28,23 @@ The supported models are a subset of *all* models that have been released. Model
     <tr>
       <td valign="top">OpenAI</td>
       <td valign="top">GPT-6.2 Astra (Nov 17)<br>GPT-6.2 Sol (Nov 17)<br><br>GPT-6 Cyber* (Nov 5)<br><br>GPT-6 Rosalind* (Oct 30)<br><br>GPT-6.1 Terra (Oct 26)<br><br>GPT-6.1 Sol (Sep 29)<br><br>GPT-6 Sol (Sep 22)<br>GPT-6 Luna (Sep 22)<br><br>GPT-6 Astra (Sep 3)<br><br>GPT-5.6 Cyber* (Aug 7)<br><br>GPT-5.6 Sol (Jul 9)<br>GPT-5.6 Terra (Jul 9)<br>GPT-5.6 Luna (Jul 9)<br><br>GPT-5.5 (Apr 23)<br>GPT-5.5 Pro (Apr 23)<br><br>GPT-Rosalind* (Apr 16)<br><br>GPT-5.4 mini (Mar 17)<br>GPT-5.4 nano (Mar 17)<br><br><strong>GPT-5.4 Pro (Mar 5)</strong><br><strong>GPT-5.4 (Mar 5)</strong><br><br>GPT-5.3 Codex (Feb 5)</td>
-      <td valign="top"><del>GPT-5.2-Codex (Dec 18)</del><br><br><strong>GPT-5.2 (Dec 11)</strong><br><strong>GPT-5.2 Pro (Dec 11)</strong><br><br>GPT-5.1 (Nov 13)<br><del>GPT-5.1-Codex (Nov 13)</del><br><del>GPT-5.1-Codex-Mini (Nov 13)</del><br><del>GPT-5.1-Codex-Max (Nov 13)</del><br><br><del>GPT-5-Codex-Mini (Nov 6)</del><br><br><del>GPT-5-Codex (Sep 15)</del><br><br><strong>GPT-5 (Aug 7)</strong><br><strong>GPT-5 Pro (Aug 7)</strong><br><strong>GPT-5 mini (Aug 7)</strong><br><strong>GPT-5 nano (Aug 7)</strong><br><br><del>gpt-oss-120b (Aug 5)</del><br><del>gpt-oss-20b (Aug 5)</del><br><br><strong>o3-pro (Jun 10)</strong><br><br><strong>o3 (Apr 16)</strong><br><del>o4-mini (Apr 16)</del><br><br>GPT-4.1 (Apr 14)<br>GPT-4.1 mini (Apr 14)<br><del>GPT-4.1 nano (Apr 14)</del><br><br><del>GPT-4.5 Preview (Feb 27)</del><br><br><del>o3-mini (Jan 31)</del></td>
-      <td valign="top"><del>o1 (Dec 17)</del><br><br><del>o1-pro (Dec 5)</del><br><br>GPT-4o update (Nov 20)<br><br><del>o1-preview (Sep 12)</del><br><del>o1-mini (Sep 12)</del><br><br>GPT-4o update (Aug 6)<br><br>GPT-4o mini (Jul 18)<br><br><strong><del>GPT-4o (May 13)</del></strong><br><br><del>GPT-3.5 Turbo upgrade (Jan 25)</del></td>
+      <td valign="top">GPT-5.2-Codex (Dec 18)<br><br><strong>GPT-5.2 (Dec 11)</strong><br><strong>GPT-5.2 Pro (Dec 11)</strong><br><br>GPT-5.1 (Nov 13)<br>GPT-5.1-Codex (Nov 13)<br>GPT-5.1-Codex-Mini (Nov 13)<br>GPT-5.1-Codex-Max (Nov 13)<br><br><del>GPT-5-Codex-Mini (Nov 6)</del><br><br><del>GPT-5-Codex (Sep 15)</del><br><br><strong>GPT-5 (Aug 7)</strong><br><strong>GPT-5 Pro (Aug 7)</strong><br><strong>GPT-5 mini (Aug 7)</strong><br><strong>GPT-5 nano (Aug 7)</strong><br><br>gpt-oss-120b (Aug 5)<br>gpt-oss-20b (Aug 5)<br><br><strong>o3-pro (Jun 10)</strong><br><br><strong>o3 (Apr 16)</strong><br><del>o4-mini (Apr 16)</del><br><br>GPT-4.1 (Apr 14)<br>GPT-4.1 mini (Apr 14)<br>GPT-4.1 nano (Apr 14)<br><br><del>GPT-4.5 Preview (Feb 27)</del><br><br><del>o3-mini (Jan 31)</del></td>
+      <td valign="top"><del>o1 (Dec 17)</del><br><br><del>o1-pro (Dec 5)</del><br><br>GPT-4o update (Nov 20)<br><br><del>o1-preview (Sep 12)</del><br><del>o1-mini (Sep 12)</del><br><br>GPT-4o update (Aug 6)<br><br>GPT-4o mini (Jul 18)<br><br><strong>GPT-4o (May 13)</strong><br><br><del>GPT-3.5 Turbo upgrade (Jan 25)</del></td>
       <td valign="top"><del>GPT-4 Turbo (Nov 6)</del><br><del>GPT-3.5 Turbo upgrade (Nov 6)</del><br><br><del>babbage-002 (Aug 22)</del><br><br><del>GPT-3.5 Turbo upgrade (Jun 13)</del><br><strong><del>GPT-4 update 1 (Jun 13)</del></strong><br><br><del>GPT-4 launch (Mar 14)</del><br><br><del>GPT-3.5 Turbo launch (Mar 1)</del></td>
       <td valign="top"><del>ChatGPT (Nov 30)</del></td>
     </tr>
     <tr>
       <td valign="top">Anthropic</td>
       <td valign="top">Claude Fable 5.2 (Nov 9)<br>Claude Mythos 5.2* (Nov 9)<br><br>Claude Haiku 5.5 (Oct 7)<br><br>Claude Sonnet 5.5 (Sep 28)<br><br>Claude Opus 5.5 (Sep 22)<br><br>Claude Fable 5.1 (Sep 1)<br>Claude Mythos 5.1* (Sep 1)<br><br>Claude Opus 5 (Jul 24)<br><br>Claude Sonnet 5 (Jun 30)<br><br>Claude Fable 5 (Jun 9)<br>Claude Mythos 5* (Jun 9)<br><br>Claude Opus 4.8 (May 28)<br><br><strong>Claude Opus 4.7 (Apr 16)</strong><br><br>Claude Mythos Preview* (Apr 7)<br><br><strong>Claude Sonnet 4.6 (Feb 17)</strong><br><br><strong>Claude Opus 4.6 (Feb 5)</strong></td>
-      <td valign="top"><strong>Claude Opus 4.5 (Nov 24)</strong><br><br>Claude Haiku 4.5 (Oct 15)<br><br><del>Claude Sonnet 4.5 (Sep 29)</del><br><br><del>Claude Opus 4.1 (Aug 5)</del><br><br><strong><del>Claude Opus 4 (May 22)</del></strong><br><del>Claude Sonnet 4 (May 22)</del><br><br><del>Claude 3.7 Sonnet (Feb 24)</del></td>
+      <td valign="top"><strong>Claude Opus 4.5 (Nov 24)</strong><br><br>Claude Haiku 4.5 (Oct 15)<br><br>Claude Sonnet 4.5 (Sep 29)<br><br>Claude Opus 4.1 (Aug 5)<br><br><strong>Claude Opus 4 (May 22)</strong><br>Claude Sonnet 4 (May 22)<br><br><del>Claude 3.7 Sonnet (Feb 24)</del></td>
       <td valign="top"><del>Claude 3.5 Haiku (Oct 22)</del><br><del>Claude 3.5 Sonnet v2 (Oct 22)</del><br><br><del>Claude 3.5 Sonnet (Jun 20)</del><br><br><strong><del>Claude 3 Haiku (Mar 13)</del></strong><br><br><del>Claude 3 Opus (Mar 4)</del><br><del>Claude 3 Sonnet (Mar 4)</del></td>
       <td valign="top"></td>
       <td valign="top"></td>
     </tr>
     <tr>
       <td valign="top">Google</td>
-      <td valign="top">Gemini 4 Neon (Nov 18)<br><br>Gemini 4 Hydrogen (Nov 12)<br><br>Gemini 4 Carbon (Nov 10)<br><br><del>Gemini 4 Argon (Oct 13)</del><br><br>Gemini 3.8 Flash (Sep 2)<br><br><del>Gemini 3.7 Flash (Aug 13)</del><br><br>Gemini 3.6 Flash (Jul 21)<br>Gemini 3.5 Flash-Lite (Jul 21)<br><br><del>Gemini 3.5 Flash (May 19)</del><br><br>Gemma 4 (Apr 2)<br><br>Gemini 3.1 Flash-Lite (Mar 3)<br><br><strong>Gemini 3.1 Pro Preview (Feb 19)</strong><br><br>Gemini 3 Deep Think* (Feb 12)</td>
-      <td valign="top">Gemini 3 Flash Preview (Dec 17)<br><br><strong><del>Gemini 3 Pro Preview (Nov 18)</del></strong><br><br><del>Gemini 2.5 Flash-Lite (Jul 22)</del><br><br><strong><del>Gemini 2.5 Pro (Jun 17)</del></strong><br><del>Gemini 2.5 Flash (Jun 17)</del><br><br><strong><del>Gemini 2.0 Flash Lite (Feb 25)</del></strong><br><br><del>Gemini 2.0 Pro (Feb 5)</del><br><del>Gemini 2.0 Flash (Feb 5)</del></td>
+      <td valign="top">Gemini 4 Neon (Nov 18)<br><br>Gemini 4 Hydrogen (Nov 12)<br><br>Gemini 4 Carbon (Nov 10)<br><br><strong>Gemini 4 Argon (Oct 13)</strong><br><br>Gemini 3.8 Flash (Sep 2)<br><br><del>Gemini 3.7 Flash (Aug 13)</del><br><br>Gemini 3.6 Flash (Jul 21)<br>Gemini 3.5 Flash-Lite (Jul 21)<br><br><del>Gemini 3.5 Flash (May 19)</del><br><br>Gemma 4 (Apr 2)<br><br>Gemini 3.1 Flash-Lite (Mar 3)<br><br><strong>Gemini 3.1 Pro Preview (Feb 19)</strong><br><br>Gemini 3 Deep Think* (Feb 12)</td>
+      <td valign="top">Gemini 3 Flash Preview (Dec 17)<br><br><strong><del>Gemini 3 Pro Preview (Nov 18)</del></strong><br><br>Gemini 2.5 Flash-Lite (Jul 22)<br><br><strong><del>Gemini 2.5 Pro (Jun 17)</del></strong><br><del>Gemini 2.5 Flash (Jun 17)</del><br><br><strong><del>Gemini 2.0 Flash Lite (Feb 25)</del></strong><br><br><del>Gemini 2.0 Pro (Feb 5)</del><br><del>Gemini 2.0 Flash (Feb 5)</del></td>
       <td valign="top"><del>Gemini 2.0 Flash Experimental (Dec 11)</del><br><br><del>Gemini 1.5 Pro v2 (Sep 24)</del><br><del>Gemini 1.5 Flash v2 (Sep 24)</del><br><br><del>Gemini 1.5 Pro (May 24)</del><br><del>Gemini 1.5 Flash (May 24)</del></td>
       <td valign="top"><del>Gemini 1.0 Pro (Dec 6)</del></td>
       <td valign="top"></td>
@@ -59,24 +59,24 @@ The supported models are a subset of *all* models that have been released. Model
     </tr>
     <tr>
       <td valign="top">DeepSeek</td>
-      <td valign="top">DeepSeek V4.1 Flash 1017 (Oct 17)<br><br>DeepSeek V4.1 Flash (Sep 10)<br><br><del>DeepSeek V4 Flash Vision Exp (Aug 21)</del><br><br>DeepSeek V4 Pro GA (Aug 13)<br><br><del>DeepSeek V4 Flash GA (Jul 31)</del><br><br><del>DeepSeek V4 Pro (Apr 24)</del><br><del>DeepSeek V4 Flash (Apr 24)</del></td>
-      <td valign="top"><strong><del>DeepSeek V3.2 (Dec 1)</del></strong><br><del>DeepSeek V3.2-Speciale (Dec 1)</del><br><br><del>DeepSeek V3.2-Exp (Sep 29)</del><br><br><strong><del>DeepSeek V3.1 (Aug)</del></strong><br><br><del>DeepSeek R1-0528 (May 28)</del><br><br><del>DeepSeek V3-0324 (Mar 24)</del><br><br><del>DeepSeek R1 (Jan 20)</del></td>
-      <td valign="top"><del>DeepSeek V3 (Dec 26)</del><br><br><del>DeepSeek V2.5 (Sep)</del><br><br><del>DeepSeek Coder V2 (Jul)</del><br><br><del>DeepSeek V2 (May)</del></td>
+      <td valign="top">DeepSeek V4.1 Flash 1017 (Oct 17)<br><br>DeepSeek V4.1 Flash (Sep 10)<br><br>DeepSeek V4 Flash Vision Exp (Aug 21)<br><br>DeepSeek V4 Pro GA (Aug 13)<br><br>DeepSeek V4 Flash GA (Jul 31)<br><br>DeepSeek V4 Pro (Apr 24)<br>DeepSeek V4 Flash (Apr 24)</td>
+      <td valign="top"><strong>DeepSeek V3.2 (Dec 1)</strong><br><del>DeepSeek V3.2-Speciale (Dec 1)</del><br><br>DeepSeek V3.2-Exp (Sep 29)<br><br><strong>DeepSeek V3.1 (Aug)</strong><br><br>DeepSeek R1-0528 (May 28)<br><br>DeepSeek V3-0324 (Mar 24)<br><br><del>DeepSeek R1 (Jan 20)</del></td>
+      <td valign="top">DeepSeek V3 (Dec 26)<br><br><del>DeepSeek V2.5 (Sep)</del><br><br><del>DeepSeek Coder V2 (Jul)</del><br><br><del>DeepSeek V2 (May)</del></td>
       <td valign="top"><del>DeepSeek LLM (Dec)</del><br><br><del>DeepSeek Coder (Nov)</del></td>
       <td valign="top"></td>
     </tr>
     <tr>
       <td valign="top">Meta</td>
       <td valign="top">Muse Ember 1.1 (Dec 8)<br><br>Muse Ember (Nov 9)<br><br>Muse Spark Open (Oct 15)<br><br>Muse Wonder (Oct 12)<br><br>Muse Spark 1.3 (Sep 2)<br><br>Muse Glimmer 30B (Aug 10)<br><br>Muse Spark (Apr 8)</td>
-      <td valign="top"><del>Llama 4 Scout (Apr 5)</del><br><br><del>Llama 4 Maverick (Apr 5)</del></td>
-      <td valign="top"><strong><del>Llama 3.3 (Dec 6)</del></strong><br><br><del>Llama 3.2 (Sep 25)</del><br><br><del>Llama 3.1 (Jul 23)</del><br><br><del>Llama 3 (Apr 18)</del></td>
+      <td valign="top">Llama 4 Scout (Apr 5)<br><br>Llama 4 Maverick (Apr 5)</td>
+      <td valign="top"><strong>Llama 3.3 (Dec 6)</strong><br><br>Llama 3.2 (Sep 25)<br><br>Llama 3.1 (Jul 23)<br><br><del>Llama 3 (Apr 18)</del></td>
       <td valign="top"><del>Llama 2 (Jul 18)</del><br><br><del>Llama 1 (Feb 27)</del></td>
       <td valign="top"></td>
     </tr>
     <tr>
       <td valign="top">Mistral</td>
       <td valign="top">Mistral Large 4 (Oct 5)<br><br>Mistral Medium 3.5 (Apr 28)<br><br>Mistral Small 4 (Mar 16)</td>
-      <td valign="top">Mistral Large 3 (Dec 2)<br><br><del>Mistral Small 3.1 (Mar 17)</del><br><br><del>Mistral Small 3 (Jan 30)</del></td>
+      <td valign="top">Mistral Large 3 (Dec 2)<br><br>Mistral Small 3.1 (Mar 17)<br><br>Mistral Small 3 (Jan 30)</td>
       <td valign="top"><del>Mistral Large 2 (Jul 24)</del><br><br><del>Mixtral 8x22B (Apr 17)</del></td>
       <td valign="top"><del>Mixtral 8x7B (Dec 11)</del><br><br><del>Mistral 7B (Sep 27)</del></td>
       <td valign="top"></td>
@@ -85,13 +85,13 @@ The supported models are a subset of *all* models that have been released. Model
       <td valign="top">Qwen</td>
       <td valign="top">Qwen4-35B-A3B (Dec 4)<br><br>Qwen4-Max (Nov 16)<br><br>Qwen3.8 2.4T-A95B (Aug 12)<br><br>Qwen3.8-Max (Aug 3)<br><br>Qwen3.7-Max (May 20)<br><br>Qwen3.6 (Apr 2)<br><br>Qwen3.5 (Feb 16)</td>
       <td valign="top"><strong><del>Qwen3-VL 235B Thinking (Sep 21)</del></strong><br><br><del>Qwen3 (Apr 29)</del><br><br><strong><del>Qwen2.5-VL 32B (Jan 26)</del></strong></td>
-      <td valign="top"><del>Qwen2.5-Coder (Oct 21)</del><br><br><del>Qwen2.5 (Sep 19)</del><br><br><del>Qwen2 (Jun 7)</del><br><br><del>Qwen1.5 (Feb 4)</del></td>
+      <td valign="top">Qwen2.5-Coder (Oct 21)<br><br>Qwen2.5 (Sep 19)<br><br><del>Qwen2 (Jun 7)</del><br><br><del>Qwen1.5 (Feb 4)</del></td>
       <td valign="top"><del>Qwen-72B (Nov 30)</del><br><del>Qwen-1.8B (Nov 30)</del><br><br><del>Qwen-14B (Sep 25)</del><br><br><del>Qwen-7B (Aug 3)</del></td>
       <td valign="top"></td>
     </tr>
     <tr>
       <td valign="top">Moonshot AI</td>
-      <td valign="top">Kimi K3.1 Pro (Oct 23)<br><br>Kimi K3 (Jul 16)<br><br>Kimi K2.6 (Apr 20)<br><br><strong><del>Kimi K2.5 (Jan 27)</del></strong></td>
+      <td valign="top">Kimi K3.1 Pro (Oct 23)<br><br>Kimi K3 (Jul 16)<br><br>Kimi K2.6 (Apr 20)<br><br><strong>Kimi K2.5 (Jan 27)</strong></td>
       <td valign="top">Kimi K2 Thinking (Nov 6)<br><br><strong><del>Kimi K2 (Jul 11)</del></strong><br><br><del>Kimi K1.5 (Jan 20)</del></td>
       <td valign="top"></td>
       <td valign="top"><del>Kimi (Oct)</del></td>
@@ -166,7 +166,7 @@ The Vercel AI SDK would have been a good choice if this project was in Typescrip
 
 3. Create your own .env file, with your API key(s)
 
-We expect OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, XAI_API_KEY, FIREWORKS_API_KEY.
+We expect OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, XAI_API_KEY, FIREWORKS_API_KEY, and OPENROUTER_API_KEY (`OPEN_ROUTER_API_KEY` also works).
 Now, you're ready to get your own response from a model for a particular problem. 
 
 4. You can get a lay of the land:

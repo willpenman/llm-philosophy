@@ -1,0 +1,95 @@
+"""Live OpenRouter API tests.
+
+Opt-in and paid (a cent or two per model): RUN_LIVE_OPENROUTER=1 plus OPENROUTER_API_KEY or
+OPEN_ROUTER_API_KEY in .env. Run one model with -k, e.g.
+    RUN_LIVE_OPENROUTER=1 pytest tests/test_openrouter_live.py -m live -k argon
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from src.env import load_dotenv
+from src.providers import openrouter
+
+PROMPT = "Is 391 prime? Answer in one sentence."
+
+
+def _key() -> str:
+    load_dotenv()
+    if os.getenv("RUN_LIVE_OPENROUTER") != "1":
+        pytest.skip("Set RUN_LIVE_OPENROUTER=1 to enable live OpenRouter tests.")
+    try:
+        return openrouter.require_api_key()
+    except EnvironmentError:
+        pytest.skip("Missing OpenRouter API key for live tests.")
+
+
+def _send(model: str, *, stream: bool = False, **overrides: object) -> dict:
+    payload = openrouter.build_chat_request(
+        system_prompt="Be brief.", user_prompt=PROMPT, model=model, stream=stream, **overrides
+    )
+    return openrouter.send_chat_request(payload, api_key=_key(), timeout_s=600)
+
+
+# DEFAULT REQUEST: system prompt, max output, reasoning, streaming
+@pytest.mark.live
+@pytest.mark.parametrize(("model", "host"), [("gemini-4-argon", "Google")])
+def test_openrouter_default_request_streams_reasoning_and_usage_live(model: str, host: str) -> None:
+    """Default request (documented max output, highest effort, pinned hosts) streams back
+    readable reasoning, the answer, and usage from the expected host."""
+    payload = _send(model, stream=True)
+    message = payload["choices"][0]["message"]
+    assert payload["model"] == openrouter.MODELS[model].slug
+    assert payload["provider"] == host
+    assert message["content"]
+    assert message["reasoning"]  # thought summary text
+    assert payload["usage"]["completion_tokens_details"]["reasoning_tokens"] > 0
+
+
+# MAX OUTPUT TOKENS (documented max accepted by the default test above)
+@pytest.mark.live
+@pytest.mark.parametrize(("model", "over_max"), [("gemini-4-argon", 65537)])
+def test_openrouter_accepts_over_documented_max_output_live(model: str, over_max: int) -> None:
+    """Not enforced: Argon accepted 65,537 and 1,000,001 (2026-12-10). We use Google's documented 65,536."""
+    assert _send(model, max_output_tokens=over_max)["choices"][0]["message"]["content"]
+
+
+# REASONING EFFORT
+@pytest.mark.live
+@pytest.mark.parametrize(
+    ("model", "effort"),
+    [("gemini-4-argon", "low"), ("gemini-4-argon", "medium"), ("gemini-4-argon", "high"), ("gemini-4-argon", "xhigh")],
+)
+def test_openrouter_accepts_reasoning_effort_live(model: str, effort: str) -> None:
+    # xhigh is accepted but mapped down to Google's highest thinkingLevel (high), per OpenRouter docs.
+    assert _send(model, max_output_tokens=4000, reasoning={"effort": effort})["choices"][0]["message"]["content"]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ["gemini-4-argon"])
+def test_openrouter_rejects_disabling_mandatory_reasoning_live(model: str) -> None:
+    with pytest.raises(RuntimeError, match="mandatory"):
+        _send(model, max_output_tokens=4000, reasoning={"effort": "none"})
+
+
+# TEMPERATURE / TOOLS
+@pytest.mark.live
+@pytest.mark.parametrize("model", ["gemini-4-argon"])
+def test_openrouter_accepts_temperature_live(model: str) -> None:
+    assert _send(model, max_output_tokens=4000, temperature=0.5)["choices"][0]["message"]["content"]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ["gemini-4-argon"])
+def test_openrouter_accepts_tools_live(model: str) -> None:
+    payload = openrouter.build_chat_request(
+        system_prompt="Be brief.", user_prompt=PROMPT, model=model, max_output_tokens=4000, stream=False
+    )
+    payload["tools"] = [
+        {"type": "function", "function": {"name": "noop", "description": "Does nothing.", "parameters": {"type": "object", "properties": {}}}}
+    ]
+    response = openrouter.send_chat_request(payload, api_key=_key(), timeout_s=600)
+    assert response["choices"][0]["message"]

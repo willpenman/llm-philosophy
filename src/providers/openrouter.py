@@ -1,0 +1,358 @@
+"""OpenRouter Chat Completions adapter (one key, many makers' models).
+
+Used for models we can't reach directly: e.g. Gemini 4 Argon, which Google closed to projects
+that hadn't called it before its deprecation. Records are stored under the model's maker
+(responses/gemini/gemini-4-argon/), like Fireworks-hosted models.
+
+Each model is pinned to its maker's hosts with fallbacks off and `require_parameters`, so a
+request is never silently served by another host or with our reasoning setting dropped.
+Docs: docs/providers/openrouter.md.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+from typing import Any, Callable, Iterator
+import urllib.error
+import urllib.request
+
+from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
+from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
+
+DEFAULT_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
+# OpenRouter's docs use OPENROUTER_API_KEY; Will's .env uses OPEN_ROUTER_API_KEY.
+API_KEY_ENV_VARS = ("OPENROUTER_API_KEY", "OPEN_ROUTER_API_KEY")
+
+
+@dataclass(frozen=True)
+class OpenRouterModel:
+    slug: str  # OpenRouter model id
+    storage_provider: str  # maker dir under responses/
+    display_name: str
+    release_date: str
+    max_output_tokens: int  # the maker's documented (synchronous) max
+    price_input: float  # USD per million tokens, OpenRouter list price
+    price_output: float
+    hosts: tuple[str, ...]  # OpenRouter provider slugs allowed to serve it
+    reasoning_effort: str | None = None  # highest supported effort; None if not a reasoning model
+    shutdown_date: str | None = None
+
+
+MODELS: dict[str, OpenRouterModel] = {
+    # Google closed gemini-4-argon to new projects at deprecation (our key gets 404); routes to
+    # gemini-4-carbon from 2026-12-15. Docs: ai.google.dev/gemini-api/docs/models/gemini-4-argon
+    # (65,536 sync max output; thinking levels low/medium/high). OpenRouter maps effort to thinkingLevel.
+    "gemini-4-argon": OpenRouterModel(
+        slug="google/gemini-4-argon",
+        storage_provider="gemini",
+        display_name="Gemini 4 Argon",
+        release_date="2026-10-13",
+        max_output_tokens=65536,
+        price_input=4.0,
+        price_output=20.0,
+        hosts=("google-vertex", "google-ai-studio"),
+        reasoning_effort="high",
+        shutdown_date="2026-12-15",
+    ),
+}
+
+MAKER_NAMES: dict[str, str] = {"gemini": "Google"}
+
+
+def require_api_key() -> str:
+    for env_var in API_KEY_ENV_VARS:
+        if os.getenv(env_var):
+            return os.environ[env_var]
+    raise EnvironmentError(f"Missing {' or '.join(API_KEY_ENV_VARS)} for OpenRouter API access")
+
+
+def build_chat_request(
+    *,
+    system_prompt: str,
+    user_prompt: str,
+    model: str,
+    max_output_tokens: int | None = None,
+    reasoning: dict[str, Any] | None = None,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    top_k: int | None = None,
+    seed: int | None = None,
+    stream: bool | None = None,
+) -> dict[str, Any]:
+    spec = MODELS[model]
+    if reasoning is None and spec.reasoning_effort is not None:
+        reasoning = {"effort": spec.reasoning_effort}
+    payload: dict[str, Any] = {
+        "model": spec.slug,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        "max_tokens": max_output_tokens if max_output_tokens is not None else spec.max_output_tokens,
+        "provider": {"only": list(spec.hosts), "allow_fallbacks": False, "require_parameters": True},
+    }
+    if reasoning is not None:
+        payload["reasoning"] = reasoning
+    for key, value in (("temperature", temperature), ("top_p", top_p), ("top_k", top_k), ("seed", seed)):
+        if value is not None:
+            payload[key] = value
+    if stream is not None:
+        payload["stream"] = stream
+    return payload
+
+
+def _iter_sse_events(response: Any) -> Iterator[dict[str, Any]]:
+    """Parsed `data:` events; skips comments (OpenRouter sends ': OPENROUTER PROCESSING' keepalives)."""
+    data_lines: list[str] = []
+    while True:
+        line_bytes = response.readline()
+        line = line_bytes.decode("utf-8", errors="replace").rstrip("\r\n") if line_bytes else ""
+        if line.startswith("data:"):
+            data_lines.append(line[len("data:"):].lstrip())
+            continue
+        if line.startswith(":"):
+            continue
+        if data_lines and (not line or not line_bytes):
+            data = "\n".join(data_lines)
+            data_lines = []
+            if data == "[DONE]":
+                return
+            event = json.loads(data)
+            if isinstance(event, dict) and event.get("error") is not None:
+                raise RuntimeError(f"OpenRouter stream error: {json.dumps(event['error'])}")
+            yield event
+        if not line_bytes:
+            return
+
+
+def _merge_reasoning_detail(details: list[dict[str, Any]], detail: dict[str, Any]) -> None:
+    """Concatenate streamed chunks of the same reasoning detail (same type and index)."""
+    last = details[-1] if details else None
+    if last is not None and last.get("type") == detail.get("type") and last.get("index") == detail.get("index"):
+        for key, value in detail.items():
+            if key in ("text", "summary", "data") and isinstance(value, str):
+                last[key] = (last.get(key) or "") + value
+            elif value is not None:
+                last[key] = value
+        return
+    details.append(dict(detail))
+
+
+def reconstruct_stream_payload(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """A non-streaming-shaped chat.completion from stream events (top-level fields kept as sent)."""
+    payload: dict[str, Any] = {}
+    content: list[str] = []
+    reasoning: list[str] = []
+    details: list[dict[str, Any]] = []
+    role = "assistant"
+    finish_reason = native_finish_reason = None
+    for event in events:
+        for key, value in event.items():
+            if key != "choices":
+                payload[key] = value
+        for choice in event.get("choices") or []:
+            delta = choice.get("delta") or {}
+            if isinstance(delta.get("role"), str):
+                role = delta["role"]
+            if isinstance(delta.get("content"), str):
+                content.append(delta["content"])
+            if isinstance(delta.get("reasoning"), str):
+                reasoning.append(delta["reasoning"])
+            for detail in delta.get("reasoning_details") or []:
+                if isinstance(detail, dict):
+                    _merge_reasoning_detail(details, detail)
+            if choice.get("finish_reason") is not None:
+                finish_reason = choice["finish_reason"]
+            if choice.get("native_finish_reason") is not None:
+                native_finish_reason = choice["native_finish_reason"]
+    payload["object"] = "chat.completion"
+    message: dict[str, Any] = {"role": role, "content": "".join(content), "reasoning": "".join(reasoning) or None}
+    if details:
+        message["reasoning_details"] = details
+    payload["choices"] = [
+        {"index": 0, "message": message, "finish_reason": finish_reason, "native_finish_reason": native_finish_reason}
+    ]
+    return payload
+
+
+def send_chat_request(
+    payload: dict[str, Any],
+    *,
+    api_key: str,
+    base_url: str = DEFAULT_BASE_URL,
+    timeout_s: float = 3600,
+    progress_callback: Callable[[int], None] | None = None,
+    sse_event_path: Path | None = None,
+) -> dict[str, Any]:
+    request = urllib.request.Request(
+        base_url,
+        data=json.dumps(payload).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "llm-philosophy/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_s) as response:
+            if payload.get("stream") is not True:
+                return json.loads(response.read().decode("utf-8"))
+            events: list[dict[str, Any]] = []
+            streamed_chars = 0
+            sse_handle = None
+            if sse_event_path is not None:
+                sse_event_path.parent.mkdir(parents=True, exist_ok=True)
+                sse_handle = sse_event_path.open("a", encoding="utf-8")
+            try:
+                for event in _iter_sse_events(response):
+                    events.append(event)
+                    if sse_handle is not None:
+                        sse_handle.write(json.dumps(event, ensure_ascii=False) + "\n")
+                    for choice in event.get("choices") or []:
+                        delta = choice.get("delta") or {}
+                        for key in ("reasoning", "content"):
+                            if isinstance(delta.get(key), str):
+                                streamed_chars += len(delta[key])
+                    if progress_callback is not None and streamed_chars:
+                        progress_callback(streamed_chars)
+            finally:
+                if sse_handle is not None:
+                    sse_handle.close()
+            return reconstruct_stream_payload(events)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"OpenRouter API error {exc.code}: {body}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"OpenRouter API connection error: {exc}") from exc
+
+
+def extract_output_text(payload: dict[str, Any]) -> str:
+    for choice in payload.get("choices") or []:
+        message = choice.get("message") if isinstance(choice, dict) else None
+        if isinstance(message, dict) and isinstance(message.get("content"), str):
+            return message["content"]
+    return ""
+
+
+def extract_usage_breakdown(payload: dict[str, Any]) -> TokenBreakdown | None:
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        return None
+    details = usage.get("completion_tokens_details")
+    reasoning_tokens = details.get("reasoning_tokens") if isinstance(details, dict) else None
+    input_tokens, output_tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
+    return TokenBreakdown(
+        input_tokens=input_tokens if isinstance(input_tokens, int) else None,
+        reasoning_tokens=reasoning_tokens if isinstance(reasoning_tokens, int) else None,
+        output_tokens=output_tokens if isinstance(output_tokens, int) else None,  # includes reasoning
+    )
+
+
+def price_schedule_for_model(model: str) -> dict[str, Any] | None:
+    spec = MODELS.get(model)
+    if spec is None:
+        return None
+    return {"currency": "usd", "unit": "per_million_tokens", "input": spec.price_input, "output": spec.price_output}
+
+
+class OpenRouterAdapter(ProviderAdapter):
+    name = "openrouter"
+
+    def models(self) -> list[str]:
+        return sorted(MODELS)
+
+    def api_model(self, model: str) -> str:
+        return MODELS[model].slug
+
+    def storage(self, model: str) -> tuple[str, str]:
+        return MODELS[model].storage_provider, model
+
+    def storage_providers(self) -> set[str]:
+        return {spec.storage_provider for spec in MODELS.values()}
+
+    def display_model(self, model: str) -> str:
+        spec = MODELS.get(model)
+        return spec.display_name if spec is not None else model
+
+    def display_provider(self, storage_provider: str) -> str:
+        return f"{MAKER_NAMES.get(storage_provider, storage_provider)} (via OpenRouter)"
+
+    def release_date(self, model: str) -> str | None:
+        spec = MODELS.get(model)
+        return spec.release_date if spec is not None else None
+
+    def shutdown_date(self, model: str) -> str | None:
+        spec = MODELS.get(model)
+        return spec.shutdown_date if spec is not None else None
+
+    def max_output_tokens(self, model: str) -> int | None:
+        spec = MODELS.get(model)
+        return spec.max_output_tokens if spec is not None else None
+
+    def supports_reasoning(self, model: str) -> bool:
+        spec = MODELS.get(model)
+        return spec is not None and spec.reasoning_effort is not None
+
+    def require_api_key(self) -> str:
+        return require_api_key()
+
+    def build_request(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str,
+        options: RunOptions,
+        stream: bool,
+    ) -> dict[str, Any]:
+        return build_chat_request(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=model,
+            max_output_tokens=options.max_output_tokens,
+            reasoning=options.reasoning,
+            temperature=options.temperature,
+            top_p=options.top_p,
+            top_k=options.top_k,
+            seed=options.seed,
+            stream=stream,
+        )
+
+    def send(
+        self,
+        request: dict[str, Any],
+        *,
+        api_key: str,
+        stream: bool,
+        progress: Callable[[int], None] | None = None,
+        sse_event_path: Path | None = None,
+    ) -> SendResult:
+        payload = send_chat_request(
+            request, api_key=api_key, progress_callback=progress if stream else None, sse_event_path=sse_event_path
+        )
+        return SendResult(payload=payload, output_text=extract_output_text(payload))
+
+    def input_text(self, request: dict[str, Any]) -> tuple[str, str]:
+        return chat_messages_input_text(request)
+
+    def output_text(self, payload: dict[str, Any]) -> str:
+        return extract_output_text(payload)
+
+    def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
+        return extract_usage_breakdown(payload)
+
+    def cost(self, payload: dict[str, Any], model: str) -> CostBreakdown | None:
+        schedule, tokens = price_schedule_for_model(model), extract_usage_breakdown(payload)
+        if schedule is None or tokens is None:
+            return None
+        return compute_cost_breakdown(tokens, schedule, output_includes_reasoning=True)
+
+    def price_schedule(self, model: str) -> dict[str, Any] | None:
+        return price_schedule_for_model(model)
+
+
+ADAPTER = OpenRouterAdapter()

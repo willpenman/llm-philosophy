@@ -1,9 +1,11 @@
 # Labs Without an Adapter (checked 2026-12-10)
 
-How each lab's models can be reached, for when we add them. Release dates and sources are in
-`docs/model_release_registry.md`. Only the Fireworks results below were tested (one 16-token chat request
-per id). Endpoints and parameters for the first-party APIs are **not verified**: read each lab's docs
-before writing code (AGENTS.md: don't trust intuition for API syntax).
+How each lab's models can be reached, for when we add them. Release dates, sources, and the host that served
+each model are in `docs/model_release_registry.md`. **Every lab below is reachable through OpenRouter**
+(`docs/providers/openrouter.md`; one tiny request per model on 2026-12-10), which is the planned route
+(Will is moving off Fireworks). The Fireworks column records what Fireworks serverless covers, for reference.
+First-party APIs are **not verified**: read each lab's docs before writing code (AGENTS.md: don't trust
+intuition for API syntax).
 
 | Lab | Docs (fetched) | Fireworks serverless ids that answered | First-party API |
 | --- | --- | --- | --- |

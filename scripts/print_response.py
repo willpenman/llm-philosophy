@@ -42,9 +42,9 @@ def main() -> None:
     request_payload = record.get("request", {})
     response_payload = record.get("response", {})
 
-    system_text, user_text = extract_input_text(provider, request_payload)
+    system_text, user_text = extract_input_text(provider, request_payload, model)
     input_text = f"System\n{system_text}\n\nUser\n{user_text}"
-    output_text = extract_output_text(provider, response_payload)
+    output_text = extract_output_text(provider, response_payload, model)
 
     puzzle = load_puzzle(puzzle_name)
     display_name = puzzle.title or puzzle_name

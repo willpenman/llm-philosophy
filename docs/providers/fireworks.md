@@ -6,6 +6,8 @@
 - Serverless only: this adapter only targets the serverless option; on-demand/dedicated are out of scope.
 
 ## Serverless catalog (checked 2026-12-10)
+Will plans to move off Fireworks; OpenRouter (`openrouter.md`) serves all of the models below and many
+that Fireworks dropped (DeepSeek V3.1/V3.2, Kimi K2.5, Llama 3.3). This section records Fireworks coverage only.
 Every model we support is gone from serverless (404 "not deployed"). The list endpoint
 (`GET https://api.fireworks.ai/inference/v1/models`) lags: it still lists `gpt-oss-120b` and `inkling`,
 which both 404. One 16-token chat request per id (all under `accounts/fireworks/models/`):

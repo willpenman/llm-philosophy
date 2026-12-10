@@ -86,7 +86,8 @@ version for models that don't have that version yet.
    Anthropic `GET /v1/models` → `retires_at`), and rate limits if the
    provider publishes per-model limits (OpenAI: `RATE_LIMITS`, from the org limits page; condensed
    in `docs/providers/openai.md`). Use the snapshot id.
-   (Fireworks also needs `CANONICAL_MODELS` and `MODEL_PROVIDERS`.)
+   (Fireworks also needs `CANONICAL_MODELS` and `MODEL_PROVIDERS`. OpenRouter models are one `MODELS` entry:
+   slug, maker storage dir, pinned hosts, max output, prices, highest effort.)
 2. Static tests in `tests/test_<provider>_request.py` (defaults, price, alias, reasoning default).
    `tests/test_models.py` fails if metadata is incomplete.
 3. Live tests: add the model to the parametrize lists/tables in `tests/test_<provider>_live.py` and
@@ -106,6 +107,10 @@ version for models that don't have that version yet.
   `ALL`/`RETIRING` skip it, and its live tests skip automatically. In the README table, strike it
   through (keep bold if we have responses: `<strong><del>…</del></strong>`).
 - Open-weights models can come back if re-hosted; recheck before big runs.
+- A model past its `shutdown_date` counts as unreachable automatically (`ModelSpec.unreachable`): a host may keep
+  answering under the retired id with another model (OpenRouter reports the slug, not the upstream model).
+- The README chart strikes a model only when nothing we could use still serves it (maker API, OpenRouter incl.
+  Azure/Bedrock/Vertex, Fireworks). The registry's `available` column says which route works.
 - Check reachability with `python -m scripts.probe_models` (tiny real request per model; nothing stored).
   It reports models that answered but are listed unreachable, ids that are gone or redirected, and errors
   that don't settle it (billing, quota).
@@ -139,6 +144,6 @@ differ on philosophy puzzles. Not part of the puzzle workflow.
 ## Tests
 - `pytest` runs local tests only: request assembly, pricing, catalog invariants, runner records.
 - Live tests are opt-in per provider (`RUN_LIVE_OPENAI=1`, `RUN_LIVE_ANTHROPIC=1`, `RUN_LIVE_GEMINI=1`,
-  `RUN_LIVE_GROK=1`, `RUN_LIVE_FIREWORKS=1`) with `-m live`, and cost money; filter with `-k <model>`.
+  `RUN_LIVE_GROK=1`, `RUN_LIVE_FIREWORKS=1`, `RUN_LIVE_OPENROUTER=1`) with `-m live`, and cost money; filter with `-k <model>`.
 - When asserting a parameter is unsupported on a reasoning model, send the model's default reasoning
   config so the rejection is about that parameter.
