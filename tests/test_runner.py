@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from src.providers import openai
+from src.providers.base import ServedModelMismatch
 from src.runner import run_puzzle
 
 # One model per adapter, with the storage location its records should land in.
@@ -59,6 +60,20 @@ def test_run_records_response_and_no_docx(tmp_path: Path, monkeypatch: pytest.Mo
     assert record["derived"]["price_schedule"]["output"] == 2.0
     assert result.cost is not None and result.cost.total_cost > 0
     assert sorted(p.name for p in model_dir.iterdir()) == ["requests.jsonl", "responses.jsonl"]
+
+
+def test_redirected_model_is_not_stored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Providers retire ids by answering with a newer model; that answer mustn't be filed under ours.
+    payload = {
+        "model": "gpt-5.5-2026-04-23",
+        "output": [{"type": "message", "content": [{"type": "output_text", "text": "Hi."}]}],
+    }
+    monkeypatch.setattr(openai, "send_response_request", lambda request, **kwargs: payload)
+    with pytest.raises(ServedModelMismatch, match="gpt-5.5-2026-04-23"):
+        run_puzzle(
+            puzzle_name="fermi", model="gpt-5-mini-2025-08-07", responses_dir=tmp_path, api_key="test", quiet=True
+        )
+    assert not (tmp_path / "openai" / "gpt-5-mini-2025-08-07" / "responses.jsonl").exists()
 
 
 def test_debug_sse_requires_streaming() -> None:

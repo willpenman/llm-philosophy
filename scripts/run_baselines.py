@@ -18,7 +18,7 @@ from uuid import uuid4
 from baselines.prompts import BASELINE_PROMPTS, BASELINE_SYSTEM_PROMPT, BaselinePrompt
 from src.env import load_dotenv
 from src.models import ADAPTERS, adapter_for, select_models, unreachable_models
-from src.providers.base import RunOptions
+from src.providers.base import RunOptions, check_served_model
 from src.rate_limits import paced
 from src.storage import utc_now_iso
 
@@ -49,6 +49,7 @@ def run_baseline(
         if on_send is not None:
             on_send(waited)
         sent = adapter.send(request, api_key=adapter.require_api_key(), stream=False)
+    check_served_model(adapter, model, sent.payload)
     return sent.output_text, sent.payload
 
 

@@ -485,4 +485,9 @@ class GeminiAdapter(ProviderAdapter):
         return price_schedule_for_model(model)
 
 
+    def served_model(self, payload: dict[str, Any]) -> str | None:
+        value = payload.get("model_version")
+        return value if isinstance(value, str) else None
+
+
 ADAPTER = GeminiAdapter()

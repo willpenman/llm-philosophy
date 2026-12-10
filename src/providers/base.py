@@ -189,3 +189,30 @@ class ProviderAdapter:
     def reports_reasoning_tokens(self, model: str) -> bool:
         """False when the API folds thinking into output tokens (summary shows them combined)."""
         return True
+
+    def served_model(self, payload: dict[str, Any]) -> str | None:
+        """The model id the provider says produced `payload`, when it reports one."""
+        value = payload.get("model")
+        return value if isinstance(value, str) else None
+
+
+class ServedModelMismatch(RuntimeError):
+    """The provider answered with a different model than requested (a retired id redirected)."""
+
+
+def check_served_model(adapter: ProviderAdapter, model: str, payload: Any) -> None:
+    """Raise if the provider substituted another model, so its answer isn't archived under ours.
+
+    Providers retire ids by silently pointing them at a newer model (xAI grok-3 → grok-4.3,
+    Google gemini-3-pro-preview → gemini-3.1-pro-preview); a 200 alone doesn't prove the model
+    still exists.
+    """
+    if not isinstance(payload, dict):
+        return
+    served = adapter.served_model(payload)
+    expected = adapter.api_model(model)
+    if served is not None and served != expected:
+        raise ServedModelMismatch(
+            f"Requested {expected} but the provider answered with {served}; not storing it. "
+            "The id has probably been retired and redirected: add it to UNREACHABLE_MODELS."
+        )

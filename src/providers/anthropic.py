@@ -20,7 +20,7 @@ DEFAULT_VERSION = "2023-06-01"
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
     "claude-opus-4-7": {"max_output_tokens": 128000},
     "claude-opus-4-6": {"max_output_tokens": 128000},
-    "claude-sonnet-4-6": {"max_output_tokens": 64000},
+    "claude-sonnet-4-6": {"max_output_tokens": 128000},  # 64k until 2026-12-10; docs now say 128k
     "claude-opus-4-5-20251101": {"max_output_tokens": 64000, "thinking_budget_tokens": 20000},
     "claude-opus-4-20250514": {"max_output_tokens": 32000, "thinking_budget_tokens": 20000},
     "claude-3-haiku-20240307": {"max_output_tokens": 4000},
@@ -64,6 +64,14 @@ MODEL_RELEASE_DATES: dict[str, str] = {
     "claude-opus-4-5-20251101": "2025-11-24",
     "claude-opus-4-20250514": "2025-05-22",
     "claude-3-haiku-20240307": "2024-03-13",
+}
+
+# Retirement dates (source: GET /v1/models -> retires_at, cross-checked against
+# platform.claude.com/docs/en/about-claude/model-deprecations). Used by --model RETIRING.
+MODEL_SHUTDOWN_DATES: dict[str, str] = {
+    "claude-opus-4-5-20251101": "2027-01-22",  # deprecated 2026-11-23
+    "claude-opus-4-20250514": "2026-06-15",
+    "claude-3-haiku-20240307": "2026-04-20",
 }
 
 
@@ -482,6 +490,9 @@ class AnthropicAdapter(ProviderAdapter):
 
     def release_date(self, model: str) -> str | None:
         return MODEL_RELEASE_DATES.get(model)
+
+    def shutdown_date(self, model: str) -> str | None:
+        return MODEL_SHUTDOWN_DATES.get(model)
 
     def max_output_tokens(self, model: str) -> int | None:
         return MODEL_DEFAULTS.get(model, {}).get("max_output_tokens")

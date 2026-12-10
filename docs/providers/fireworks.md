@@ -5,6 +5,22 @@
 - Docs: https://docs.fireworks.ai/tools-sdks/python-sdk
 - Serverless only: this adapter only targets the serverless option; on-demand/dedicated are out of scope.
 
+## Serverless catalog (checked 2026-12-10)
+Every model we support is gone from serverless (404 "not deployed"). The list endpoint
+(`GET https://api.fireworks.ai/inference/v1/models`) lags: it still lists `gpt-oss-120b` and `inkling`,
+which both 404. One 16-token chat request per id (all under `accounts/fireworks/models/`):
+- Answer: `kimi-k3`, `kimi-k3p1-pro`, `deepseek-v4p1-flash`, `deepseek-v4p1-flash-1017`, `qwen3p8-max`,
+  `qwen3p8-2p4t-a95b` (reports its model as "Qwen 3.8 Max"), `qwen4-max`, `glm-5p3`, `glm-5p3-flash`,
+  `minimax-m3`, `minimax-m3p1-flash`, `inkling-2-small`, `inkling-2-mini`, `muse-spark-open`, `hy4-flash`,
+  `nemotron-lightning-3p5-30b-a3b`, `ember-1` (Fireworks' own).
+- 503 overloaded: `nemotron-3-ultra-nvfp4`. Only `/v1/systemone`: `rune`.
+- 404: `deepseek-v3-0324`, `deepseek-r1-0528`, `deepseek-v4-pro`, `deepseek-v4-flash`, `kimi-k2p6`,
+  `kimi-k2-thinking`, `gpt-oss-120b`, `gpt-oss-20b`, `inkling`, `llama4-maverick-instruct-basic`, `glm-4p6`.
+- Some list entries report `supports_chat: false` (`kimi-k3p1-pro`, `qwen4-max`, `inkling-2-small`,
+  `muse-spark-open`) yet answered chat requests.
+- `routers/*` ids (`-spot`, `-fast`, `-flex`, `-us-spot`) are routing tiers of the same models; use the
+  `models/` id so the archive names one model.
+
 ## Why the Fireworks SDK (not OpenAI Responses API)
 
 We originally used OpenAI's Responses SDK pointed at Fireworks' compatible endpoint. However, **Fireworks does not expose reasoning content through their Responses API**—the `reasoning_effort` parameter is silently ignored.

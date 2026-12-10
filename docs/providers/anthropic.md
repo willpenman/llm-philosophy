@@ -5,15 +5,49 @@
 - Headers: `anthropic-version: 2023-06-01` (required)
 - Docs source: `docs/providers/anthropic-docs-extended-thinking.md`, `anthropic-docs-streaming.md`,
   `anthropic-docs-effort.md`, `anthropic-docs-pricing.md`
+  - `anthropic-docs-models-overview-2026-12-10.md`, `anthropic-docs-model-deprecations-2026-12-10.md`
+  - Docs pages are fetchable as markdown: `curl -sL https://platform.claude.com/docs/en/<path>.md`
+    (e.g. `about-claude/models/overview`, `about-claude/model-deprecations`, `release-notes/overview`).
+- Models API (`GET /v1/models?limit=1000`) is the live source per model: `max_tokens` (max output),
+  `max_input_tokens`, `capabilities.effort.{low,medium,high,xhigh,max}.supported`,
+  `capabilities.thinking.types.{enabled,adaptive,disabled}.supported`, and `lifecycle` /
+  `deprecated_at` / `retires_at` (mirrored in `MODEL_SHUTDOWN_DATES`, which drives `--model RETIRING`).
+  Retired ids 404 with "was retired on <date>".
 
 ## Models
 - Claude Opus 4.7 (`claude-opus-4-7`) (adaptive thinking; max output 128k)
 - Claude Opus 4.6 (`claude-opus-4-6`) (adaptive thinking; max output 128k)
-- Claude Sonnet 4.6 (`claude-sonnet-4-6`) (adaptive thinking; max output 64k)
-- Claude Opus 4.5 (`claude-opus-4-5-20251101`) (manual thinking with budget_tokens; max output 64k)
-- Claude Opus 4 (`claude-opus-4-20250514`) (manual thinking with budget_tokens; max output 32k)
-- Claude Haiku 3 (`claude-3-haiku-20240307`) (only model left with no extended thinking; max output 4,000)
+- Claude Sonnet 4.6 (`claude-sonnet-4-6`) (adaptive thinking; max output 128k, raised from 64k on 2026-12-10)
+- Claude Opus 4.5 (`claude-opus-4-5-20251101`) (manual thinking with budget_tokens; max output 64k; retires 2027-01-22)
+- Claude Opus 4 (`claude-opus-4-20250514`) (manual thinking with budget_tokens; max output 32k; retired 2026-06-15)
+- Claude Haiku 3 (`claude-3-haiku-20240307`) (no extended thinking; max output 4,000; retired 2026-04-20)
 - Extended thinking docs list: Claude Sonnet 4.6/4.5/4/3.7, Claude Haiku 4.5, Claude Opus 4.7/4.6/4.5/4.1/4
+
+## Not yet supported (state on 2026-12-10, from the Models API and docs; not live-tested)
+All answer a 16-token request. Every one has 1M context, 128k max output, and adaptive thinking; manual
+`budget_tokens` thinking is rejected. Thinking `display` defaults to `omitted` from Opus 4.7 on (Opus 4.8,
+Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
+| model | effort levels | thinking `disabled` allowed | default effort | $ in / out per M |
+| --- | --- | --- | --- | --- |
+| `claude-fable-5-2` | low–max incl. xhigh | no (always on) | high | 8 / 40 |
+| `claude-opus-5-5` | low–max incl. xhigh | no (always on) | medium | 4 / 20 |
+| `claude-sonnet-5-5` | low–max incl. xhigh | no (`between_tools` allowed) | high | 2 / 10 |
+| `claude-haiku-5-5` | low–max incl. xhigh | yes | medium | from 0.10 / 0.50 |
+| `claude-fable-5-1` | low–max incl. xhigh | no | ? | 10 / 50 |
+| `claude-opus-5` | low–max incl. xhigh | yes | ? | 5 / 25 |
+| `claude-sonnet-5` | low–max incl. xhigh | yes | ? | 2 / 10 |
+| `claude-fable-5` | low–max incl. xhigh | no | ? | 10 / 50 |
+| `claude-opus-4-8` | low–max incl. xhigh | yes | ? | 5 / 25 |
+| `claude-haiku-4-5-20251001` | none (no effort param) | yes (manual thinking) | n/a | 1 / 5 |
+- Sonnet 5 (and presumably later): non-default `temperature`/`top_p`/`top_k` return 400. Opus 4.7 already rejects `temperature`.
+- `claude-mythos-*` ids are limited to verified organizations.
+- Retired since the last check: Sonnet 4.5 (2026-11-30), Opus 4.1 (2026-08-05), Sonnet 4 (2026-06-15).
+  Opus 4.5 retires 2027-01-22 (supported; in `RETIRING`).
+- Sonnet 4.6 max output: we used 64k (its launch documentation) through 2026-12-10, then switched to 128k
+  after the docs and Models API listed 128k. Live check 2026-12-10: 128,000 is accepted (streaming, no beta
+  header), and 128,001 is rejected. The only output-length beta header, `output-300k-2026-03-24`, raises the
+  cap to 300k on the Message Batches API and doesn't apply to us. No archived run came near 64k, so earlier
+  and later runs differ only in the stated length sentence.
 
 ## Model parameter availability
 - `system`: supported, accepts an array of text blocks (we pass a single text block with the system prompt).
@@ -33,7 +67,8 @@
   - `budget_tokens` is required for <=Opus 4.5 whenever manual thinking is enabled (default is 20,000 for Opus 4.5 and Opus 4).
   - Thinking output is summarized for Claude 4.x; usage billing counts the full thinking tokens.
   - Incompatible with `temperature` and `top_k`; `top_p` is allowed between 0.95 and 1.0.
-  - Streaming required when `max_tokens` exceeds 21,333.
+  - Streaming required when `max_tokens` exceeds 21,333 (an SDK-side rule; our urllib client isn't bound by it, and
+    non-streaming baselines at 128k succeeded for Opus 4.6/4.7).
   - Claude Haiku 3 does not support extended thinking (live test: request with `thinking` rejected).
 - `temperature`, `top_p`, `top_k`: supported generally, but see thinking incompatibilities above.
   - Claude Opus 4.7 deprecates `temperature` entirely (live test: request with `temperature` rejected).

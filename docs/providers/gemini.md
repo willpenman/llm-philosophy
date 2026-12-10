@@ -4,6 +4,36 @@
 - Auth: `GEMINI_API_KEY` or `GOOGLE_API_KEY` (Google docs note `GOOGLE_API_KEY` takes precedence)
 - Docs: https://ai.google.dev/gemini-api/docs and https://googleapis.github.io/python-genai/ (SDK README + reference)
 
+## Availability (checked 2026-12-10)
+- Billing is checked before the model id: with depleted prepaid credits, every call (even to a made-up model)
+  returns 402. Credits were topped up 2026-12-10. `GET v1beta/models/{id}` describes even shut-down models,
+  so it proves nothing.
+- **Deprecated models are closed to projects that never called them**: 404 "This model ... is no longer
+  available to new users". As of 2026-12-10 this applies to `gemini-4-argon`, `gemini-2.5-flash`, and
+  `gemini-2.5-flash-lite` (the last isn't even deprecated). So add a Gemini model before it's deprecated. After
+  that, only third-party routes remain (OpenRouter lists Google AI Studio and Vertex endpoints for Argon).
+- Probe results 2026-12-10 (16-token request, served `modelVersion`): these answer as themselves:
+  `gemini-3.1-pro-preview`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-3.8-flash`,
+  `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`,
+  `gemma-4-31b-it`, and `gemma-4-26b-a4b-it`. These are redirected: `gemini-3.7-flash` → 3.8 Flash,
+  `gemini-3.5-flash` → 3.6 Flash, `gemini-2.5-pro` → 3.8 Flash, and `gemini-pro-latest` → 3.1 Pro Preview.
+  `gemini-3-pro-preview` and `gemini-2.0-flash-lite-001` return 404.
+- Google retires ids by routing them to a newer model (`model_version` in the payload shows which):
+  - `gemini-3-pro-preview` → `gemini-3.1-pro-preview` since 2026-03-09. The four runs 3.1 answered under the old
+    id (2026-03-21 on) were moved to `responses/gemini/gemini-3.1-pro-preview/` with an `amended` note.
+  - `gemini-2.5-pro` → `gemini-3.8-flash` since 2026-12-01; `gemini-2.5-flash` → `gemini-3.5-flash-lite`.
+  - `gemini-3.5-flash` → `gemini-3.6-flash` and `gemini-3.7-flash` → `gemini-3.8-flash` since 2026-10-08.
+  - `gemini-4-argon` → `gemini-4-carbon` from 2026-12-15 (already 404 for us: closed to new users).
+- Shut down: `gemini-2.0-flash(-001)`, `gemini-2.0-flash-lite(-001)` on 2026-06-01.
+- Sources: changelog `https://ai.google.dev/gemini-api/docs/changelog.md.txt` (every docs page has a
+  `.md.txt` version) and `gemini-docs-deprecations-2026-12-10.md`.
+- Not yet supported (from the changelog; not live-tested): Gemini 4 Neon / Hydrogen / Carbon / Argon
+  (`thinking_level` `low`/`medium`/`high` default/`xhigh`), Gemini 3.8 / 3.6 Flash, 3.5 / 3.1 Flash-Lite,
+  3 Flash Preview, Gemma 4 (`gemma-4-31b-it`, `gemma-4-26b-a4b-it`). From 3.6 Flash on, `temperature`/`top_p`/
+  `top_k` are deprecated and `thinking_level` replaces `thinking_budget`. The model list's
+  `outputTokenLimit` is 65,536 for most of these (32,768 for Argon and Carbon), but Neon advertises
+  "long decode up to 1M tokens"; check each model page.
+
 ## Models
 - gemini-2.0-flash-lite-001 (stable)
 - gemini-2.5-pro (stable; reasoning/thinking enabled; no snapshot name available)

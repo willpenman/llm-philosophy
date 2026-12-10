@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from src.costs import CostBreakdown, TokenBreakdown, format_cost_line
 from src.models import adapter_for
-from src.providers.base import RunOptions
+from src.providers.base import RunOptions, check_served_model
 from src.puzzles import load_puzzle
 from src.rate_limits import paced
 from src.storage import ResponseStore, normalize_special_settings, utc_now_iso
@@ -161,6 +161,7 @@ def run_puzzle(
     if not quiet and stream and max_tokens is not None:
         print("", flush=True)
     request_completed_at = utc_now_iso()
+    check_served_model(adapter, model, sent.payload)
 
     payload = sent.payload if isinstance(sent.payload, dict) else None
     tokens = adapter.usage(payload) if payload is not None else None

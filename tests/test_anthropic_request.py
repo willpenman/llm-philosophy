@@ -50,7 +50,7 @@ def test_build_messages_request_uses_default_max_output_tokens() -> None:
         model="claude-sonnet-4-6",
         max_output_tokens=None,
     )
-    assert payload["max_tokens"] == 64000
+    assert payload["max_tokens"] == 128000
 
     payload = build_messages_request(
         system_prompt="System text",
@@ -287,3 +287,13 @@ def test_calculate_cost_breakdown_uses_anthropic_rates() -> None:
     assert breakdown.reasoning_cost == pytest.approx(0.0)
     assert breakdown.output_cost == pytest.approx(0.0005)
     assert breakdown.total_cost == pytest.approx(0.000575)
+
+
+def test_opus_45_is_retiring_on_announced_date() -> None:
+    from datetime import date
+
+    from src.models import retiring_models
+    from src.providers.anthropic import ADAPTER
+
+    assert ADAPTER.shutdown_date("claude-opus-4-5-20251101") == "2027-01-22"
+    assert "claude-opus-4-5-20251101" in {s.model for s in retiring_models(date(2026, 12, 10))}

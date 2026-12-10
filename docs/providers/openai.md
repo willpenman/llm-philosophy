@@ -5,54 +5,35 @@
 - Docs: https://developers.openai.com/api/docs/ — every page is available as markdown by appending `.md`
   (e.g. `curl -sL https://developers.openai.com/api/docs/models/gpt-5-pro.md`). Read whole pages.
   - Local snapshots: `openai-docs-pasted.txt`, `openai-docs-responses-pasted.txt`, `openai-docs-gpt5.4.md`,
-    `openai-docs-models-retiring-2026-12.md` (o3-pro, GPT-5 pro/mini/nano pages as fetched 2026-12-04).
+    `openai-docs-models-retiring-2026-12.md` (o3-pro, GPT-5 pro/mini/nano pages as fetched 2026-12-04),
+    `openai-docs-deprecations-2026-12-10.md` (full deprecations page).
+  - Release dates: https://developers.openai.com/api/docs/changelog.md lists every API model launch by day.
 - Shutdown dates: `GET /v1/models/{id}` returns `shutdown_date` (null if none announced); also
   https://developers.openai.com/api/docs/deprecations. Mirrored in `MODEL_SHUTDOWN_DATES`.
 - SDK: openai-python `OpenAI()` client with Responses API, supports custom `base_url` (or `OPENAI_BASE_URL`) for OpenAI-compatible providers.
 
-## Models
-- Note that not all models appear consistently in the pricing on the docs
-  - e.g. gpt-4o is listed on the pricing page as: gpt-4o ($2.50/$10), and gpt-4o-2024-05-13 ($5/$15). So there's clearly a difference due to price. The unmarked one probably points to gpt-4o-2024-11-20, and there's another one in the pricing that's only listed under fine-tuning, gpt-4o-2024-08-16 (which in the Models part is surprisingly marked as 'default')
-- 5.2
-- 5.1
-- 5
-- 5 mini
-- 5 nano
-- 5.2 Codex
-- 5.1 Codex
-- 5.1 Codex Max
-- 5 Codex
-- 5.2 Pro
-- 5 Pro
-- o3 pro
-- o3
-- o4 mini
-- 4.1 nano
-- o1 pro
-- 4.5 preview (deprecated)
-- o3 mini
-- o1
-- o1 mini (deprecated)
-- o1 preview (deprecated)
-- 4o
-- 4o mini
-- 4 turbo
-- 5.2
-- babbage 002 (deprecated)
-- 4o
-- 5.1 Codex mini
-- 3.5 turbo
-  - gpt-3.5-turbo-instruct (shutdown 9/28/26)
-  - gpt-3.5-turbo-1106 (shutdown 9/28/26)
-- 4
-  - gpt-4-1106-preview (shutdown 3/26/26)
-  - gpt-4-0613
-  - gpt-4-0314 (shutdown 3/26/26)
-  - gpt-4-0125 (i.e. 4 turbo preview (?) - deprecated, shuts down 3/26/26)
-- oss-120b
-- oss-20b
-
-(excludes 'chat' models like 5.2 Chat, and various other TTS, image gen, realtime audio, embedding etc. models)
+## Models (checked 2026-12-10)
+Release dates, sources, and status for every model are in `docs/model_release_registry.md`. API state
+(`GET /v1/models`, then `GET /v1/models/{id}` for `shutdown_date`, then a 16-token request to each id):
+- Supported: see `MODEL_DEFAULTS` in `src/providers/openai.py`. All answer except gpt-4-0613 and
+  gpt-4o-2024-05-13 (shut down 2026-10-23).
+- Answer but unsupported, with shutdown dates where announced:
+  - Retiring 2027-01-14: `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`, `gpt-4o-2024-08-06`,
+    `gpt-4o-2024-11-20`, `gpt-4o-mini-2024-07-18`.
+  - Retiring 2027-04-01: `gpt-5.1-2025-11-13`, `gpt-5.3-codex`, `gpt-5.4-nano-2026-03-17`.
+  - No date: `gpt-5.4-mini-2026-03-17`, `gpt-5.5-2026-04-23`, `gpt-5.5-pro-2026-04-23`, `gpt-5.6-sol`,
+    `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`,
+    `gpt-6.2-astra`, `gpt-6.2-sol`, `chat-latest` (moving pointer to the ChatGPT model; don't archive under it).
+  - The GPT-5.6/6.x ids are undated in the models list, and `GET /v1/models` shows no dated snapshots for them.
+    Check for snapshot ids before adding one, so the archive pins a fixed model.
+- Restricted (not generally callable): GPT-Rosalind / GPT-6 Rosalind, GPT-5.6 Cyber, GPT-6 Cyber, `-healthcare` configs.
+- Gone (404 `model_not_found` on 2026-12-10): o4-mini, o3-mini, o1, o1-pro, gpt-4.1-nano, gpt-4-turbo,
+  gpt-3.5-turbo, gpt-4.5-preview, babbage-002, all `*-codex` ids except gpt-5.3-codex. Shutdown dates in the
+  deprecations snapshot.
+- GPT-6.x notes from the changelog (verify live before relying on them): GPT-6 Astra has no `none` effort and
+  rejects custom `temperature`/`top_p` and `logprobs`; pro models are now `reasoning.mode: "pro"` on the base
+  model (the deprecations page's replacement for gpt-5-pro / o3-pro), not separate `*-pro` ids; tool calling
+  needs the Responses API; GPT-5.5 defaults reasoning effort to `medium`.
 
 ## Model parameter availability
 - Source: pasted Responses API docs below plus live call results.

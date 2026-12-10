@@ -27,7 +27,7 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   - `runner.py` — `run_puzzle()`: one puzzle × one model → request/response records.
   - `batch_runner.py` — many models in parallel with a live status display (`display.py`).
   - `storage.py`, `response_reader.py`, `puzzles.py`, `system_prompt.py`, `costs.py`, `env.py`.
-- `scripts/` — CLI entry points (`run_puzzle`, `catch_up`, `list_models`, `list_puzzles`,
+- `scripts/` — CLI entry points (`run_puzzle`, `catch_up`, `list_models`, `probe_models`, `list_puzzles`,
   `print_puzzle_input`, `print_response`, `run_baselines`, `generate_comparison`).
 - `responses/` — the archive (append-only JSONL), partitioned by provider/model.
 - `baselines/`, `analysis/` — the embedding-map side project (see below).
@@ -43,6 +43,9 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   `special_settings`; then `request` (payload as sent), `response` (payload as received; responses file only),
   and `derived` (timing, price schedule, model alias).
 - `run_id` correlates the request and response records.
+- `amended` (rare, top-level): a record that was corrected after the fact, with `date`, `from_model`, and
+  `reason`. The `request`/`response` payloads are never edited. Example: gemini-3-pro-preview runs that
+  Google routed to 3.1 were moved to 3.1's directory; `request.model` still names the id that was sent.
 - `special_settings` labels non-default parameters (e.g. temperature); `default` otherwise.
 - `responses.jsonl` uses a union merge driver (`.gitattributes`), so parallel branches merge cleanly.
   `requests.jsonl` doesn't; resolve conflicts there as "ours + their appended lines".
@@ -79,7 +82,8 @@ version for models that don't have that version yet.
 0. Read `docs/providers/<provider>.md`. For OpenAI, fetch full doc pages as markdown:
    `curl -sL https://developers.openai.com/api/docs/models/<id>.md` (don't rely on summaries).
 1. Add metadata in `src/providers/<provider>.py`: `MODEL_DEFAULTS` (max output), prices, alias,
-   release date, reasoning flags/defaults, shutdown date if announced, and rate limits if the
+   release date, reasoning flags/defaults, shutdown date if announced (OpenAI `GET /v1/models/{id}`,
+   Anthropic `GET /v1/models` → `retires_at`), and rate limits if the
    provider publishes per-model limits (OpenAI: `RATE_LIMITS`, from the org limits page; condensed
    in `docs/providers/openai.md`). Use the snapshot id.
    (Fireworks also needs `CANONICAL_MODELS` and `MODEL_PROVIDERS`.)
@@ -102,6 +106,13 @@ version for models that don't have that version yet.
   `ALL`/`RETIRING` skip it, and its live tests skip automatically. In the README table, strike it
   through (keep bold if we have responses: `<strong><del>…</del></strong>`).
 - Open-weights models can come back if re-hosted; recheck before big runs.
+- Check reachability with `python -m scripts.probe_models` (tiny real request per model; nothing stored).
+  It reports models that answered but are listed unreachable, ids that are gone or redirected, and errors
+  that don't settle it (billing, quota).
+- A provider may answer a retired id with a newer model. `check_served_model` (`src/providers/base.py`)
+  compares the payload's served model with the requested id, and the runner and baselines raise
+  `ServedModelMismatch` instead of storing the answer. Adapters whose payload names the model differently
+  override `served_model` (Gemini reads `model_version`).
 
 ## Adding a new provider
 - Capture docs first (auth env var, endpoint/SDK, minimal request) into `docs/providers/`.

@@ -42,9 +42,14 @@ UNREACHABLE_MODELS: set[tuple[str, str]] = {
     ("deepseek", "deepseek-v3p1"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
     ("kimi", "kimi-k2p5"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
     ("meta", "llama-v3p3-70b-instruct"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
-    # 2025-03-09 Google claims that Gemini 3 Pro Preview is unreachable, but in fact it still is.
-    # 2026-12-04: gemini-2.0-flash-lite-001 and gemini-3-pro-preview are no longer in Google's model
-    # list; couldn't call to confirm (account out of prepaid credits). Verify before the next run.
+    # Redirected: the id still answers 200, but a newer model writes the answer (the payload's model
+    # field says which). scripts/probe_models.py and the runner both catch this.
+    ("xai", "grok-3"),  # retired 2026-05-15, redirects to grok-4.3 (seen 2026-12-10); last true record 2026-04-25
+    ("xai", "grok-4-1-fast-reasoning"),  # same retirement and redirect; last true record 2026-04-25
+    ("gemini", "gemini-3-pro-preview"),  # shut down 2026-03-09, routes to gemini-3.1-pro-preview; the four
+    # runs it answered (2026-03-21 on) were moved to gemini-3.1-pro-preview/ with an `amended` note
+    ("gemini", "gemini-2.5-pro"),  # routes to gemini-3.8-flash since 2026-12-01 (redirect seen 2026-12-10)
+    ("gemini", "gemini-2.0-flash-lite-001"),  # shut down 2026-06-01; 404 "no longer available" 2026-12-10
 }
 
 

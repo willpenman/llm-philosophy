@@ -32,10 +32,17 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 ## Pointers
 - Layout, storage schema, puzzle/model workflows, and availability handling live in `docs/spec.md`.
 - `python -m scripts.list_models` shows what's reachable, retiring (with shutdown dates), and unreachable.
+- `python -m scripts.probe_models` sends one tiny real request per supported model and reports ok / gone / redirected / couldn't tell. Run it before a big run.
+- `docs/providers/other-labs.md`: how to reach labs we don't have adapters for yet.
 
 ## Long-term insights
 - Cost modeling needs to support multi-tier pricing (modality, service tier, long-output tiers like Gemini) beyond simple input/output rates.
 - Availability changes silently: in Dec 2026 a check found 4 dead closed models and every Fireworks-hosted model gone. Before a big run, probe with `list_models` plus a tiny request per model; a 404 on a tiny request is the reliable signal (provider model lists lag in both directions).
 - OpenAI exposes `shutdown_date` on `GET /v1/models/{id}`; use it for `MODEL_SHUTDOWN_DATES`.
+- Anthropic's `GET /v1/models` exposes `retires_at`, `max_tokens`, and per-model effort/thinking capabilities; use it the same way.
+- A 200 doesn't mean the model still exists. Providers retire ids by routing them to a newer model: xAI sent grok-3 and grok-4.1-fast to grok-4.3 on 2026-05-15, Google sent gemini-3-pro-preview to 3.1 on 2026-03-09 (four runs filed as "3 Pro" were 3.1's; they were moved to 3.1 with an `amended` note) and gemini-2.5-pro to 3.8 Flash on 2026-12-01, and DeepSeek, Qwen, and Mistral do the same. The payload's `model` (`model_version` on Gemini) is the truth. The runner and baselines now refuse to store a mismatch (`check_served_model`).
+- Provider docs are mostly fetchable as whole markdown pages: OpenAI `<url>.md`, Anthropic `platform.claude.com/docs/en/<path>.md`, Gemini `<url>.md.txt`, xAI `docs.grok.com/...md`, Mistral `docs.mistral.ai/llms/.../llms.txt`, Z.ai / MiniMax / QwenCloud `<url>.md`. The changelogs give exact launch and shutdown dates. Web search summaries of post-2026 releases often conflict, so prefer the maker's page.
+- Gemini checks billing before the model id, so a 402 "prepayment credits are depleted" says nothing about availability.
+- Google closes deprecated models to projects that never called them (404 "no longer available to new users"; Gemini 4 Argon was lost this way). Add a Gemini model while it's current, not when its deprecation is announced.
 - OpenAI accepts `max_output_tokens` far above the documented max (no model rejects max + 1), so the documented max is what we use and state in the system prompt.
 - Refactors of the runner can be checked offline: snapshot dry-run request payloads for every model × puzzle, plus full runs with the provider send mocked to return stored payloads, then diff before/after.

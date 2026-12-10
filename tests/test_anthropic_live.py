@@ -173,12 +173,34 @@ def test_anthropic_rejects_thinking_live(model: str) -> None:
 
 # MAX OUTPUT TOKENS
 @pytest.mark.live
+@pytest.mark.parametrize(("model", "max_output_tokens"), [("claude-sonnet-4-6", 128000)])
+def test_anthropic_accepts_documented_max_output_tokens_live(model: str, max_output_tokens: int) -> None:
+    """The documented max works on the plain Messages API with streaming and no beta header.
+
+    (The only output beta header, output-300k-2026-03-24, is for the Message Batches API.)
+    """
+    _skip_if_live_disabled()
+    payload = build_messages_request(
+        system_prompt="System.",
+        user_prompt="Reply with the word ok.",
+        model=model,
+        max_output_tokens=max_output_tokens,
+        thinking={"type": "adaptive"},
+        output_config={"effort": "max"},
+        stream=True,
+    )
+    response = send_messages_request(payload, api_key=os.environ["ANTHROPIC_API_KEY"])
+    assert response.payload["model"] == model
+    assert response.output_text
+
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("model", "max_output_tokens"),
     [
         ("claude-opus-4-7", 128001),
         ("claude-opus-4-6", 128001),
-        ("claude-sonnet-4-6", 128001),  # doesn't return error on actual max+1 of 64001
+        ("claude-sonnet-4-6", 128001),  # documented max was 64k at launch (64001 was accepted); 128k since
         ("claude-opus-4-5-20251101", 64001),
         ("claude-opus-4-20250514", 32001),
         ("claude-3-haiku-20240307", 4501),

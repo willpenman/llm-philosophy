@@ -8,6 +8,22 @@
   to retain usage data and since no model has so far pushed to high token outputs. If connections drop, users can rerun with `--streaming true`.
     - Actual SSE chunks (Jan 2026, incl 4.1): `{"id": "881b35e0-6d73-ccd5-74c4-5c7fa318adf0", "object": "chat.completion.chunk", "created": 1769224571, "model": "grok-4-1-fast-reasoning", "choices": [{"index": 0, "delta": {"content": " rebellion"}}], "system_fingerprint": "fp_8c17c6cdd4"} ... {"id": "881b35e0-6d73-ccd5-74c4-5c7fa318adf0", "object": "chat.completion.chunk", "created": 1769224572, "model": "grok-4-1-fast-reasoning", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}], "system_fingerprint": "fp_8c17c6cdd4"}`
 
+## Availability (checked 2026-12-10)
+- **No supported Grok model can be called any more.** On 2026-05-15 xAI retired `grok-3`, `grok-4-1-fast-*`,
+  `grok-4-fast-*`, `grok-4-0709`, and `grok-code-fast-1`. The ids still return 200, but **grok-4.3 answers**
+  (reasoning ids at `low` effort, non-reasoning at `none`), and the payload's `model` says `grok-4.3`. Our last true
+  records are from 2026-04-25. See `grok-docs-may-15-2026-retirement.md`. The runner now refuses to store a
+  response whose served model differs from the request.
+- Current text models (`GET /v1/language-models`, docs.grok.com model pages): `grok-4.7` (2026-09-21),
+  `grok-4.6` (2026-08-12), `grok-4.5` (2026-07-16), `grok-4.3` (2026-04-30), `grok-4.20-0309-reasoning` /
+  `-non-reasoning` (2026-03-09), and `grok-4.20-multi-agent-0309` (not allowed on Chat Completions).
+  - 4.5 / 4.6 / 4.7: 500k context, "no text output limit", `reasoning_effort` `low`/`medium`/`high` (default)/`xhigh`.
+  - 4.3: 1M context, `reasoning_effort` `none`/`low` (default)/`medium`/`high`/`xhigh`.
+  - Encrypted reasoning only (Responses API); no readable reasoning text.
+- Docs moved to docs.grok.com (company name in docs: "SpaceXSI"); pages are fetchable as markdown, e.g.
+  `curl -sL https://docs.grok.com/developers/models/grok-4.7.md`; index at https://docs.x.ai/llms.txt.
+  Release notes snapshot: `grok-docs-release-notes-2026-12-10.md`.
+
 - API: Chat Completions (`POST https://api.x.ai/v1/chat/completions`)
 - Auth: `XAI_API_KEY`
 - Docs: local copies in `docs/providers/grok-docs-reasoning.md` and `docs/providers/grok-docs-streaming.md` (remote docs are JS-rendered)
