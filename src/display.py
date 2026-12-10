@@ -117,6 +117,7 @@ class BatchDisplayManager:
             "gemini": "Gemini",
             "xai": "xAI",
             "fireworks": "Fireworks",
+            "openrouter": "OpenRouter",
         }
         return names.get(runner_provider, runner_provider.title())
 

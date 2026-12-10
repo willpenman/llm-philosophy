@@ -41,7 +41,13 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   `deepseek`, `kimi`, `qwen`, `meta`); Fireworks-hosted models are stored under their maker using the short alias.
 - Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_name`, `puzzle_version`,
   `special_settings`; then `request` (payload as sent), `response` (payload as received; responses file only),
-  and `derived` (timing, price schedule, model alias).
+  and `derived` (timing, price schedule, model alias, `served_by`).
+- `derived.served_by` (response and baseline records, from 2026-12-10): `api` (the adapter that called it:
+  openai, anthropic, gemini, xai, fireworks, openrouter) and `host` (who ran the model; for OpenRouter the host it
+  reports, e.g. "Azure", plus the `pinned` endpoints we allowed). Readers use `api` to parse the payload, because one
+  directory can mix APIs (`openai/gpt-4o-2024-05-13` has OpenAI Responses records, then OpenRouter chat completions).
+  Records without it predate the field and came from the directory's default adapter: the maker's own API, or
+  Fireworks for deepseek/kimi/qwen/meta (those, and the first Argon runs, were backfilled with `"backfilled"` noted).
 - `run_id` correlates the request and response records.
 - `amended` (rare, top-level): a record that was corrected after the fact, with `date`, `from_model`, and
   `reason`. The `request`/`response` payloads are never edited. Example: gemini-3-pro-preview runs that
@@ -100,6 +106,9 @@ version for models that don't have that version yet.
 6. Archive: `python -m scripts.catch_up --model <id>` (add `--skip-baselines` if short on time).
 
 ## Model availability
+- A model can move hosts without changing its id or directory: `ROUTES` in `src/models.py` names the adapter that
+  runs it now, and the old adapter keeps its metadata for reading old records. Fireworks is retired (2026-12-10):
+  its reachable models moved to OpenRouter on pinned endpoints; the rest are unreachable.
 - `shutdown_date` (provider-announced; for OpenAI, `GET /v1/models/{id}` returns it) drives
   `--model RETIRING` and the "Retiring" section of `list_models`. Archive those first.
 - When a model stops answering, add `(storage_provider, model)` to `UNREACHABLE_MODELS` in

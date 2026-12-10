@@ -190,6 +190,10 @@ class ProviderAdapter:
         """False when the API folds thinking into output tokens (summary shows them combined)."""
         return True
 
+    def served_by(self, model: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Where a response came from, for `derived.served_by`: the API we called and the host that ran it."""
+        return {"api": self.name, "host": self.name}
+
     def served_model(self, payload: dict[str, Any]) -> str | None:
         """The model id the provider says produced `payload`, when it reports one."""
         value = payload.get("model")

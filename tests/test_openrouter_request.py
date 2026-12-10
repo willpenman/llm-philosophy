@@ -115,8 +115,13 @@ def test_stream_error_event_raises() -> None:
 def test_argon_is_stored_and_read_as_a_gemini_model_via_openrouter() -> None:
     assert adapter_for(ARGON).name == "openrouter"
     assert openrouter.ADAPTER.storage(ARGON) == ("gemini", ARGON)
-    assert adapter_for_record("gemini", ARGON).name == "openrouter"
-    assert adapter_for_record("gemini", "gemini-3.1-pro-preview").name == "gemini"
+    assert openrouter.ADAPTER.served_by(ARGON, {"provider": "Google"}) == {
+        "api": "openrouter",
+        "host": "Google",
+        "pinned": ["google-vertex", "google-ai-studio"],
+    }
+    assert adapter_for_record("gemini", "openrouter").name == "openrouter"
+    assert adapter_for_record("gemini").name == "gemini"
     assert openrouter.ADAPTER.display_provider("gemini") == "Google (via OpenRouter)"
 
 

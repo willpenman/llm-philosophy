@@ -177,6 +177,8 @@ def run_puzzle(
     if price_schedule is not None:
         derived["price_schedule"] = price_schedule
     derived["model_alias"] = adapter.display_model(model)
+    if payload is not None:
+        derived["served_by"] = adapter.served_by(model, payload)
 
     response_path = None
     if store is not None:

@@ -36,24 +36,36 @@ def _send(model: str, *, stream: bool = False, **overrides: object) -> dict:
 
 # DEFAULT REQUEST: system prompt, max output, reasoning, streaming
 @pytest.mark.live
-@pytest.mark.parametrize(("model", "host"), [("gemini-4-argon", "Google")])
+@pytest.mark.parametrize(
+    ("model", "host"),
+    [
+        ("gemini-4-argon", "Google"),
+        ("gpt-4o-2024-05-13", "Azure"),
+        ("deepseek-v3p2", "Baidu"),
+        ("llama-v3p3-70b-instruct", "CoreWeave"),
+    ],
+)
 def test_openrouter_default_request_streams_reasoning_and_usage_live(model: str, host: str) -> None:
-    """Default request (documented max output, highest effort, pinned hosts) streams back
-    readable reasoning, the answer, and usage from the expected host."""
+    """Default request (documented max output, highest reasoning, pinned host) streams back the answer,
+    readable reasoning for reasoning models, and usage, from the pinned host."""
     payload = _send(model, stream=True)
     message = payload["choices"][0]["message"]
     assert payload["model"] == openrouter.MODELS[model].slug
     assert payload["provider"] == host
     assert message["content"]
-    assert message["reasoning"]  # thought summary text
-    assert payload["usage"]["completion_tokens_details"]["reasoning_tokens"] > 0
+    if openrouter.ADAPTER.supports_reasoning(model):
+        assert message["reasoning"]  # thought summary / reasoning text
+        assert payload["usage"]["completion_tokens_details"]["reasoning_tokens"] > 0
 
 
 # MAX OUTPUT TOKENS (documented max accepted by the default test above)
 @pytest.mark.live
-@pytest.mark.parametrize(("model", "over_max"), [("gemini-4-argon", 65537)])
+@pytest.mark.parametrize(
+    ("model", "over_max"),
+    [("gemini-4-argon", 65537), ("gpt-4o-2024-05-13", 4097), ("deepseek-v3p2", 64001), ("llama-v3p3-70b-instruct", 8193)],
+)
 def test_openrouter_accepts_over_documented_max_output_live(model: str, over_max: int) -> None:
-    """Not enforced: Argon accepted 65,537 and 1,000,001 (2026-12-10). We use Google's documented 65,536."""
+    """Not enforced by any pinned host (2026-12-10); Argon even accepted 1,000,001. We send the documented max."""
     assert _send(model, max_output_tokens=over_max)["choices"][0]["message"]["content"]
 
 
@@ -77,19 +89,30 @@ def test_openrouter_rejects_disabling_mandatory_reasoning_live(model: str) -> No
 
 # TEMPERATURE / TOOLS
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["gemini-4-argon"])
+@pytest.mark.parametrize("model", ["gemini-4-argon", "gpt-4o-2024-05-13", "deepseek-v3p2", "llama-v3p3-70b-instruct"])
 def test_openrouter_accepts_temperature_live(model: str) -> None:
     assert _send(model, max_output_tokens=4000, temperature=0.5)["choices"][0]["message"]["content"]
 
 
-@pytest.mark.live
-@pytest.mark.parametrize("model", ["gemini-4-argon"])
-def test_openrouter_accepts_tools_live(model: str) -> None:
+def _send_with_tool(model: str) -> dict:
     payload = openrouter.build_chat_request(
         system_prompt="Be brief.", user_prompt=PROMPT, model=model, max_output_tokens=4000, stream=False
     )
     payload["tools"] = [
         {"type": "function", "function": {"name": "noop", "description": "Does nothing.", "parameters": {"type": "object", "properties": {}}}}
     ]
-    response = openrouter.send_chat_request(payload, api_key=_key(), timeout_s=600)
-    assert response["choices"][0]["message"]
+    return openrouter.send_chat_request(payload, api_key=_key(), timeout_s=600)
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ["gemini-4-argon", "gpt-4o-2024-05-13", "llama-v3p3-70b-instruct"])
+def test_openrouter_accepts_tools_live(model: str) -> None:
+    assert _send_with_tool(model)["choices"][0]["message"]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ["deepseek-v3p2"])
+def test_openrouter_pinned_host_rejects_tools_live(model: str) -> None:
+    """Baidu's DeepSeek V3.2 endpoint doesn't support tools (we never send them)."""
+    with pytest.raises(RuntimeError, match="tool use"):
+        _send_with_tool(model)

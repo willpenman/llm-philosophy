@@ -5,9 +5,15 @@
 - Docs: https://docs.fireworks.ai/tools-sdks/python-sdk
 - Serverless only: this adapter only targets the serverless option; on-demand/dedicated are out of scope.
 
+## Retired 2026-12-10
+We moved off Fireworks. No model runs here any more: DeepSeek V3.2 and Llama 3.3 70B run via OpenRouter
+(`src/models.py` ROUTES, `openrouter.md`). The other Fireworks models are unreachable (DeepSeek V3.1, Kimi K2 / K2.5,
+Qwen3-VL 235B Thinking, Qwen2.5-VL 32B). The adapter stays so archived records still read: they carry
+`derived.served_by = {"api": "fireworks", "host": "fireworks"}` (backfilled from their Fireworks model ids).
+The live tests for moved models skip automatically (`tests/conftest.py`).
+
 ## Serverless catalog (checked 2026-12-10)
-Will plans to move off Fireworks; OpenRouter (`openrouter.md`) serves all of the models below and many
-that Fireworks dropped (DeepSeek V3.1/V3.2, Kimi K2.5, Llama 3.3). This section records Fireworks coverage only.
+OpenRouter serves all of the models below and many that Fireworks dropped. This section records Fireworks coverage only.
 Every model we support is gone from serverless (404 "not deployed"). The list endpoint
 (`GET https://api.fireworks.ai/inference/v1/models`) lags: it still lists `gpt-oss-120b` and `inkling`,
 which both 404. One 16-token chat request per id (all under `accounts/fireworks/models/`):

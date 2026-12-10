@@ -25,6 +25,15 @@ ADAPTERS: dict[str, ProviderAdapter] = {
     )
 }
 
+# Models that moved to another adapter: id -> adapter that runs it now. The adapter it moved from
+# keeps its metadata so old records still read correctly (records say which API wrote them in
+# derived.served_by.api; records without it predate 2026-12-10 and came from the directory's default adapter).
+ROUTES: dict[str, str] = {
+    "gpt-4o-2024-05-13": "openrouter",  # OpenAI shut it down 2026-10-23; Azure serves it via OpenRouter
+    "deepseek-v3p2": "openrouter",  # Fireworks dropped it 2026-12-04; moving off Fireworks 2026-12-10
+    "llama-v3p3-70b-instruct": "openrouter",  # same
+}
+
 # Models that can no longer be called (provider shut them down, or the host dropped them).
 # Format: (storage_provider, storage_model_name). Add the date discovered and context.
 # Open-weights models may become reachable again if re-hosted; check before each run.
@@ -36,13 +45,12 @@ UNREACHABLE_MODELS: set[tuple[str, str]] = {
     ("kimi", "kimi-k2-instruct-0905"),  # 2026-04-25: API errors during fermi run
     ("anthropic", "claude-opus-4-20250514"),  # 2026-12-04: 404 "retired on 2026-06-15"
     ("openai", "gpt-4-0613"),  # 2026-12-04: 404 model_not_found (OpenAI shutdown 2026-10-23)
-    ("openai", "gpt-4o-2024-05-13"),  # 2026-12-04: 404 model_not_found (OpenAI shutdown 2026-10-23)
     # Open-weights entries mean "not served by our current host (Fireworks serverless)", not that
     # the weights are gone. Remove them when we move to a host that serves them.
-    ("deepseek", "deepseek-v3p2"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
     ("deepseek", "deepseek-v3p1"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
     ("kimi", "kimi-k2p5"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
-    ("meta", "llama-v3p3-70b-instruct"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
+    # gpt-4o-2024-05-13, deepseek-v3p2, llama-v3p3-70b-instruct: unreachable at their old host, now run via
+    # OpenRouter (ROUTES). kimi-k2p5 and deepseek-v3p1 have no OpenRouter host that keeps reasoning / precision.
     # Redirected: the id still answers 200, but a newer model writes the answer (the payload's model
     # field says which). scripts/probe_models.py and the runner both catch this.
     ("xai", "grok-3"),  # retired 2026-05-15, redirects to grok-4.3 (seen 2026-12-10); last true record 2026-04-25
@@ -83,6 +91,8 @@ def adapter_for(model: str, provider: str | None = None) -> ProviderAdapter:
         if provider not in ADAPTERS:
             raise ValueError(f"Unknown provider {provider!r}; expected one of {sorted(ADAPTERS)}")
         return ADAPTERS[provider]
+    if model in ROUTES:
+        return ADAPTERS[ROUTES[model]]
     matches = [adapter for adapter in ADAPTERS.values() if adapter.supports(model)]
     if not matches:
         raise ValueError(
@@ -103,15 +113,22 @@ def adapter_for_storage_provider(storage_provider: str) -> ProviderAdapter | Non
     return None
 
 
-def adapter_for_record(storage_provider: str, model: str) -> ProviderAdapter | None:
-    """The adapter that wrote responses/<storage_provider>/<model>/.
+def served_by_api(record: dict) -> str | None:
+    """The adapter name recorded in a stored record's derived.served_by (None for older records)."""
+    served_by = (record.get("derived") or {}).get("served_by")
+    return served_by.get("api") if isinstance(served_by, dict) else None
 
-    A maker's directory can hold models from several hosts (gemini/gemini-4-argon comes from
-    OpenRouter, the other gemini/ models from the Gemini API), so match the model first.
+
+def adapter_for_record(storage_provider: str, api: str | None = None) -> ProviderAdapter | None:
+    """The adapter that wrote a stored record, which decides how its payloads are read.
+
+    `api` is the record's derived.served_by.api. A directory can mix APIs (responses/openai/
+    gpt-4o-2024-05-13 has OpenAI Responses API records, then OpenRouter chat completions), so
+    the record says. Records without it (before 2026-12-10) came from the directory's default
+    adapter: the maker's own API, or Fireworks for open-weights makers.
     """
-    for adapter in ADAPTERS.values():
-        if adapter.supports(model) and adapter.storage(model) == (storage_provider, model):
-            return adapter
+    if api in ADAPTERS:
+        return ADAPTERS[api]
     return adapter_for_storage_provider(storage_provider)
 
 
@@ -128,8 +145,13 @@ def _spec(adapter: ProviderAdapter, model: str) -> ModelSpec:
 
 
 def all_models(*, include_unreachable: bool = False) -> list[ModelSpec]:
-    """Every supported model, grouped by provider then sorted by id."""
-    specs = [_spec(adapter, model) for adapter in ADAPTERS.values() for model in adapter.models()]
+    """Every supported model (once, under the adapter that runs it), grouped by provider then sorted by id."""
+    specs = [
+        _spec(adapter, model)
+        for adapter in ADAPTERS.values()
+        for model in adapter.models()
+        if adapter_for(model) is adapter
+    ]
     if not include_unreachable:
         specs = [spec for spec in specs if not spec.unreachable]
     return specs
@@ -184,14 +206,25 @@ def max_output_tokens_for(model: str) -> int | None:
         return None
 
 
-def display_names(storage_provider: str, model: str) -> tuple[str, str]:
-    """(model display name, provider display name) for a stored record."""
-    adapter = adapter_for_record(storage_provider, model)
-    if adapter is None:
+def display_names(storage_provider: str, model: str, api: str | None = None) -> tuple[str, str]:
+    """(model display name, provider display name) for a stored record or a model.
+
+    `api` is the record's derived.served_by.api (or the runner's name), which decides the provider
+    label, e.g. "OpenAI" vs "OpenAI (via OpenRouter)" for gpt-4o-2024-05-13.
+    """
+    record_adapter = adapter_for_record(storage_provider, api)
+    if record_adapter is None:
         return model, storage_provider
-    return adapter.display_model(model), adapter.display_provider(storage_provider)
+    try:
+        model_display = adapter_for(model).display_model(model)
+    except ValueError:
+        model_display = record_adapter.display_model(model)
+    return model_display, record_adapter.display_provider(storage_provider)
 
 
 def release_date(storage_provider: str, model: str) -> str | None:
-    adapter = adapter_for_record(storage_provider, model)
-    return adapter.release_date(model) if adapter is not None else None
+    try:
+        return adapter_for(model).release_date(model)
+    except ValueError:
+        adapter = adapter_for_storage_provider(storage_provider)
+        return adapter.release_date(model) if adapter is not None else None

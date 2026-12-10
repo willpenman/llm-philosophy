@@ -1,11 +1,13 @@
 """OpenRouter Chat Completions adapter (one key, many makers' models).
 
-Used for models we can't reach directly: e.g. Gemini 4 Argon, which Google closed to projects
-that hadn't called it before its deprecation. Records are stored under the model's maker
-(responses/gemini/gemini-4-argon/), like Fireworks-hosted models.
+Used for models we can't reach directly: Gemini 4 Argon (Google closed it to projects that hadn't
+called it before its deprecation), models whose maker retired them but another cloud still serves
+(gpt-4o-2024-05-13 on Azure), and open-weights models (replacing Fireworks, 2026-12-10). Records are
+stored under the model's maker (responses/gemini/gemini-4-argon/); `derived.served_by` records that
+OpenRouter ran it and which host served it.
 
-Each model is pinned to its maker's hosts with fallbacks off and `require_parameters`, so a
-request is never silently served by another host or with our reasoning setting dropped.
+Each model is pinned to chosen host endpoints with fallbacks off and `require_parameters`, so a request
+is never silently served by another host (or quantization) or with our reasoning setting dropped.
 Docs: docs/providers/openrouter.md.
 """
 
@@ -36,8 +38,8 @@ class OpenRouterModel:
     max_output_tokens: int  # the maker's documented (synchronous) max
     price_input: float  # USD per million tokens, OpenRouter list price
     price_output: float
-    hosts: tuple[str, ...]  # OpenRouter provider slugs allowed to serve it
-    reasoning_effort: str | None = None  # highest supported effort; None if not a reasoning model
+    hosts: tuple[str, ...]  # OpenRouter provider/endpoint slugs allowed to serve it (e.g. "baidu/fp8")
+    reasoning: dict[str, Any] | None = None  # default `reasoning` config (highest effort); None if not reasoning
     shutdown_date: str | None = None
 
 
@@ -54,12 +56,53 @@ MODELS: dict[str, OpenRouterModel] = {
         price_input=4.0,
         price_output=20.0,
         hosts=("google-vertex", "google-ai-studio"),
-        reasoning_effort="high",
+        reasoning={"effort": "high"},
         shutdown_date="2026-12-15",
+    ),
+    # Moved here 2026-12-10 (src/models.py ROUTES). Ids, storage dirs, and display names are unchanged
+    # from their earlier adapter; host endpoints chosen for native precision. See docs/providers/openrouter.md.
+    "gpt-4o-2024-05-13": OpenRouterModel(  # OpenAI shut it down 2026-10-23; Azure still serves it
+        slug="openai/gpt-4o-2024-05-13",
+        storage_provider="openai",
+        display_name="4o",
+        release_date="2024-05-13",
+        max_output_tokens=4096,  # Azure's cap (we stated 64,000 on the OpenAI API; outputs were <1,200)
+        price_input=5.0,
+        price_output=15.0,
+        hosts=("azure",),
+    ),
+    "deepseek-v3p2": OpenRouterModel(  # Fireworks dropped it 2026-12-04
+        slug="deepseek/deepseek-v3.2",
+        storage_provider="deepseek",
+        display_name="DeepSeek V3.2",
+        release_date="2025-12-01",
+        max_output_tokens=64000,  # as on Fireworks; Baidu's endpoint allows 65,536
+        price_input=0.28,
+        price_output=0.42,
+        hosts=("baidu/fp8",),  # native FP8; the other non-provisional host is FP4
+        reasoning={"enabled": True},  # on/off only (no effort levels)
+    ),
+    # Not moved (2026-12-10): kimi-k2p5 (Amazon Bedrock ignores reasoning and answers in instant mode; the
+    # other host is provisional SiliconFlow INT4) and deepseek-v3p1 (only DeepInfra FP4 or provisional hosts).
+    "llama-v3p3-70b-instruct": OpenRouterModel(  # Fireworks dropped it 2026-12-04
+        slug="meta-llama/llama-3.3-70b-instruct",
+        storage_provider="meta",
+        display_name="Llama 3.3 70B",
+        release_date="2024-12-06",
+        max_output_tokens=8192,  # as on Fireworks
+        price_input=0.71,
+        price_output=0.71,
+        hosts=("coreweave/fp16",),  # full precision; most other hosts serve FP8
     ),
 }
 
-MAKER_NAMES: dict[str, str] = {"gemini": "Google"}
+MAKER_NAMES: dict[str, str] = {
+    "gemini": "Google",
+    "openai": "OpenAI",
+    "deepseek": "DeepSeek AI",
+    "kimi": "Moonshot AI",
+    "meta": "Meta",
+}
 
 
 def require_api_key() -> str:
@@ -83,8 +126,8 @@ def build_chat_request(
     stream: bool | None = None,
 ) -> dict[str, Any]:
     spec = MODELS[model]
-    if reasoning is None and spec.reasoning_effort is not None:
-        reasoning = {"effort": spec.reasoning_effort}
+    if reasoning is None and spec.reasoning is not None:
+        reasoning = dict(spec.reasoning)
     payload: dict[str, Any] = {
         "model": spec.slug,
         "messages": [
@@ -295,7 +338,7 @@ class OpenRouterAdapter(ProviderAdapter):
 
     def supports_reasoning(self, model: str) -> bool:
         spec = MODELS.get(model)
-        return spec is not None and spec.reasoning_effort is not None
+        return spec is not None and spec.reasoning is not None
 
     def require_api_key(self) -> str:
         return require_api_key()
@@ -353,6 +396,11 @@ class OpenRouterAdapter(ProviderAdapter):
 
     def price_schedule(self, model: str) -> dict[str, Any] | None:
         return price_schedule_for_model(model)
+
+    def served_by(self, model: str, payload: dict[str, Any]) -> dict[str, Any]:
+        spec = MODELS.get(model)
+        host = payload.get("provider") if isinstance(payload, dict) else None
+        return {"api": self.name, "host": host, "pinned": list(spec.hosts) if spec else None}
 
 
 ADAPTER = OpenRouterAdapter()

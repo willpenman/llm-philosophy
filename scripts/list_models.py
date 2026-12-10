@@ -25,7 +25,7 @@ def main() -> None:
         if spec.unreachable:
             unreachable.append(spec)
         else:
-            grouped[display_names(spec.provider, spec.model)[1]].append(spec)
+            grouped[display_names(spec.provider, spec.model, spec.runner_provider)[1]].append(spec)
 
     for provider in sorted(grouped):
         print(provider)

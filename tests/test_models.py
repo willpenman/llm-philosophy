@@ -8,6 +8,7 @@ import pytest
 
 from src.models import (
     ADAPTERS,
+    ROUTES,
     UNREACHABLE_MODELS,
     adapter_for,
     adapter_for_record,
@@ -26,9 +27,26 @@ def test_model_resolves_to_exactly_its_adapter(spec) -> None:
 
 
 @pytest.mark.parametrize("spec", ALL_SPECS, ids=lambda s: s.model)
-def test_storage_location_reads_back_with_same_adapter(spec) -> None:
-    adapter = adapter_for_record(spec.provider, spec.model)
+def test_new_records_read_back_with_the_adapter_that_wrote_them(spec) -> None:
+    served_by = ADAPTERS[spec.runner_provider].served_by(spec.model, {})
+    adapter = adapter_for_record(spec.provider, served_by["api"])
     assert adapter is not None and adapter.name == spec.runner_provider
+
+
+# RECORD READING AND ROUTES
+def test_records_without_served_by_read_with_the_directory_default() -> None:
+    # Everything before 2026-12-10 came from the maker's own API, or Fireworks for open weights.
+    assert adapter_for_record("openai").name == "openai"
+    assert adapter_for_record("gemini").name == "gemini"
+    assert adapter_for_record("deepseek").name == "fireworks"
+    assert adapter_for_record("openai", "openrouter").name == "openrouter"
+
+
+def test_routed_models_run_on_their_route_and_are_listed_once() -> None:
+    models = [spec.model for spec in ALL_SPECS]
+    for model, route in ROUTES.items():
+        assert adapter_for(model).name == route
+        assert models.count(model) == 1
 
 
 @pytest.mark.parametrize("spec", ALL_SPECS, ids=lambda s: s.model)

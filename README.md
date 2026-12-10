@@ -11,7 +11,7 @@ The major design goal is to make puzzles that are informative about the kind of 
 ## Usage
 
 #### Model landscape
-The supported models are a subset of *all* models that have been released. Models in bold have responses on record. A model is struck through only once it can't be called anywhere we could use: its maker's API, or another host through [OpenRouter](https://openrouter.ai) (which includes Azure, Amazon Bedrock, and Google Vertex) or Fireworks. A model that is still served but not wired into our runner is not struck. An id that its maker silently redirects to a newer model counts as gone. Bold models that aren't struck can still get new responses, though a few (GPT-4o May 13, DeepSeek V3.1/V3.2, Kimi K2.5, Llama 3.3) need moving to OpenRouter first, and Claude Opus 4 is only on Google Cloud. Sources, exact ids, and how each model can be reached are in [docs/model_release_registry.md](docs/model_release_registry.md) (last checked 2026-12-10).
+The supported models are a subset of *all* models that have been released. Models in bold have responses on record. A model is struck through only once it can't be called anywhere we could use: its maker's API, or another host through [OpenRouter](https://openrouter.ai) (which includes Azure, Amazon Bedrock, and Google Vertex) or Fireworks. A model that is still served but not wired into our runner is not struck. An id that its maker silently redirects to a newer model counts as gone. Bold models that aren't struck can still get new responses, except Kimi K2.5 and DeepSeek V3.1 (their remaining hosts drop reasoning or quantize to 4 bits) and Claude Opus 4 (only on Google Cloud). Sources, exact ids, and how each model can be reached are in [docs/model_release_registry.md](docs/model_release_registry.md) (last checked 2026-12-10).
 
 <table>
   <thead>
@@ -158,7 +158,7 @@ Running new completions allows you to investigate consistency, explore alternati
 
 2. Install provider SDKs, and optionally the analysis packages behind the embedding plots:
 ```
-pip install openai google-genai fireworks-ai
+pip install openai google-genai
 pip install numpy scikit-learn matplotlib sentence-transformers
 ```
 
@@ -166,7 +166,7 @@ The Vercel AI SDK would have been a good choice if this project was in Typescrip
 
 3. Create your own .env file, with your API key(s)
 
-We expect OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, XAI_API_KEY, FIREWORKS_API_KEY, and OPENROUTER_API_KEY (`OPEN_ROUTER_API_KEY` also works).
+We expect OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, XAI_API_KEY, and OPENROUTER_API_KEY (`OPEN_ROUTER_API_KEY` also works). FIREWORKS_API_KEY is no longer needed (Fireworks retired 2026-12-10).
 Now, you're ready to get your own response from a model for a particular problem. 
 
 4. You can get a lay of the land:

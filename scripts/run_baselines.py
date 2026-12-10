@@ -74,6 +74,7 @@ def save_baseline_response(
         "prompt_category": prompt.category,
         "prompt_text": prompt.text,
         "response": response_payload,
+        "derived": {"served_by": adapter_for(model).served_by(model, response_payload)},
     }
 
     with responses_file.open("a", encoding="utf-8") as f:

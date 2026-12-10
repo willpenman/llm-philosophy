@@ -58,6 +58,7 @@ def test_run_records_response_and_no_docx(tmp_path: Path, monkeypatch: pytest.Mo
     assert record["response"] == payload
     assert record["derived"]["model_alias"] == "GPT 5 mini"
     assert record["derived"]["price_schedule"]["output"] == 2.0
+    assert record["derived"]["served_by"] == {"api": "openai", "host": "openai"}
     assert result.cost is not None and result.cost.total_cost > 0
     assert sorted(p.name for p in model_dir.iterdir()) == ["requests.jsonl", "responses.jsonl"]
 

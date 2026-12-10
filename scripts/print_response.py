@@ -8,6 +8,7 @@ from pathlib import Path
 from src.puzzles import load_puzzle
 from src.response_reader import (
     display_names,
+    served_by_api,
     extract_input_text,
     extract_output_text,
     find_response,
@@ -42,13 +43,14 @@ def main() -> None:
     request_payload = record.get("request", {})
     response_payload = record.get("response", {})
 
-    system_text, user_text = extract_input_text(provider, request_payload, model)
+    api = served_by_api(record)
+    system_text, user_text = extract_input_text(provider, request_payload, api)
     input_text = f"System\n{system_text}\n\nUser\n{user_text}"
-    output_text = extract_output_text(provider, response_payload, model)
+    output_text = extract_output_text(provider, response_payload, api)
 
     puzzle = load_puzzle(puzzle_name)
     display_name = puzzle.title or puzzle_name
-    model_display, provider_display = display_names(provider, model)
+    model_display, provider_display = display_names(provider, model, api)
     settings_display = (
         ""
         if special_settings == "default"

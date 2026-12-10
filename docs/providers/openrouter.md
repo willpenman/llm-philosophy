@@ -1,8 +1,8 @@
 # OpenRouter Provider Notes
 
 One key reaches ~470 models from most labs, served by the labs themselves or by other hosts
-(Azure, Amazon Bedrock, Google Vertex, DeepInfra, ...). We use it for models we can't reach directly.
-Will plans to move open-weights models here from Fireworks.
+(Azure, Amazon Bedrock, Google Vertex, DeepInfra, ...). We use it for models we can't reach directly, and
+it replaced Fireworks for open-weights models on 2026-12-10.
 
 - API: Chat Completions (`POST https://openrouter.ai/api/v1/chat/completions`), adapter `src/providers/openrouter.py`.
 - Auth: `OPENROUTER_API_KEY` (OpenRouter's name) or `OPEN_ROUTER_API_KEY` (what Will's `.env` uses).
@@ -16,8 +16,12 @@ Will plans to move open-weights models here from Fireworks.
 
 ## How the adapter calls it
 - Records are stored under the model's maker (`responses/gemini/gemini-4-argon/`), and the request uses the OpenRouter slug.
-  Readers find the right adapter by provider and model (`adapter_for_record`), since a maker's directory can
-  hold models from several hosts.
+  Each response record has `derived.served_by = {"api": "openrouter", "host": <payload provider>, "pinned": [...]}`.
+  Readers parse each record with the adapter named in `api`, since a directory can mix APIs.
+- Models that moved here from another adapter keep their id, directory, and display name (`ROUTES` in `src/models.py`).
+- Choosing hosts: prefer the maker's own endpoint, else native precision (endpoint tags carry the quantization:
+  `baidu/fp8`, `coreweave/fp16`), and check live that reasoning comes back. OpenRouter's endpoint list says a host
+  supports `reasoning`, yet Amazon Bedrock answers Kimi K2.5 in instant mode with no thinking.
 - Each model is pinned to hosts we choose (`provider: {only: [...], allow_fallbacks: false, require_parameters: true}`),
   so OpenRouter can't silently switch hosts or drop our reasoning setting. The response's top-level
   `provider` names the host that served it (e.g. "Google").
@@ -45,6 +49,21 @@ Will plans to move open-weights models here from Fireworks.
   "Reasoning is mandatory". Default here: `high`.
 - `temperature`, `top_p`, and `tools` are accepted.
 - Price: $4 / $20 per M tokens (OpenRouter list price, equal to Google's standard rate).
+
+### Moved from other adapters (2026-12-10, live-verified)
+| id | slug | pinned endpoint | max output | reasoning | notes |
+| --- | --- | --- | --- | --- | --- |
+| `gpt-4o-2024-05-13` | `openai/gpt-4o-2024-05-13` | `azure` (only host) | 4,096 (Azure cap; we stated 64,000 on the OpenAI API, outputs were under 1,200) | none | $5 / $15 |
+| `deepseek-v3p2` | `deepseek/deepseek-v3.2` | `baidu/fp8` (native FP8; DeepInfra is FP4) | 64,000 (as on Fireworks) | `{"enabled": true}` (on/off only), readable | $0.28 / $0.42; this endpoint rejects tools |
+| `llama-v3p3-70b-instruct` | `meta-llama/llama-3.3-70b-instruct` | `coreweave/fp16` (full precision) | 8,192 (as on Fireworks) | none | $0.71 / $0.71 |
+
+None of the three hosts enforces the max (max+1 accepted). Temperature is accepted on all of them.
+Not moved:
+- **Kimi K2.5**: Bedrock (non-provisional) ignores reasoning and answers in instant mode. The archived Fireworks runs had
+  ~12k chars of reasoning each, so Bedrock would archive a different mode under the same name. The other host,
+  SiliconFlow INT4, is provisional, which Will's account settings exclude.
+- **DeepSeek V3.1**: only DeepInfra FP4 (4-bit) or provisional SiliconFlow FP8.
+Allowing provisional providers (https://openrouter.ai/settings/privacy) would open SiliconFlow for both.
 
 ## Reachability survey (2026-12-10)
 One tiny request per slug. Hosts are in `docs/model_release_registry.md`. Notably, these models are gone from their

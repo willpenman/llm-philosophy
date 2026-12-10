@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from src.models import adapter_for_record, display_names, release_date
+from src.models import adapter_for_record, display_names, release_date, served_by_api
 
 __all__ = [
     "display_names",
+    "served_by_api",
     "release_date",
     "extract_input_text",
     "extract_output_text",
@@ -18,15 +19,15 @@ __all__ = [
 ]
 
 
-def extract_input_text(provider: str, request_payload: dict[str, Any], model: str = "") -> tuple[str, str]:
-    """(system, user) text from a stored request payload."""
-    adapter = adapter_for_record(provider, model)
+def extract_input_text(provider: str, request_payload: dict[str, Any], api: str | None = None) -> tuple[str, str]:
+    """(system, user) text from a stored request payload; `api` is the record's derived.served_by.api."""
+    adapter = adapter_for_record(provider, api)
     return adapter.input_text(request_payload) if adapter is not None else ("", "")
 
 
-def extract_output_text(provider: str, response_payload: dict[str, Any], model: str = "") -> str:
-    """Final output text (no reasoning) from a stored response payload."""
-    adapter = adapter_for_record(provider, model)
+def extract_output_text(provider: str, response_payload: dict[str, Any], api: str | None = None) -> str:
+    """Final output text (no reasoning) from a stored response payload; `api` is the record's derived.served_by.api."""
+    adapter = adapter_for_record(provider, api)
     return adapter.output_text(response_payload) if adapter is not None else ""
 
 
