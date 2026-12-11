@@ -266,3 +266,76 @@ def test_gemini_streaming_captures_long_output_live(model: str) -> None:
     )
     assert response.output_text.strip().endswith("END")
     assert len(response.output_text) > 100
+
+
+# GEMINI 4 AND 3.8 FLASH (added 2026-12-10; Google docs: ai.google.dev/gemini-api/docs/thinking)
+# Thinking eats into max_output_tokens, so these use a 4,000-token budget instead of 150.
+GEMINI_4_ERA = ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"]
+
+
+def _ok_request(model: str, **config: object) -> dict:
+    payload = build_generate_content_request(
+        system_prompt="You are a test harness. Reply with OK.",
+        user_prompt="Reply with OK.",
+        model=model,
+        max_output_tokens=config.pop("max_output_tokens", 4000),
+    )
+    payload["config"].update(config)
+    return payload
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", GEMINI_4_ERA)
+def test_gemini_4_era_default_request_streams_thoughts_live(model: str) -> None:
+    """The run default (documented max 65,536, highest thinking level, thoughts on, streaming)."""
+    _skip_if_live_disabled()
+    response = create_response(
+        system_prompt="You are a test harness. Reply with OK.", user_prompt="Reply with OK.", model=model, stream=True
+    )
+    assert "OK" in response.output_text.upper()
+    assert _has_thoughts(response.payload)
+    assert response.payload["model_version"] == model
+    assert response.payload["candidates"][0]["finish_reason"] == "STOP"
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", GEMINI_4_ERA)
+def test_gemini_4_era_accepts_over_documented_max_output_live(model: str) -> None:
+    """Not enforced: 65,537 is accepted (2026-12-10); longer output needs Google's background long decode."""
+    _skip_if_live_disabled()
+    response = send_generate_content_request(_ok_request(model, max_output_tokens=65537))
+    assert "OK" in response.output_text.upper()
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", GEMINI_4_ERA)
+def test_gemini_4_era_accepts_sampling_params_live(model: str) -> None:
+    """Accepted but ignored (Google docs: remove temperature/top_p/top_k from requests)."""
+    _skip_if_live_disabled()
+    response = send_generate_content_request(_ok_request(model, temperature=0.5, top_p=0.9, top_k=40))
+    assert "OK" in response.output_text.upper()
+
+
+@pytest.mark.live
+@pytest.mark.parametrize(
+    ("model", "thinking_level"),
+    [(m, level) for m in GEMINI_4_ERA for level in ("LOW", "MEDIUM", "HIGH")]
+    + [("gemini-4-neon", "XHIGH"), ("gemini-4-hydrogen", "XHIGH")],
+)
+def test_gemini_4_era_accepts_thinking_level_live(model: str, thinking_level: str) -> None:
+    _skip_if_live_disabled()
+    payload = _ok_request(model, thinking_config={"thinking_level": thinking_level, "include_thoughts": True})
+    response = send_generate_content_request(payload)
+    assert "OK" in response.output_text.upper()
+
+
+@pytest.mark.live
+@pytest.mark.parametrize(
+    ("model", "thinking_level"),
+    [("gemini-4-carbon", "XHIGH"), ("gemini-3.8-flash", "XHIGH")] + [(m, "MINIMAL") for m in GEMINI_4_ERA],
+)
+def test_gemini_4_era_rejects_thinking_level_live(model: str, thinking_level: str) -> None:
+    _skip_if_live_disabled()
+    payload = _ok_request(model, thinking_config={"thinking_level": thinking_level})
+    with pytest.raises(RuntimeError, match="not supported"):
+        send_generate_content_request(payload)

@@ -35,6 +35,28 @@
   `outputTokenLimit` is 65,536 for most of these (32,768 for Argon and Carbon), but Neon advertises
   "long decode up to 1M tokens"; check each model page.
 
+## Gemini 4 and 3.8 Flash (supported 2026-12-10, live-verified)
+Sources: model pages (`https://ai.google.dev/gemini-api/docs/models/<id>.md.txt`), the "What's new" pages, and the
+thinking guide (`docs/thinking.md.txt`). Google's docs now lead with the Interactions API, but `generateContent`
+(what our adapter uses) is supported for all four, and `include_thoughts` returns thought summaries.
+
+| model | released | thinking levels (Google default) | we send | $ in / out per M |
+| --- | --- | --- | --- | --- |
+| `gemini-4-carbon` | 2026-11-10 | low, medium (default), high | HIGH | 4 / 20 |
+| `gemini-4-neon` | 2026-11-18 | low, medium, high (default), xhigh | XHIGH | 3 / 15 |
+| `gemini-4-hydrogen` | 2026-11-12 | low, medium, high (default), xhigh | XHIGH | 1.50 / 7.50 |
+| `gemini-3.8-flash` | 2026-09-02 | low, medium (default), high | HIGH | 0.75 / 3.75 until 2026-12-31, then 1.50 / 7.50 |
+
+- Max output: 65,536 (the synchronous cap; more needs `background=True` long decode, which we don't use). Not enforced:
+  65,537 is accepted. Non-streaming Carbon/Argon hops stop at 32,768, which only matters for baselines (non-streaming).
+- Live: XHIGH → 400 "not supported for this model" on Carbon and 3.8 Flash; MINIMAL → 400 on all four;
+  `thinking_budget` still accepted (Neon). `temperature`/`top_p`/`top_k` are accepted but ignored per the docs
+  (out-of-range values 400), so we don't send them.
+- google-genai 1.59's `ThinkingLevel` enum lacks XHIGH but passes it through with a warning (silenced in `gemini.py`).
+  No SDK upgrade needed (3.9.0 is current).
+- Streamed payloads now keep the final candidate's fields (`finish_reason`, `index`, role). Before 2026-12-10 the
+  reconstruction dropped them, so older streamed Gemini records have no `finish_reason`.
+
 ## Models
 - gemini-2.0-flash-lite-001 (stable)
 - gemini-2.5-pro (stable; reasoning/thinking enabled; no snapshot name available)

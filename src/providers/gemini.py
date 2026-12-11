@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any, Callable
+import warnings
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
 from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
@@ -17,6 +18,10 @@ MODEL_ALIASES: dict[str, str] = {
     "gemini-2.5-pro": "Gemini 2.5 Pro",
     "gemini-3-pro-preview": "Gemini 3 Pro Preview",
     "gemini-3.1-pro-preview": "Gemini 3.1 Pro",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gemini-4-carbon": "Gemini 4 Carbon",
+    "gemini-4-hydrogen": "Gemini 4 Hydrogen",
+    "gemini-4-neon": "Gemini 4 Neon",
 }
 
 SUPPORTED_MODELS: set[str] = {
@@ -24,6 +29,10 @@ SUPPORTED_MODELS: set[str] = {
     "gemini-2.5-pro",
     "gemini-3-pro-preview",
     "gemini-3.1-pro-preview",
+    "gemini-3.8-flash",
+    "gemini-4-carbon",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
 }
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
@@ -31,6 +40,11 @@ MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
     "gemini-2.5-pro": {"max_output_tokens": 65536},
     "gemini-3-pro-preview": {"max_output_tokens": 65536},
     "gemini-3.1-pro-preview": {"max_output_tokens": 65536},
+    # Gemini 4 / 3.8 Flash: 65,536 is the synchronous cap; more needs Google's background "long decode".
+    "gemini-3.8-flash": {"max_output_tokens": 65536},
+    "gemini-4-carbon": {"max_output_tokens": 65536},
+    "gemini-4-hydrogen": {"max_output_tokens": 65536},
+    "gemini-4-neon": {"max_output_tokens": 65536},
 }
 
 MODEL_DEFAULT_TEMPERATURES: dict[str, float] = {
@@ -42,6 +56,10 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
     "gemini-2.5-pro": {"input": 1.25, "output": 10.0},
     "gemini-3-pro-preview": {"input": 2.0, "output": 12.0},
     "gemini-3.1-pro-preview": {"input": 2.0, "output": 12.0},
+    "gemini-3.8-flash": {"input": 0.75, "output": 3.75},  # introductory through 2026-12-31; then 1.50 / 7.50
+    "gemini-4-carbon": {"input": 4.0, "output": 20.0},
+    "gemini-4-hydrogen": {"input": 1.5, "output": 7.5},
+    "gemini-4-neon": {"input": 3.0, "output": 15.0},
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
@@ -49,18 +67,33 @@ MODEL_RELEASE_DATES: dict[str, str] = {
     "gemini-2.5-pro": "2025-06-17",
     "gemini-3-pro-preview": "2025-11-18",
     "gemini-3.1-pro-preview": "2026-02-19",
+    "gemini-3.8-flash": "2026-09-02",
+    "gemini-4-carbon": "2026-11-10",
+    "gemini-4-hydrogen": "2026-11-12",
+    "gemini-4-neon": "2026-11-18",
 }
 
 PROVIDER_ALIASES: dict[str, str] = {
     "gemini": "Gemini",
 }
 
-REASONING_MODELS: set[str] = {"gemini-2.5-pro", "gemini-3-pro-preview", "gemini-3.1-pro-preview"}
-
 # Models that use thinking_level (Gemini 3+) vs thinking_budget (Gemini 2.5)
 # Gemini 2.5 Pro: omitting thinking_budget uses dynamic thinking (128-32768 tokens)
-THINKING_LEVEL_MODELS: set[str] = {"gemini-3-pro-preview", "gemini-3.1-pro-preview"}
+THINKING_LEVEL_MODELS: set[str] = {
+    "gemini-3-pro-preview",
+    "gemini-3.1-pro-preview",
+    "gemini-3.8-flash",
+    "gemini-4-carbon",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+}
 THINKING_BUDGET_MODELS: set[str] = {"gemini-2.5-pro"}
+REASONING_MODELS: set[str] = THINKING_LEVEL_MODELS | THINKING_BUDGET_MODELS
+# Highest thinking_level per model when it isn't HIGH (docs: ai.google.dev/gemini-api/docs/thinking).
+MAX_THINKING_LEVELS: dict[str, str] = {"gemini-4-hydrogen": "XHIGH", "gemini-4-neon": "XHIGH"}
+
+# google-genai 1.59's ThinkingLevel enum predates XHIGH; it passes the value through with a warning.
+warnings.filterwarnings("ignore", message="XHIGH is not a valid ThinkingLevel")
 
 
 @dataclass(frozen=True)
@@ -103,7 +136,7 @@ def supports_reasoning(model: str) -> bool:
 def default_thinking_config_for_model(model: str) -> dict[str, Any] | None:
     """Return the default thinking config for a model, or None if not a reasoning model."""
     if model in THINKING_LEVEL_MODELS:
-        return {"thinking_level": "HIGH", "include_thoughts": True}
+        return {"thinking_level": MAX_THINKING_LEVELS.get(model, "HIGH"), "include_thoughts": True}
     if model in THINKING_BUDGET_MODELS:
         # Omit thinking_budget to use dynamic thinking (128-32768 tokens)
         return {"include_thoughts": True}
@@ -254,6 +287,35 @@ def _reconstruct_parts(
     return parts
 
 
+def reconstruct_stream_payload(chunk_payloads: list[dict[str, Any]]) -> dict[str, Any]:
+    """One response payload from streamed chunks: the last chunk (usage, model_version), with one
+    candidate holding the joined thought and output parts plus the candidate fields the stream
+    reported (finish_reason, index, ...; kept from 2026-12-10, earlier records lack them)."""
+    thoughts: list[str] = []
+    outputs: list[str] = []
+    candidate_meta: dict[str, Any] = {}
+    role = None
+    for chunk in chunk_payloads:
+        for part in _extract_part_entries(chunk):
+            (thoughts if part["thought"] else outputs).append(part["text"])
+        for candidate in chunk.get("candidates") or []:
+            if not isinstance(candidate, dict):
+                continue
+            candidate_meta.update({k: v for k, v in candidate.items() if k != "content" and v is not None})
+            content = candidate.get("content")
+            if isinstance(content, dict) and content.get("role"):
+                role = content["role"]
+    payload = dict(chunk_payloads[-1]) if chunk_payloads else {}
+    payload["stream"] = True
+    parts = _reconstruct_parts("".join(outputs), "".join(thoughts))
+    if parts:
+        content: dict[str, Any] = {"parts": parts}
+        if role:
+            content["role"] = role
+        payload["candidates"] = [{**candidate_meta, "content": content}]
+    return payload
+
+
 def extract_output_text(payload: dict[str, Any]) -> str:
     return "".join(_extract_text_parts(payload, include_thoughts=False))
 
@@ -275,9 +337,7 @@ def send_generate_content_request(
             client_params["api_key"] = api_key
         with genai.Client(**client_params) as client:
             if stream:
-                chunks: list[str] = []
-                thought_chunks: list[str] = []
-                last_payload: dict[str, Any] | None = None
+                chunk_payloads: list[dict[str, Any]] = []
                 sse_handle = None
                 if sse_event_path is not None:
                     sse_event_path.parent.mkdir(parents=True, exist_ok=True)
@@ -292,29 +352,15 @@ def send_generate_content_request(
                         if sse_handle is not None:
                             sse_handle.write(json.dumps(chunk_payload, ensure_ascii=True))
                             sse_handle.write("\n")
-                        for part in _extract_part_entries(chunk_payload):
-                            text = part["text"]
-                            is_thought = part["thought"]
-                            if is_thought:
-                                thought_chunks.append(text)
-                            else:
-                                chunks.append(text)
-                            if stream_text_callback is not None:
-                                stream_text_callback(text)
-                        last_payload = chunk_payload
+                        chunk_payloads.append(chunk_payload)
+                        if stream_text_callback is not None:
+                            for part in _extract_part_entries(chunk_payload):
+                                stream_text_callback(part["text"])
                 finally:
                     if sse_handle is not None:
                         sse_handle.close()
-                output_text = "".join(chunks)
-                thoughts_text = "".join(thought_chunks)
-                response_payload = last_payload or {}
-                response_payload["stream"] = True
-                reconstructed_parts = _reconstruct_parts(output_text, thoughts_text)
-                if reconstructed_parts:
-                    response_payload["candidates"] = [
-                        {"content": {"parts": reconstructed_parts}}
-                    ]
-                return GeminiResponse(payload=response_payload, output_text=output_text)
+                response_payload = reconstruct_stream_payload(chunk_payloads)
+                return GeminiResponse(payload=response_payload, output_text=extract_output_text(response_payload))
 
             response = client.models.generate_content(
                 model=payload["model"],
