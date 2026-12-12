@@ -1,10 +1,12 @@
-"""OpenRouter adapter, offline: request defaults, stream reconstruction, usage, catalog wiring."""
+"""OpenRouter adapter, offline: request defaults, stream reconstruction, usage, in-flight budget, catalog wiring."""
 
 from __future__ import annotations
 
 from datetime import date
+from email.message import Message
 import io
 import json
+import urllib.error
 
 import pytest
 
@@ -109,6 +111,68 @@ def test_stream_error_event_raises() -> None:
     stream = _sse(_chunk({"content": "partial"}), {"error": {"code": 502, "message": "upstream died"}})
     with pytest.raises(RuntimeError, match="upstream died"):
         list(openrouter._iter_sse_events(stream))
+
+
+# IN-FLIGHT SPENDING BUDGET (402 "in_flight_budget_exhausted", seen 2026-12-11)
+def test_worst_case_cost_holds_input_plus_full_max_output() -> None:
+    request = openrouter.ADAPTER.build_request(
+        system_prompt="s" * 300, user_prompt="u" * 600, model=ARGON, options=RunOptions(), stream=True
+    )
+    assert openrouter.ADAPTER.worst_case_cost(ARGON, request) == pytest.approx((900 / 3 * 4 + 65536 * 20) / 1e6)
+    assert openrouter.ADAPTER.worst_case_cost(ARGON, None) == pytest.approx(65536 * 20 / 1e6)
+
+
+def _budget_error(reason: str, retry_after: str | None = "120") -> urllib.error.HTTPError:
+    body = {"error": {"code": 402, "message": "over budget", "metadata": {"reason": reason}}}
+    headers = Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return urllib.error.HTTPError("u", 402, "Payment Required", headers, io.BytesIO(json.dumps(body).encode()))
+
+
+class _Response(io.BytesIO):
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+def _urlopen_raising(monkeypatch: pytest.MonkeyPatch, errors: list[urllib.error.HTTPError]) -> list[int]:
+    calls: list[int] = []
+
+    def urlopen(request, timeout):  # noqa: ANN001
+        calls.append(1)
+        if errors:
+            raise errors.pop(0)
+        return _Response(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())
+
+    monkeypatch.setattr(openrouter.urllib.request, "urlopen", urlopen)
+    return calls
+
+
+def test_full_in_flight_budget_waits_retry_after_and_resends(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _urlopen_raising(monkeypatch, [_budget_error("in_flight_budget_exhausted")])
+    slept: list[float] = []
+    payload = openrouter.send_chat_request({"model": "m"}, api_key="k", sleep=slept.append)
+    assert openrouter.extract_output_text(payload) == "ok"
+    assert (len(calls), slept) == (2, [120.0])
+
+
+def test_full_in_flight_budget_gives_up_after_the_retry_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    _urlopen_raising(monkeypatch, [_budget_error("in_flight_budget_exhausted", None) for _ in range(3)])
+    slept: list[float] = []
+    with pytest.raises(RuntimeError, match="still full after 2 retries"):
+        openrouter.send_chat_request({"model": "m"}, api_key="k", budget_retries=2, sleep=slept.append)
+    assert slept == [openrouter.DEFAULT_RETRY_AFTER_S] * 2
+
+
+def test_request_too_big_for_the_budget_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _urlopen_raising(monkeypatch, [_budget_error("weight_exceeds_budget")])
+    slept: list[float] = []
+    with pytest.raises(RuntimeError, match="OpenRouter API error 402"):
+        openrouter.send_chat_request({"model": "m"}, api_key="k", sleep=slept.append)
+    assert (len(calls), slept) == (1, [])
 
 
 # CATALOG WIRING

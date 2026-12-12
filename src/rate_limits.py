@@ -7,6 +7,11 @@ reasoning models are far slower (GPT-5.x Pro ~1.2k/min, Opus ~2.5-4k/min). So ea
 request is budgeted at OUTPUT_TOKENS_PER_MINUTE, and a model (or provider "shared limit"
 group) may have at most TARGET_FRACTION × TPM / OUTPUT_TOKENS_PER_MINUTE requests in flight.
 Request starts are separately kept under TARGET_FRACTION × RPM.
+
+Some providers cap money in flight instead (OpenRouter's in-flight spending budget): each request
+holds its worst-case cost (input + max output at list prices) until it ends, and a request that
+doesn't fit beside the running ones is rejected. SpendLimiter keeps the summed holds under
+TARGET_FRACTION of that budget.
 """
 
 from __future__ import annotations
@@ -75,7 +80,44 @@ class RateLimiter:
             self._slot_freed.notify()
 
 
+class SpendLimiter:
+    """Dollar-weighted in-flight slots: running requests' worst-case costs sum to at most the cap.
+
+    A request costlier than the whole cap still runs, alone, so a lowered budget can't deadlock.
+    """
+
+    def __init__(
+        self, budget_usd: float, *, fraction: float = TARGET_FRACTION, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self.capacity_usd = budget_usd * fraction
+        self.held_usd = 0.0
+        self.in_flight = 0
+        self._clock = clock
+        self._changed = threading.Condition()
+
+    def slots_for(self, cost_usd: float) -> int:
+        """How many requests of this cost fit at once."""
+        return max(1, int(self.capacity_usd // cost_usd)) if cost_usd > 0 else 1
+
+    def acquire(self, cost_usd: float) -> float:
+        """Block until this cost fits beside the running requests; returns seconds waited."""
+        start = self._clock()
+        with self._changed:
+            while self.in_flight and self.held_usd + cost_usd > self.capacity_usd:
+                self._changed.wait()
+            self.held_usd += cost_usd
+            self.in_flight += 1
+        return self._clock() - start
+
+    def release(self, cost_usd: float) -> None:
+        with self._changed:
+            self.held_usd = max(0.0, self.held_usd - cost_usd)
+            self.in_flight -= 1
+            self._changed.notify_all()
+
+
 _limiters: dict[str, RateLimiter] = {}
+_spend_limiters: dict[str, SpendLimiter] = {}
 _limiters_lock = threading.Lock()
 
 
@@ -96,18 +138,38 @@ def limiter_for_model(adapter, model: str) -> RateLimiter | None:
     return limiter_for(f"{adapter.name}:{group}", limit)
 
 
-@contextmanager
-def paced(adapter, model: str) -> Iterator[float]:
-    """Hold one of the model's in-flight slots for the duration of a request.
+def spend_limiter_for_model(adapter, model: str) -> SpendLimiter | None:
+    """None unless the provider caps the cost of in-flight requests (OpenRouter's in-flight budget)."""
+    group_budget = adapter.spend_budget(model)
+    if group_budget is None:
+        return None
+    group, budget_usd = group_budget
+    key = f"{adapter.name}:{group}"
+    with _limiters_lock:
+        if key not in _spend_limiters:
+            _spend_limiters[key] = SpendLimiter(budget_usd)
+        return _spend_limiters[key]
 
-    Yields the seconds spent waiting for the slot.
+
+@contextmanager
+def paced(adapter, model: str, request: dict | None = None) -> Iterator[float]:
+    """Hold the model's in-flight slot (and, where the provider budgets spend, the request's
+    worst-case cost) for the duration of a request.
+
+    Yields the seconds spent waiting.
     """
     limiter = limiter_for_model(adapter, model)
-    if limiter is None:
-        yield 0.0
-        return
-    waited = limiter.acquire()
+    spend = spend_limiter_for_model(adapter, model)
+    cost = adapter.worst_case_cost(model, request) if spend is not None else None
+    waited = limiter.acquire() if limiter is not None else 0.0
     try:
-        yield waited
+        if spend is not None and cost is not None:
+            waited += spend.acquire(cost)
+        try:
+            yield waited
+        finally:
+            if spend is not None and cost is not None:
+                spend.release(cost)
     finally:
-        limiter.release()
+        if limiter is not None:
+            limiter.release()

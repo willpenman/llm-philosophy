@@ -45,7 +45,7 @@ def run_baseline(
         options=RunOptions(),
         stream=False,
     )
-    with paced(adapter, model) as waited:
+    with paced(adapter, model, request) as waited:
         if on_send is not None:
             on_send(waited)
         sent = adapter.send(request, api_key=adapter.require_api_key(), stream=False)

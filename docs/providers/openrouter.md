@@ -11,8 +11,33 @@ it replaced Fireworks for open-weights models on 2026-12-10.
 - Catalog (public, no key): `GET /api/v1/models`. Each model has `created`, `canonical_slug` (dated, e.g.
   `google/gemini-4-argon-20261013`), `reasoning` (`supported_efforts`, `default_effort`, `mandatory`), and
   `top_provider.max_completion_tokens`. `GET /api/v1/models/{slug}/endpoints` lists the hosts serving a model.
-- Key status: `GET /api/v1/key` shows the spend cap ($100 on Will's key, 2026-12-10). It reports no request
-  rate limit (`rate_limit.requests: -1`), so the adapter sets no pacing limit; the upstream host's limits still apply.
+- Key status: `GET /api/v1/key` shows the key's spend cap ($100 on Will's key, 2026-12-10). It reports no request
+  rate limit (`rate_limit.requests: -1`), and the upstream host's limits still apply. `GET /api/v1/credits` works with
+  this key and gives `total_credits` / `total_usage` (the balance is the difference: $25 / $4.14 on 2026-12-11).
+- Limits docs: https://openrouter.ai/docs/api_reference/limits.md (credit limits → 402, budget limits → 403, rate
+  limits → 429).
+
+## In-flight spending budget (402), paced by the adapter
+OpenRouter charges when a request finishes, so for prepaid accounts below an unpublished balance threshold it holds
+each running request's worst-case cost: input tokens plus `max_tokens` at the endpoint's prices. All holds across the
+account (API and web UI) must fit in a budget that is a fraction of the current balance, up to a ceiling. The fraction,
+ceiling, and threshold are "managed dynamically" and not published. When a request ends, its hold becomes its actual
+cost for a short settlement window. A request that doesn't fit is rejected with 402 before it reaches any host, so it
+isn't charged:
+- `reason: "in_flight_budget_exhausted"` (`limit_source: "openrouter_in_flight_budget"`): transient. Wait `Retry-After`
+  (120 s when we hit it) and resend.
+- `reason: "weight_exceeds_budget"`: this one request is bigger than the whole budget, so retrying won't help.
+
+Observed 2026-12-11 at a ~$22.50 balance: of 12 simultaneous Gemini 4 Argon requests (each holding 65,536 × $20/M ≈
+$1.31), 8 got through and 4 got the transient 402, so the budget was ~$10.50, about half the balance. How the
+adapter handles it:
+- `IN_FLIGHT_BUDGET_USD` (openrouter.py) records that budget; all OpenRouter models share it. `SpendLimiter`
+  (src/rate_limits.py) keeps the summed `worst_case_cost` of running requests under `TARGET_FRACTION` of it, which is
+  about 4 Argon requests at a time. Cheap models hold little (DeepSeek V3.2 $0.03, Llama 3.3 $0.006, 4o $0.06).
+  Raise the constant after adding credits.
+- `send_chat_request` retries the transient 402 after `Retry-After`, up to `BUDGET_RETRIES` times, because the budget
+  moves with the balance and with any web-UI use. It doesn't retry `weight_exceeds_budget` or any other error.
+- We don't lower `max_tokens` to fit more: the max output is part of what the system prompt tells the model.
 
 ## How the adapter calls it
 - Records are stored under the model's maker (`responses/gemini/gemini-4-argon/`), and the request uses the OpenRouter slug.

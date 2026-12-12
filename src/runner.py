@@ -146,7 +146,7 @@ def run_puzzle(
         if not quiet:
             print(f"DEBUG MODE: skips storage; writing stream events to {sse_event_path}")
 
-    with paced(adapter, model) as waited:
+    with paced(adapter, model, request_payload) as waited:
         if waited >= 1 and not quiet:
             print(f"Waited {waited:.0f}s for a slot under the rate limit.", flush=True)
         if on_send is not None:

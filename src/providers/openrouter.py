@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import time
 from typing import Any, Callable, Iterator
 import urllib.error
 import urllib.request
@@ -27,6 +28,17 @@ from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_mes
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
 # OpenRouter's docs use OPENROUTER_API_KEY; Will's .env uses OPEN_ROUTER_API_KEY.
 API_KEY_ENV_VARS = ("OPENROUTER_API_KEY", "OPEN_ROUTER_API_KEY")
+
+# OpenRouter's in-flight spending budget (docs/providers/openrouter.md): each running request holds
+# input + max_tokens at list prices, and the holds across the account may total a fraction of the
+# credit balance (fraction and ceiling unpublished). Observed 2026-12-11 at a ~$22.50 balance: 8 of 12
+# simultaneous Argon requests (~$1.31 held each) got through, so the budget was ~$10.50, about half the
+# balance. src/rate_limits.py keeps us at TARGET_FRACTION of this. Raise it after adding credits.
+IN_FLIGHT_BUDGET_USD = 10.5
+# A 402 for a full budget is rejected before reaching a host (nothing charged), and the docs say to wait
+# Retry-After and resend. The budget moves with the balance, so the limiter alone can't rule it out.
+BUDGET_RETRIES = 5
+DEFAULT_RETRY_AFTER_S = 120.0
 
 
 @dataclass(frozen=True)
@@ -221,6 +233,51 @@ def reconstruct_stream_payload(events: list[dict[str, Any]]) -> dict[str, Any]:
     return payload
 
 
+def worst_case_cost(model: str, request: dict[str, Any] | None) -> float:
+    """USD OpenRouter holds while the request runs: input plus max_tokens at the model's list prices.
+
+    Input tokens are estimated as characters / 3 (they're ~1% of an Argon hold).
+    """
+    spec = MODELS[model]
+    max_tokens = spec.max_output_tokens
+    input_chars = 0
+    if request is not None:
+        if isinstance(request.get("max_tokens"), int):
+            max_tokens = request["max_tokens"]
+        input_chars = sum(
+            len(m["content"]) for m in request.get("messages") or [] if isinstance(m.get("content"), str)
+        )
+    return (input_chars / 3 * spec.price_input + max_tokens * spec.price_output) / 1_000_000
+
+
+def _budget_retry_after(exc: urllib.error.HTTPError, body: str) -> float | None:
+    """Seconds to wait when the 402 is OpenRouter's full in-flight budget; None for any other error."""
+    if exc.code != 402:
+        return None
+    try:
+        metadata = json.loads(body)["error"]["metadata"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(metadata, dict) or metadata.get("reason") != "in_flight_budget_exhausted":
+        return None
+    header = (exc.headers.get("Retry-After") if exc.headers is not None else None) or (
+        (metadata.get("headers") or {}).get("Retry-After")
+    )
+    try:
+        return float(header)
+    except (TypeError, ValueError):
+        return DEFAULT_RETRY_AFTER_S
+
+
+class _BudgetFull(Exception):
+    """OpenRouter refused the request (before any host saw it) because the in-flight budget is full."""
+
+    def __init__(self, wait: float, body: str) -> None:
+        super().__init__(body)
+        self.wait = wait
+        self.body = body
+
+
 def send_chat_request(
     payload: dict[str, Any],
     *,
@@ -229,6 +286,41 @@ def send_chat_request(
     timeout_s: float = 3600,
     progress_callback: Callable[[int], None] | None = None,
     sse_event_path: Path | None = None,
+    budget_retries: int = BUDGET_RETRIES,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, Any]:
+    retries = 0
+    while True:
+        try:
+            return _send_once(
+                payload,
+                api_key=api_key,
+                base_url=base_url,
+                timeout_s=timeout_s,
+                progress_callback=progress_callback,
+                sse_event_path=sse_event_path,
+            )
+        except _BudgetFull as full:
+            if retries == budget_retries:
+                raise RuntimeError(
+                    f"OpenRouter API error 402 (in-flight budget still full after {retries} retries): {full.body}"
+                ) from full
+            retries += 1
+            print(
+                f"[OpenRouter] {payload.get('model')}: in-flight spending budget full; retrying in {full.wait:.0f}s",
+                flush=True,
+            )
+            sleep(full.wait)
+
+
+def _send_once(
+    payload: dict[str, Any],
+    *,
+    api_key: str,
+    base_url: str,
+    timeout_s: float,
+    progress_callback: Callable[[int], None] | None,
+    sse_event_path: Path | None,
 ) -> dict[str, Any]:
     request = urllib.request.Request(
         base_url,
@@ -268,6 +360,9 @@ def send_chat_request(
             return reconstruct_stream_payload(events)
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
+        wait = _budget_retry_after(exc, body)
+        if wait is not None:
+            raise _BudgetFull(wait, body) from exc
         raise RuntimeError(f"OpenRouter API error {exc.code}: {body}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"OpenRouter API connection error: {exc}") from exc
@@ -339,6 +434,12 @@ class OpenRouterAdapter(ProviderAdapter):
     def supports_reasoning(self, model: str) -> bool:
         spec = MODELS.get(model)
         return spec is not None and spec.reasoning is not None
+
+    def spend_budget(self, model: str) -> tuple[str, float] | None:
+        return "account", IN_FLIGHT_BUDGET_USD  # one budget across all OpenRouter models
+
+    def worst_case_cost(self, model: str, request: dict[str, Any] | None) -> float | None:
+        return worst_case_cost(model, request) if model in MODELS else None
 
     def require_api_key(self) -> str:
         return require_api_key()

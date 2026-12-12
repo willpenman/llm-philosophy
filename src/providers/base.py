@@ -129,6 +129,15 @@ class ProviderAdapter:
         """(limit group, RateLimit) for pacing requests, or None if unknown/unlimited."""
         return None
 
+    def spend_budget(self, model: str) -> tuple[str, float] | None:
+        """(budget group, USD) when the provider caps the summed worst-case cost of in-flight
+        requests (OpenRouter's in-flight spending budget); None otherwise."""
+        return None
+
+    def worst_case_cost(self, model: str, request: dict[str, Any] | None) -> float | None:
+        """USD the provider holds for this request while it runs (needed when spend_budget is set)."""
+        return None
+
     # --- Requests --------------------------------------------------------------------
     def require_api_key(self) -> str:
         raise NotImplementedError

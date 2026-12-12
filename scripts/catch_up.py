@@ -1,7 +1,8 @@
 """Bring models up to date: run every puzzle (then baseline) each one is missing.
 
 All missing requests run in parallel, up to the number each model's rate limits allow in
-flight at 50% usage (src/rate_limits.py; e.g. o3-pro runs 10 at a time). Puzzles are queued ahead of
+flight at 50% usage (src/rate_limits.py; e.g. o3-pro runs 10 at a time; OpenRouter models share
+a dollar budget for in-flight requests, so Gemini 4 Argon runs about 4 at a time). Puzzles are queued ahead of
 baselines so the archive fills in first. A puzzle counts as done for a model when it has
 a response at the puzzle's current version.
 
@@ -33,7 +34,7 @@ from src.costs import format_cost
 from src.env import load_dotenv
 from src.models import ModelSpec, adapter_for, select_models
 from src.puzzles import list_puzzle_names, load_puzzle
-from src.rate_limits import limiter_for_model
+from src.rate_limits import limiter_for_model, spend_limiter_for_model
 from src.runner import run_puzzle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,11 +79,16 @@ def _elapsed_seconds(seconds: float) -> str:
 
 
 def _pacing_note(spec: ModelSpec, requests: int) -> str:
-    """How many of this model's requests the rate limiter lets run at once, if that binds."""
-    limiter = limiter_for_model(adapter_for(spec.model, spec.runner_provider), spec.model)
-    if limiter is None or limiter.max_in_flight >= requests:
-        return ""
-    return f" [rate limit: {limiter.max_in_flight} at a time]"
+    """How many of this model's requests the rate limits let run at once, if that binds."""
+    adapter = adapter_for(spec.model, spec.runner_provider)
+    limiter = limiter_for_model(adapter, spec.model)
+    if limiter is not None and limiter.max_in_flight < requests:
+        return f" [rate limit: {limiter.max_in_flight} at a time]"
+    spend = spend_limiter_for_model(adapter, spec.model)
+    cost = adapter.worst_case_cost(spec.model, None) if spend is not None else None
+    if spend is not None and cost is not None and spend.slots_for(cost) < requests:
+        return f" [in-flight spending budget: {spend.slots_for(cost)} at a time, shared across {adapter.name}]"
+    return ""
 
 
 def get_missing_puzzles(spec: ModelSpec, puzzle_names: list[str]) -> list[tuple[str, str]]:
