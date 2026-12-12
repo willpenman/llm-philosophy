@@ -2,6 +2,17 @@
 
 Source of truth for release timing, availability, and references.
 
+## README landscape marks
+How the README's "Model landscape" table marks models (Will writes the README's prose; this is the working detail):
+- **Bold**: supported, with responses on record.
+- ~~Struck~~: can't be called anywhere we could use: not on the maker's API, and not on another host through
+  OpenRouter (Azure, Amazon Bedrock, Google Vertex, ...) or Fireworks. A model that's still served somewhere but
+  isn't wired into our runner stays unstruck. An id the maker silently redirects to a newer model counts as gone.
+- Bold, not struck, but can't get new responses (as of 2026-12-11):
+  - Kimi K2.5 and DeepSeek V3.1: their remaining hosts drop reasoning or quantize to 4 bits.
+  - Claude Opus 4: only on Google Cloud.
+- GPT-5, GPT-5 mini, and GPT-5 nano run on Azure through OpenRouter since OpenAI shut them down on 2026-12-11.
+
 Columns:
 - provider: company or ecosystem
 - model: model family or snapshot
