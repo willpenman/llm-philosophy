@@ -1,7 +1,7 @@
 """Live OpenRouter API tests.
 
-Opt-in and paid (a cent or two per model): RUN_LIVE_OPENROUTER=1 plus OPENROUTER_API_KEY or
-OPEN_ROUTER_API_KEY in .env. Run one model with -k, e.g.
+Opt-in and paid (a cent or two per model): RUN_LIVE_OPENROUTER=1 plus OPENROUTER_API_KEY (or the older
+OPEN_ROUTER_API_KEY) in .env. Run one model with -k, e.g.
     RUN_LIVE_OPENROUTER=1 pytest tests/test_openrouter_live.py -m live -k argon
 """
 
@@ -46,6 +46,14 @@ def _send(model: str, *, stream: bool = False, **overrides: object) -> dict:
         ("gpt-5-nano-2025-08-07", "Azure"),
         ("deepseek-v3p2", "Baidu"),
         ("llama-v3p3-70b-instruct", "CoreWeave"),
+        ("kimi-k2.6", "Moonshot AI"),
+        ("kimi-k2.7-code", "Moonshot AI"),
+        ("kimi-k3", "Moonshot AI"),
+        ("kimi-k3.1-pro", "Moonshot AI"),
+        ("inkling", "Modal"),
+        ("inkling-small", "DeepInfra"),
+        ("inkling-2-small", "DeepInfra"),
+        ("inkling-2-mini", "DeepInfra"),
     ],
 )
 def test_openrouter_default_request_streams_reasoning_and_usage_live(model: str, host: str) -> None:
@@ -73,6 +81,14 @@ def test_openrouter_default_request_streams_reasoning_and_usage_live(model: str,
         ("gpt-5-nano-2025-08-07", 128001),
         ("deepseek-v3p2", 64001),
         ("llama-v3p3-70b-instruct", 8193),
+        ("kimi-k2.6", 235930),
+        ("kimi-k2.7-code", 235930),
+        ("kimi-k3", 943719),
+        ("kimi-k3.1-pro", 943719),
+        ("inkling", 262145),
+        ("inkling-small", 262145),
+        ("inkling-2-small", 943719),
+        ("inkling-2-mini", 943719),
     ],
 )
 def test_openrouter_accepts_over_documented_max_output_live(model: str, over_max: int) -> None:
@@ -99,6 +115,24 @@ def test_openrouter_accepts_over_documented_max_output_live(model: str, over_max
         ("gpt-5-nano-2025-08-07", "minimal"),
         ("gpt-5-nano-2025-08-07", "high"),
         ("gpt-5-nano-2025-08-07", "xhigh"),
+        ("kimi-k3", "low"),
+        ("kimi-k3", "high"),
+        ("kimi-k3", "max"),
+        ("kimi-k3.1-pro", "low"),
+        ("kimi-k3.1-pro", "high"),
+        ("kimi-k3.1-pro", "max"),
+        ("inkling", "minimal"),
+        ("inkling", "xhigh"),
+        ("inkling", "max"),
+        ("inkling-small", "minimal"),
+        ("inkling-small", "xhigh"),
+        ("inkling-small", "max"),
+        ("inkling-2-small", "minimal"),
+        ("inkling-2-small", "xhigh"),
+        ("inkling-2-small", "max"),
+        ("inkling-2-mini", "minimal"),
+        ("inkling-2-mini", "xhigh"),
+        ("inkling-2-mini", "max"),
     ],
 )
 def test_openrouter_accepts_reasoning_effort_live(model: str, effort: str) -> None:
@@ -108,16 +142,34 @@ def test_openrouter_accepts_reasoning_effort_live(model: str, effort: str) -> No
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["gemini-4-argon", "gpt-5-2025-08-07", "gpt-5-mini-2025-08-07", "gpt-5-nano-2025-08-07"])
+@pytest.mark.parametrize(
+    "model",
+    ["gemini-4-argon", "gpt-5-2025-08-07", "gpt-5-mini-2025-08-07", "gpt-5-nano-2025-08-07", "kimi-k2.7-code", "inkling-2-small"],
+)
 def test_openrouter_rejects_disabling_mandatory_reasoning_live(model: str) -> None:
     with pytest.raises(RuntimeError, match="mandatory"):
         _send(model, max_output_tokens=4000, reasoning={"effort": "none"})
 
 
+@pytest.mark.live
+@pytest.mark.parametrize("model", ["kimi-k2.6", "kimi-k3", "kimi-k3.1-pro", "inkling", "inkling-small", "inkling-2-mini"])
+def test_openrouter_reasoning_can_be_turned_off_live(model: str) -> None:
+    """These answer with no reasoning at effort none (2026-12-11), even K3 / K3.1 Pro, which Moonshot documents as
+    always reasoning. We always send the highest effort (or enabled: true)."""
+    payload = _send(model, max_output_tokens=4000, reasoning={"effort": "none"})
+    assert payload["choices"][0]["message"]["content"]
+    assert not payload["choices"][0]["message"].get("reasoning")
+
+
 # TEMPERATURE / TOOLS
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["gemini-4-argon", "gpt-4o-2024-05-13", "deepseek-v3p2", "llama-v3p3-70b-instruct"])
+@pytest.mark.parametrize(
+    "model",
+    ["gemini-4-argon", "gpt-4o-2024-05-13", "deepseek-v3p2", "llama-v3p3-70b-instruct", "kimi-k2.6", "kimi-k2.7-code", "kimi-k3", "kimi-k3.1-pro", "inkling", "inkling-small", "inkling-2-small", "inkling-2-mini"],
+)
 def test_openrouter_accepts_temperature_live(model: str) -> None:
+    # Moonshot documents temperature as fixed at 1.0 (other values "return an error"), but its OpenRouter
+    # endpoints accept 0.5 (2026-12-11). We never send it.
     assert _send(model, max_output_tokens=4000, temperature=0.5)["choices"][0]["message"]["content"]
 
 
@@ -140,7 +192,18 @@ def _send_with_tool(model: str) -> dict:
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["gemini-4-argon", "gpt-4o-2024-05-13", "gpt-5-2025-08-07", "gpt-5-mini-2025-08-07", "gpt-5-nano-2025-08-07", "llama-v3p3-70b-instruct"])
+@pytest.mark.parametrize(
+    "model",
+    [
+        "gemini-4-argon",
+        "gpt-4o-2024-05-13",
+        "gpt-5-2025-08-07",
+        "gpt-5-mini-2025-08-07",
+        "gpt-5-nano-2025-08-07",
+        "llama-v3p3-70b-instruct",
+        "kimi-k2.6", "kimi-k2.7-code", "kimi-k3", "kimi-k3.1-pro", "inkling", "inkling-small", "inkling-2-small", "inkling-2-mini",
+    ],
+)
 def test_openrouter_accepts_tools_live(model: str) -> None:
     assert _send_with_tool(model)["choices"][0]["message"]
 

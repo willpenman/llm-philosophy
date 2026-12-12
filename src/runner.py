@@ -179,6 +179,7 @@ def run_puzzle(
     derived["model_alias"] = adapter.display_model(model)
     if payload is not None:
         derived["served_by"] = adapter.served_by(model, payload)
+    derived.update(adapter.derived_extras(model, request_payload))
 
     response_path = None
     if store is not None:

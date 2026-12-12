@@ -5,7 +5,7 @@ One key reaches ~470 models from most labs, served by the labs themselves or by 
 it replaced Fireworks for open-weights models on 2026-12-10.
 
 - API: Chat Completions (`POST https://openrouter.ai/api/v1/chat/completions`), adapter `src/providers/openrouter.py`.
-- Auth: `OPENROUTER_API_KEY` (OpenRouter's name) or `OPEN_ROUTER_API_KEY` (what Will's `.env` uses).
+- Auth: `OPENROUTER_API_KEY` (Will's `.env` since 2026-12-11; the older `OPEN_ROUTER_API_KEY` still works).
 - Docs: index at https://openrouter.ai/docs/llms.txt; pages are markdown (`.md`). Snapshots here:
   `openrouter-docs-reasoning-tokens-2026-12-10.md`, `openrouter-docs-provider-routing-2026-12-10.md`.
 - Catalog (public, no key): `GET /api/v1/models`. Each model has `created`, `canonical_slug` (dated, e.g.
@@ -28,13 +28,19 @@ isn't charged:
   (120 s when we hit it) and resend.
 - `reason: "weight_exceeds_budget"`: this one request is bigger than the whole budget, so retrying won't help.
 
-Observed 2026-12-11 at a ~$22.50 balance: of 12 simultaneous Gemini 4 Argon requests (each holding 65,536 × $20/M ≈
-$1.31), 8 got through and 4 got the transient 402, so the budget was ~$10.50, about half the balance. How the
-adapter handles it:
-- `IN_FLIGHT_BUDGET_USD` (openrouter.py) records that budget; all OpenRouter models share it. `SpendLimiter`
-  (src/rate_limits.py) keeps the summed `worst_case_cost` of running requests under `TARGET_FRACTION` of it, which is
-  about 4 Argon requests at a time. Cheap models hold little (DeepSeek V3.2 $0.03, Llama 3.3 $0.006, 4o $0.06).
-  Raise the constant after adding credits.
+Observed 2026-12-11, and not consistent:
+- At a ~$22.50 balance, of 12 simultaneous Gemini 4 Argon requests (each holding 65,536 × $20/M ≈ $1.31), 8 got
+  through and 4 got the transient 402: a budget of ~$10.50, about half the balance.
+- Hours later, at a ~$19.30 balance, 6 overlapping 2-4 minute requests to Moonshot (4 × Kimi K3 holding
+  943,718 × $15/M ≈ $14.16 each, 2 × K3.1 Pro ≈ $9.44 each, ~$75 in total) all got through, as did one K3 request
+  alone, whose hold exceeds the whole earlier budget.
+
+How the adapter handles it:
+- `IN_FLIGHT_BUDGET_USD` (openrouter.py) records the budget, now the later lower bound ($75); all OpenRouter models
+  share it. `SpendLimiter` (src/rate_limits.py) keeps the summed `worst_case_cost` of running requests under
+  `TARGET_FRACTION` of it: 2 Kimi K3 requests at a time, or about 28 Argon. Cheap models hold little (Inkling 2 Mini
+  $0.28, DeepSeek V3.2 $0.03, Llama 3.3 $0.006, 4o $0.06). If OpenRouter tightens it again, the retry below absorbs it;
+  lower the constant if the 402s become frequent.
 - `send_chat_request` retries the transient 402 after `Retry-After`, up to `BUDGET_RETRIES` times, because the budget
   moves with the balance and with any web-UI use. It doesn't retry `weight_exceeds_budget` or any other error.
 - We don't lower `max_tokens` to fit more: the max output is part of what the system prompt tells the model.
@@ -95,6 +101,62 @@ Not moved:
   SiliconFlow INT4, is provisional, which Will's account settings exclude.
 - **DeepSeek V3.1**: only DeepInfra FP4 (4-bit) or provisional SiliconFlow FP8.
 Allowing provisional providers (https://openrouter.ai/settings/privacy) would open SiliconFlow for both.
+
+### Moonshot AI (Kimi) and Thinking Machines (Inkling), added 2026-12-11, live-verified
+Stored under `responses/kimi/` and `responses/thinkingmachines/`. Each is pinned to one endpoint.
+| id | slug | pinned endpoint (served by) | max output | reasoning sent | price (in / out per M) |
+| --- | --- | --- | --- | --- | --- |
+| `kimi-k2.6` | `moonshotai/kimi-k2.6` | `moonshotai` (Moonshot AI) | 235,929 | `{"enabled": true}` | $0.95 / $4 |
+| `kimi-k2.7-code` | `moonshotai/kimi-k2.7-code` | `moonshotai` (Moonshot AI) | 235,929 | `{"enabled": true}` | $0.95 / $4 |
+| `kimi-k3` | `moonshotai/kimi-k3` | `moonshotai` (Moonshot AI) | 943,718 | `{"effort": "max"}` | $3 / $15 |
+| `kimi-k3.1-pro` | `moonshotai/kimi-k3.1-pro` | `moonshotai/mxfp4` (Moonshot AI) | 943,718 | `{"effort": "max"}` | $2 / $10 |
+| `inkling` | `thinkingmachines/inkling` | `modal/nvfp4` (Modal) | 262,144 | `{"effort": "max"}` | $1.20 / $5 |
+| `inkling-small` | `thinkingmachines/inkling-small` | `deepinfra/fp4` (DeepInfra) | 262,144 | `{"effort": "max"}` | $0.45 / $1.20 |
+| `inkling-2-small` | `thinkingmachines/inkling-2-small` | `deepinfra/fp4` (DeepInfra) | 943,718 | `{"effort": "max"}` | $0.285 / $0.95 |
+| `inkling-2-mini` | `thinkingmachines/inkling-2-mini` | `deepinfra/fp4` (DeepInfra) | 943,718 | `{"effort": "max"}` | $0.075 / $0.30 |
+
+**Inkling 2 Small and Mini moved to Tinker on 2026-12-12** (`docs/providers/tinker.md`). DeepInfra accepted
+`max_tokens` 943,718 (and lists 943,718 as the endpoint max) but stopped Inkling 2 Mini at exactly 65,536 completion
+tokens (65,535 reasoning, `native_finish_reason: length`) on 8 of 17 puzzles, leaving no answer. None of Inkling 2
+Small's or Inkling-Small's DeepInfra runs exceeded 27,550 tokens, so whether the cap applies to them is unverified.
+Inkling-Small stays on DeepInfra, its only host. The 8 puzzles rerun on Tinker all finished in under 40k tokens, so
+DeepInfra's serving also made Inkling 2 Mini reason much longer than Thinking Machines' host does
+(`docs/providers/tinker.md`).
+
+- **Errors inside a 200.** A host that fails mid-generation can still come back HTTP 200 with a choice-level
+  `error` and `finish_reason: "error"` (Moonshot, non-streaming: 502 "Network connection lost", partial reasoning, no
+  content). The adapter raises on it instead of storing it (two Kimi K3 baselines were saved that way, removed, and
+  rerun). A Moonshot outage also produced 521s and mid-stream 502s for 14 K3 requests; all succeeded on retry.
+- **Hosts.** Kimi: Moonshot's own endpoints (the weights are natively quantized: K2.x INT4, K3.x MXFP4 with
+  quantization-aware training, per the Hugging Face cards). Inkling: OpenRouter has no Thinking Machines endpoint, so
+  hosts serving their NVFP4 weights. Inkling 2 Small was trained in NVFP4 and Inkling 2 Mini ships as NVFP4/MXFP8, so
+  that's native precision. For Inkling and Inkling-Small (BF16 originals) it's Thinking Machines' own NVFP4
+  checkpoint. Inkling's only working host is Modal (Together is down), and Inkling-Small's only host is DeepInfra.
+  DeepInfra also has the full max output for Inkling 2 (several other Inkling 2 Mini hosts cap at 65,536).
+- **Max output** is the endpoint's cap, 90% of the context. Moonshot documents K3-series `max_completion_tokens` as
+  "defaults to 131072 and can be set up to 1048576", and no separate K2.x max. Thinking Machines documents none
+  (Tinker: "generation can run to the end of the model's context"). No endpoint enforces it (max + 1 accepted).
+  The system prompt's length table gained a 943,718 row ("about 236,000 words").
+- **Effort** really changes the work done: on a two-part arithmetic prompt, `max` used 1.7-14× the reasoning tokens
+  of `low` on every pinned endpoint. Inkling presets (Tinker cookbook): none 0.0, minimal 0.1, low 0.2, medium 0.7,
+  high 0.9 (default), xhigh = max 0.99, the level Thinking Machines' benchmarks use. OpenRouter lists `max` as
+  Inkling's highest, not `xhigh` (both are accepted). Kimi K3 / K3.1 Pro take low / high / max (Moonshot's default
+  is max). K2.6 and K2.7 Code have thinking on/off only.
+- **Reasoning off.** Kimi K2.7 Code and Inkling 2 Small reject it (400 "Reasoning is mandatory"). The rest answer with
+  no reasoning at effort `none`, including K3 and K3.1 Pro, which Moonshot documents as always reasoning.
+- **Temperature** is accepted everywhere, including Moonshot, whose docs say it's fixed at 1.0 and other values
+  "return an error". We never send it. **Tools** are accepted everywhere.
+- Readable reasoning comes back in `message.reasoning` on every endpoint.
+- **Retiring.** Moonshot retires all K2-series models "by the end of December 2026" and closed them to its new users on
+  2026-10-31 (`kimi-docs-model-list-2026-12-11.md`, pricing page). Moonshot reroutes retired ids and OpenRouter
+  reports the slug, so `kimi-k2.6` and `kimi-k2.7-code` have `shutdown_date` 2026-12-31 and count as unreachable after.
+  Other hosts serve the open weights (e.g. Crusoe BF16, Parasail INT4 for K2.6) if we want them later. Inkling leaves
+  Tinker on 2026-12-14; Modal serves it independently.
+- Not on OpenRouter: Kimi K2 Thinking (retired by Moonshot in May 2026, by Tinker in June) and Inkling 2 Mini Base
+  (Tinker only; see `docs/providers/tinker.md`).
+- Moonshot's docs are fetchable as markdown: `https://platform.kimi.ai/docs/<path>.md`, index at
+  `https://platform.kimi.ai/docs/llms.txt`. Snapshots: `kimi-docs-model-list-2026-12-11.md`,
+  `kimi-docs-model-parameters-2026-12-11.md`, `kimi-docs-platform-changelog-2026-12-11.md`.
 
 ## Reachability survey (2026-12-10)
 One tiny request per slug. Hosts are in `docs/model_release_registry.md`. Notably, these models are gone from their

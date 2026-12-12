@@ -12,6 +12,7 @@ LIVE_MODULE_ADAPTERS = {
     "test_grok_live": "xai",
     "test_fireworks_live": "fireworks",
     "test_openrouter_live": "openrouter",
+    "test_tinker_live": "tinker",
 }
 
 

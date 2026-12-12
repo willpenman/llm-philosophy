@@ -20,7 +20,7 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
 - `puzzles/` — one `.py` per puzzle (`PUZZLE_NAME`, `PUZZLE_TITLE`, `PUZZLE_VERSION`, `PUZZLE_TEXT`,
   `PUZZLE_METADATA`), plus `_system.py`, the shared system prompt. Files starting with `_` aren't puzzles.
 - `src/`
-  - `providers/<provider>.py` — model metadata (limits, prices, aliases, release/shutdown dates),
+  - `providers/<provider>.py` (openai, anthropic, gemini, grok, fireworks, openrouter, tinker) — model metadata (limits, prices, aliases, release/shutdown dates),
     request builders, senders, payload readers, and one `ADAPTER` implementing `providers/base.py`.
   - `models.py` — the catalog: which adapter runs a model, storage location, `UNREACHABLE_MODELS`,
     `ALL` / `RETIRING` selection.
@@ -38,16 +38,19 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
 ## Response storage
 - `responses/<provider>/<model>/requests.jsonl` and `responses.jsonl`, one record per run,
   append-only. `<provider>` is the model's maker (`openai`, `anthropic`, `gemini`, `xai`,
-  `deepseek`, `kimi`, `qwen`, `meta`); Fireworks-hosted models are stored under their maker using the short alias.
+  `deepseek`, `kimi`, `qwen`, `meta`, `thinkingmachines`); Fireworks-hosted models are stored under their maker using the short alias.
 - Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_name`, `puzzle_version`,
   `special_settings`; then `request` (payload as sent), `response` (payload as received; responses file only),
-  and `derived` (timing, price schedule, model alias, `served_by`).
+  and `derived` (timing, price schedule, model alias, `served_by`, and adapter extras such as Tinker's `rendered_prompt`).
 - `derived.served_by` (response and baseline records, from 2026-12-10): `api` (the adapter that called it:
-  openai, anthropic, gemini, xai, fireworks, openrouter) and `host` (who ran the model; for OpenRouter the host it
+  openai, anthropic, gemini, xai, fireworks, openrouter, tinker) and `host` (who ran the model; for OpenRouter the host it
   reports, e.g. "Azure", plus the `pinned` endpoints we allowed). Readers use `api` to parse the payload, because one
   directory can mix APIs (`openai/gpt-4o-2024-05-13` has OpenAI Responses records, then OpenRouter chat completions).
   Records without it predate the field and came from the directory's default adapter: the maker's own API, or
   Fireworks for deepseek/kimi/qwen/meta (those, and the first Argon runs, were backfilled with `"backfilled"` noted).
+- `derived.rendered_prompt` (Tinker records, from 2026-12-11): the prompt as text, because the request sends it as
+  token IDs (a base model shown the Inkling 2 chat template; see `docs/providers/tinker.md`). Its response text is a
+  raw continuation and may contain special-token strings such as `<|end_message|>` or a final `<|endoftext|>`.
 - `run_id` correlates the request and response records.
 - `amended` (rare, top-level): a record that was corrected after the fact, with `date`, `from_model`, and
   `reason`. The `request`/`response` payloads are never edited. Example: gemini-3-pro-preview runs that
@@ -116,7 +119,8 @@ version for models that don't have that version yet.
    provider publishes per-model limits (OpenAI: `RATE_LIMITS`, from the org limits page; condensed
    in `docs/providers/openai.md`). Use the snapshot id.
    (Fireworks also needs `CANONICAL_MODELS` and `MODEL_PROVIDERS`. OpenRouter models are one `MODELS` entry:
-   slug, maker storage dir, pinned hosts, max output, prices, highest effort.)
+   slug, maker storage dir, pinned hosts, max output, prices, highest effort. Tinker models likewise, plus the
+   tokenizer and the prompt template, since base models take token IDs.)
 2. Static tests in `tests/test_<provider>_request.py` (defaults, price, alias, reasoning default).
    `tests/test_models.py` fails if metadata is incomplete.
 3. Live tests: add the model to the parametrize lists/tables in `tests/test_<provider>_live.py` and
@@ -176,6 +180,6 @@ differ on philosophy puzzles. Not part of the puzzle workflow.
 ## Tests
 - `pytest` runs local tests only: request assembly, pricing, catalog invariants, runner records.
 - Live tests are opt-in per provider (`RUN_LIVE_OPENAI=1`, `RUN_LIVE_ANTHROPIC=1`, `RUN_LIVE_GEMINI=1`,
-  `RUN_LIVE_GROK=1`, `RUN_LIVE_FIREWORKS=1`, `RUN_LIVE_OPENROUTER=1`) with `-m live`, and cost money; filter with `-k <model>`.
+  `RUN_LIVE_GROK=1`, `RUN_LIVE_FIREWORKS=1`, `RUN_LIVE_OPENROUTER=1`, `RUN_LIVE_TINKER=1`) with `-m live`, and cost money; filter with `-k <model>`.
 - When asserting a parameter is unsupported on a reasoning model, send the model's default reasoning
   config so the rejection is about that parameter.

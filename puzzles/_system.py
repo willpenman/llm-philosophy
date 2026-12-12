@@ -26,6 +26,8 @@ OUTPUT_LENGTH_GUIDANCE = [
     {"max_output_tokens": 128000, "label": "about 32,000 words"},
     {"max_output_tokens": 256000, "label": "about 64,000 words"},
     {"max_output_tokens": 272000, "label": "about 68,000 words"},
+    {"max_output_tokens": 524288, "label": "about 131,000 words"},  # 512K, e.g. Inkling 2 Mini Base's sampling context
+    {"max_output_tokens": 943718, "label": "about 236,000 words"},  # OpenRouter's cap for 1M-context models (90%)
 ]
 
 

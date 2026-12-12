@@ -144,7 +144,7 @@ The supported models are a subset of *all* models that have been released.
     </tr>
     <tr>
       <td valign="top">Moonshot AI</td>
-      <td valign="top">Kimi K3.1 Pro (Oct 23)<br><br>Kimi K3 (Jul 16)<br><br>Kimi K2.6 (Apr 20)<br><br><strong>Kimi K2.5 (Jan 27)</strong></td>
+      <td valign="top"><strong>Kimi K3.1 Pro (Oct 23)</strong><br><br><strong>Kimi K3 (Jul 16)</strong><br><br><strong>Kimi K2.6 (Apr 20)</strong><br><br><strong>Kimi K2.5 (Jan 27)</strong></td>
       <td valign="top">Kimi K2 Thinking (Nov 6)<br><br><strong><del>Kimi K2 (Jul 11)</del></strong><br><br><del>Kimi K1.5 (Jan 20)</del></td>
       <td valign="top"></td>
       <td valign="top"><del>Kimi (Oct)</del></td>
@@ -152,7 +152,7 @@ The supported models are a subset of *all* models that have been released.
     </tr>
     <tr>
       <td valign="top">Thinking Machines</td>
-      <td valign="top">Inkling 2 Mini (Nov 20)<br><br>Inkling 2 Small (Nov 5)<br><br>Inkling-Small (Jul 30)<br><br>Inkling (Jul 15)</td>
+      <td valign="top"><strong>Inkling 2 Mini (Nov 20)</strong><br><br><strong>Inkling 2 Small (Nov 5)</strong><br><br><strong>Inkling-Small (Jul 30)</strong><br><br><strong>Inkling (Jul 15)</strong></td>
       <td valign="top"></td>
       <td valign="top"></td>
       <td valign="top"></td>

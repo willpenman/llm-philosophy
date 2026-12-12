@@ -39,6 +39,34 @@ def test_argon_request_defaults() -> None:
     assert "temperature" not in payload
 
 
+@pytest.mark.parametrize(
+    ("model", "slug", "max_tokens", "reasoning", "hosts"),
+    [
+        # Moonshot's own endpoints; max output is the endpoint cap (90% of context)
+        ("kimi-k2.6", "moonshotai/kimi-k2.6", 235929, {"enabled": True}, ["moonshotai"]),
+        ("kimi-k2.7-code", "moonshotai/kimi-k2.7-code", 235929, {"enabled": True}, ["moonshotai"]),
+        ("kimi-k3", "moonshotai/kimi-k3", 943718, {"effort": "max"}, ["moonshotai"]),
+        ("kimi-k3.1-pro", "moonshotai/kimi-k3.1-pro", 943718, {"effort": "max"}, ["moonshotai/mxfp4"]),
+        # Thinking Machines' NVFP4 weights on third-party hosts; max = 0.99, their highest preset
+        ("inkling", "thinkingmachines/inkling", 262144, {"effort": "max"}, ["modal/nvfp4"]),
+        ("inkling-small", "thinkingmachines/inkling-small", 262144, {"effort": "max"}, ["deepinfra/fp4"]),
+        ("inkling-2-small", "thinkingmachines/inkling-2-small", 943718, {"effort": "max"}, ["deepinfra/fp4"]),
+        ("inkling-2-mini", "thinkingmachines/inkling-2-mini", 943718, {"effort": "max"}, ["deepinfra/fp4"]),
+    ],
+)
+def test_kimi_and_inkling_request_defaults(
+    model: str, slug: str, max_tokens: int, reasoning: dict, hosts: list[str]
+) -> None:
+    payload = openrouter.ADAPTER.build_request(
+        system_prompt="System.", user_prompt="User.", model=model, options=RunOptions(), stream=True
+    )
+    assert payload["model"] == slug
+    assert payload["max_tokens"] == max_tokens
+    assert payload["reasoning"] == reasoning
+    assert payload["provider"] == {"only": hosts, "allow_fallbacks": False, "require_parameters": True}
+    assert "temperature" not in payload  # Moonshot fixes it at 1.0; provider default elsewhere
+
+
 def test_argon_request_overrides() -> None:
     payload = openrouter.ADAPTER.build_request(
         system_prompt="S",
@@ -114,6 +142,19 @@ def test_stream_error_event_raises() -> None:
 
 
 # IN-FLIGHT SPENDING BUDGET (402 "in_flight_budget_exhausted", seen 2026-12-11)
+def test_provider_error_inside_a_200_raises_instead_of_being_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Moonshot dropped mid-generation (2026-12-11): HTTP 200, finish_reason "error", partial reasoning, no content."""
+    body = {"choices": [{"finish_reason": "error", "error": {"code": 502, "message": "Network connection lost."},
+                         "message": {"role": "assistant", "content": None, "reasoning": "The user asks"}}]}
+    monkeypatch.setattr(openrouter.urllib.request, "urlopen", lambda request, timeout: _Response(json.dumps(body).encode()))
+    with pytest.raises(RuntimeError, match="Network connection lost"):
+        openrouter.send_chat_request({"model": "m"}, api_key="k")
+    stream = _sse(_chunk({"role": "assistant", "reasoning": "Hm"}), {**_chunk({}, "error"), "choices": [body["choices"][0]]})
+    monkeypatch.setattr(openrouter.urllib.request, "urlopen", lambda request, timeout: _Response(stream.getvalue()))
+    with pytest.raises(RuntimeError, match="mid-response"):
+        openrouter.send_chat_request({"model": "m", "stream": True}, api_key="k")
+
+
 def test_worst_case_cost_holds_input_plus_full_max_output() -> None:
     request = openrouter.ADAPTER.build_request(
         system_prompt="s" * 300, user_prompt="u" * 600, model=ARGON, options=RunOptions(), stream=True
@@ -187,6 +228,22 @@ def test_argon_is_stored_and_read_as_a_gemini_model_via_openrouter() -> None:
     assert adapter_for_record("gemini", "openrouter").name == "openrouter"
     assert adapter_for_record("gemini").name == "gemini"
     assert openrouter.ADAPTER.display_provider("gemini") == "Google (via OpenRouter)"
+
+
+def test_inkling_and_kimi_are_stored_under_their_makers() -> None:
+    assert openrouter.ADAPTER.storage("inkling-2-small") == ("thinkingmachines", "inkling-2-small")
+    assert openrouter.ADAPTER.storage("kimi-k3.1-pro") == ("kimi", "kimi-k3.1-pro")
+    assert openrouter.ADAPTER.display_provider("thinkingmachines") == "Thinking Machines (via OpenRouter)"
+    assert adapter_for_record("thinkingmachines").name == "openrouter"
+    # Older kimi records (no served_by) came from Fireworks; new ones say openrouter.
+    assert adapter_for_record("kimi").name == "fireworks"
+    assert adapter_for_record("kimi", "openrouter").name == "openrouter"
+
+
+def test_kimi_k2_models_retire_with_moonshots_k2_series() -> None:
+    retiring = {s.model for s in retiring_models(date(2026, 12, 11))}
+    assert {"kimi-k2.6", "kimi-k2.7-code"} <= retiring
+    assert not {"kimi-k3", "kimi-k3.1-pro"} & retiring
 
 
 def test_argon_is_retiring_then_unreachable_after_its_shutdown_date() -> None:

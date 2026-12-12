@@ -2,7 +2,8 @@
 
 Used for models we can't reach directly: Gemini 4 Argon (Google closed it to projects that hadn't
 called it before its deprecation), models whose maker retired them but another cloud still serves
-(gpt-4o-2024-05-13 and GPT-5 / mini / nano on Azure), and open-weights models (replacing Fireworks, 2026-12-10). Records are
+(gpt-4o-2024-05-13 and GPT-5 / mini / nano on Azure), labs we have no key for (Moonshot's Kimi models,
+Thinking Machines' Inkling chat models), and open-weights models (replacing Fireworks, 2026-12-10). Records are
 stored under the model's maker (responses/gemini/gemini-4-argon/); `derived.served_by` records that
 OpenRouter ran it and which host served it.
 
@@ -26,15 +27,17 @@ from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
 from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
-# OpenRouter's docs use OPENROUTER_API_KEY; Will's .env uses OPEN_ROUTER_API_KEY.
+# OpenRouter's name (Will's .env used OPEN_ROUTER_API_KEY until 2026-12-11; still accepted).
 API_KEY_ENV_VARS = ("OPENROUTER_API_KEY", "OPEN_ROUTER_API_KEY")
 
 # OpenRouter's in-flight spending budget (docs/providers/openrouter.md): each running request holds
 # input + max_tokens at list prices, and the holds across the account may total a fraction of the
-# credit balance (fraction and ceiling unpublished). Observed 2026-12-11 at a ~$22.50 balance: 8 of 12
-# simultaneous Argon requests (~$1.31 held each) got through, so the budget was ~$10.50, about half the
-# balance. src/rate_limits.py keeps us at TARGET_FRACTION of this. Raise it after adding credits.
-IN_FLIGHT_BUDGET_USD = 10.5
+# credit balance (fraction and ceiling unpublished, "managed dynamically"). Observed at a ~$22.50 balance:
+# 8 of 12 simultaneous Argon requests (~$1.31 held each) got through, a ~$10.50 budget. Later the same day,
+# at a ~$19.30 balance, 6 overlapping 2-4 minute Kimi K3 / K3.1 Pro requests holding ~$75 in total
+# (943,718 max tokens each) all got through. We use that lower bound; src/rate_limits.py keeps us at
+# TARGET_FRACTION of it, and send_chat_request retries the transient 402 if the budget tightens again.
+IN_FLIGHT_BUDGET_USD = 75.0
 # A 402 for a full budget is rejected before reaching a host (nothing charged), and the docs say to wait
 # Retry-After and resend. The budget moves with the balance, so the limiter alone can't rule it out.
 BUDGET_RETRIES = 5
@@ -142,6 +145,112 @@ MODELS: dict[str, OpenRouterModel] = {
         price_output=0.71,
         hosts=("coreweave/fp16",),  # full precision; most other hosts serve FP8
     ),
+    # Moonshot AI (Kimi), added 2026-12-11, each pinned to Moonshot's own endpoint. The weights are natively
+    # quantized (K2.x INT4, K3.x MXFP4 with quantization-aware training), so the maker's endpoint serves the
+    # model as released. Ids are Moonshot's API ids. Max output is the endpoint's cap (90% of the context):
+    # Moonshot documents K3-series output "up to 1048576" (default 131072) and no separate K2.x max.
+    # Moonshot retires every K2-series model "by the end of December 2026" (closed to its new users since
+    # 2026-10-31; platform.kimi.ai/docs/pricing/chat.md), and Moonshot reroutes retired ids, which OpenRouter's
+    # slug would hide, so K2.6 and K2.7 Code count as unreachable after 2026-12-31.
+    "kimi-k2.6": OpenRouterModel(
+        slug="moonshotai/kimi-k2.6",
+        storage_provider="kimi",
+        display_name="Kimi K2.6",
+        release_date="2026-04-20",
+        max_output_tokens=235929,
+        price_input=0.95,
+        price_output=4.0,
+        hosts=("moonshotai",),
+        reasoning={"enabled": True},  # thinking on/off only (no effort levels); on is Moonshot's default
+        shutdown_date="2026-12-31",
+    ),
+    "kimi-k2.7-code": OpenRouterModel(
+        slug="moonshotai/kimi-k2.7-code",
+        storage_provider="kimi",
+        display_name="Kimi K2.7 Code",
+        release_date="2026-06-12",
+        max_output_tokens=235929,
+        price_input=0.95,
+        price_output=4.0,
+        hosts=("moonshotai",),
+        reasoning={"enabled": True},  # thinking is always on (no effort levels)
+        shutdown_date="2026-12-31",
+    ),
+    "kimi-k3": OpenRouterModel(
+        slug="moonshotai/kimi-k3",
+        storage_provider="kimi",
+        display_name="Kimi K3",
+        release_date="2026-07-16",
+        max_output_tokens=943718,
+        price_input=3.0,
+        price_output=15.0,
+        hosts=("moonshotai",),
+        reasoning={"effort": "max"},  # low / high / max (Moonshot's default); always reasons
+    ),
+    "kimi-k3.1-pro": OpenRouterModel(
+        slug="moonshotai/kimi-k3.1-pro",
+        storage_provider="kimi",
+        display_name="Kimi K3.1 Pro",
+        release_date="2026-10-23",
+        max_output_tokens=943718,
+        price_input=2.0,
+        price_output=10.0,
+        hosts=("moonshotai/mxfp4",),  # Moonshot's standard endpoint (its other one is "highspeed")
+        reasoning={"effort": "max"},
+    ),
+    # Thinking Machines (Inkling), added 2026-12-11, open weights. Their own API is Tinker (src/providers/tinker.py
+    # for the base model); OpenRouter has no Thinking Machines endpoint, so each is pinned to a host serving their
+    # NVFP4 weights: native for Inkling 2 (trained and released in NVFP4), Thinking Machines' own NVFP4 checkpoint
+    # for Inkling and Inkling-Small (BF16 originals). DeepInfra serves three of the four, at full max output.
+    # Effort presets (Tinker cookbook): none 0.0 ... high 0.9 (default), xhigh = max 0.99, the level their
+    # benchmarks use. OpenRouter lists max as the highest. Max output is the host's cap (Tinker: "generation can
+    # run to the end of the model's context"). Inkling 2 Small and Mini moved to Tinker on 2026-12-12 (src/models.py
+    # ROUTES): DeepInfra stopped Inkling 2 Mini at 65,536 tokens though it accepted 943,718. These entries stay
+    # to read their earlier records.
+    "inkling": OpenRouterModel(  # leaves Tinker 2026-12-14; Modal serves the open weights independently
+        slug="thinkingmachines/inkling",
+        storage_provider="thinkingmachines",
+        display_name="Inkling",
+        release_date="2026-07-15",
+        max_output_tokens=262144,
+        price_input=1.2,
+        price_output=5.0,
+        hosts=("modal/nvfp4",),  # the only working host (Together is down)
+        reasoning={"effort": "max"},
+    ),
+    "inkling-small": OpenRouterModel(
+        slug="thinkingmachines/inkling-small",
+        storage_provider="thinkingmachines",
+        display_name="Inkling-Small",
+        release_date="2026-07-30",
+        max_output_tokens=262144,
+        price_input=0.45,
+        price_output=1.2,
+        hosts=("deepinfra/fp4",),  # the only host
+        reasoning={"effort": "max"},
+    ),
+    "inkling-2-small": OpenRouterModel(
+        slug="thinkingmachines/inkling-2-small",
+        storage_provider="thinkingmachines",
+        display_name="Inkling 2 Small",
+        release_date="2026-11-05",
+        max_output_tokens=943718,
+        price_input=0.285,
+        price_output=0.95,
+        hosts=("deepinfra/fp4",),
+        reasoning={"effort": "max"},  # reasoning is mandatory
+    ),
+    "inkling-2-mini": OpenRouterModel(
+        slug="thinkingmachines/inkling-2-mini",
+        storage_provider="thinkingmachines",
+        display_name="Inkling 2 Mini",
+        release_date="2026-11-20",
+        max_output_tokens=943718,
+        price_input=0.075,
+        price_output=0.3,
+        hosts=("deepinfra/fp4",),
+        reasoning={"effort": "max"},
+    ),
 }
 
 MAKER_NAMES: dict[str, str] = {
@@ -150,6 +259,7 @@ MAKER_NAMES: dict[str, str] = {
     "deepseek": "DeepSeek AI",
     "kimi": "Moonshot AI",
     "meta": "Meta",
+    "thinkingmachines": "Thinking Machines",
 }
 
 
@@ -371,7 +481,7 @@ def _send_once(
     try:
         with urllib.request.urlopen(request, timeout=timeout_s) as response:
             if payload.get("stream") is not True:
-                return json.loads(response.read().decode("utf-8"))
+                return _raise_on_choice_error(json.loads(response.read().decode("utf-8")))
             events: list[dict[str, Any]] = []
             streamed_chars = 0
             sse_handle = None
@@ -393,6 +503,8 @@ def _send_once(
             finally:
                 if sse_handle is not None:
                     sse_handle.close()
+            for event in events:
+                _raise_on_choice_error(event)
             return reconstruct_stream_payload(events)
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
@@ -402,6 +514,16 @@ def _send_once(
         raise RuntimeError(f"OpenRouter API error {exc.code}: {body}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"OpenRouter API connection error: {exc}") from exc
+
+
+def _raise_on_choice_error(payload: dict[str, Any]) -> dict[str, Any]:
+    """A host failing mid-generation can still come back as HTTP 200: the choice has `error` and finish_reason
+    "error" (Moonshot, 2026-12-11: 502 "Network connection lost", partial reasoning, no content). That's a failed
+    request, not a response, so raise instead of returning it for storage."""
+    for choice in payload.get("choices") or []:
+        if isinstance(choice, dict) and (choice.get("error") is not None or choice.get("finish_reason") == "error"):
+            raise RuntimeError(f"OpenRouter provider error mid-response: {json.dumps(choice.get('error'))}")
+    return payload
 
 
 def extract_output_text(payload: dict[str, Any]) -> str:

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from src.providers import anthropic, fireworks, gemini, grok, openai, openrouter
+from src.providers import anthropic, fireworks, gemini, grok, openai, openrouter, tinker
 from src.providers.base import ProviderAdapter
 
 ADAPTERS: dict[str, ProviderAdapter] = {
@@ -22,6 +22,7 @@ ADAPTERS: dict[str, ProviderAdapter] = {
         grok.ADAPTER,
         fireworks.ADAPTER,
         openrouter.ADAPTER,
+        tinker.ADAPTER,
     )
 }
 
@@ -35,6 +36,10 @@ ROUTES: dict[str, str] = {
     "gpt-5-nano-2025-08-07": "openrouter",
     "deepseek-v3p2": "openrouter",  # Fireworks dropped it 2026-12-04; moving off Fireworks 2026-12-10
     "llama-v3p3-70b-instruct": "openrouter",  # same
+    # OpenRouter's DeepInfra endpoint stopped Inkling 2 Mini at 65,536 tokens despite accepting 943,718 (8 of 17
+    # puzzles truncated, 2026-12-11); Thinking Machines' own Tinker serves both Inkling 2 models.
+    "inkling-2-mini": "tinker",
+    "inkling-2-small": "tinker",
 }
 
 # Models that can no longer be called (provider shut them down, or the host dropped them).
@@ -77,7 +82,7 @@ class ModelSpec:
     provider: str  # storage provider dir (openai, anthropic, deepseek, ...)
     model: str  # storage model dir
     display_name: str
-    runner_provider: str  # adapter name (openai, anthropic, gemini, xai, fireworks)
+    runner_provider: str  # adapter name (openai, anthropic, gemini, xai, fireworks, openrouter, tinker)
     release_date: str | None = None
     shutdown_date: str | None = None
 

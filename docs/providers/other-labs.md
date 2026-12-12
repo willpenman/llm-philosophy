@@ -1,5 +1,9 @@
 # Labs Without an Adapter (checked 2026-12-10)
 
+Since 2026-12-11, Moonshot AI (Kimi K2.6, K2.7 Code, K3, K3.1 Pro) and Thinking Machines (Inkling, Inkling-Small)
+run through OpenRouter, and Thinking Machines' Inkling 2 Mini Base, Inkling 2 Mini, and Inkling 2 Small through Tinker
+(`docs/providers/openrouter.md`, `docs/providers/tinker.md`). Their rows below are kept for reference.
+
 How each lab's models can be reached, for when we add them. Release dates, sources, and the host that served
 each model are in `docs/model_release_registry.md`. **Every lab below is reachable through OpenRouter**
 (`docs/providers/openrouter.md`; one tiny request per model on 2026-12-10), which is the planned route
@@ -10,11 +14,11 @@ intuition for API syntax).
 | Lab | Docs (fetched) | Fireworks serverless ids that answered | First-party API |
 | --- | --- | --- | --- |
 | DeepSeek | https://api-docs.deepseek.com/updates | `deepseek-v4p1-flash`, `deepseek-v4p1-flash-1017` | `deepseek-flash` (= V4.1 Flash 1017), `deepseek-v4-pro`. Chat Completions, Responses, and Messages formats; thinking effort `low`/`high`/`max`. No key yet (`DEEPSEEK_API_KEY`). |
-| Moonshot AI | https://github.com/MoonshotAI/Kimi-K3 | `kimi-k3`, `kimi-k3p1-pro` | Moonshot platform; unverified. |
+| Moonshot AI | https://platform.kimi.ai/docs/llms.txt (`.md` pages) | `kimi-k3`, `kimi-k3p1-pro` | Kimi API (`api.moonshot.ai/v1`, `MOONSHOT_API_KEY`): Chat Completions, Responses, Messages formats; no key. Supported via OpenRouter on Moonshot's endpoints (2026-12-11). |
 | Qwen (Alibaba) | https://docs.qwencloud.com/changelog/models (`.md` works) | `qwen3p8-max`, `qwen3p8-2p4t-a95b`, `qwen4-max` | QwenCloud; changelog says OpenAI- and Anthropic-compatible. Retires preview ids by routing them (`qwen4-max-preview` → `qwen4-max`). |
 | Mistral | https://docs.mistral.ai/llms.txt; model pages at `/llms/models/<id>/llms.txt` | none | Mistral API (ids like `mistral-large-4-0`). Retired ids either 400 `invalid_model` **or route to a replacement**. |
 | Meta (Muse) | https://ai.meta.com/blog/introducing-muse-spark-msl/ | `muse-spark-open` | Meta's Muse API; unverified (private preview at Muse Spark's launch). |
-| Thinking Machines | https://thinkingmachines.ai/news/ | `inkling-2-small`, `inkling-2-mini` (`inkling` is listed but 404s) | Tinker (their fine-tuning and sampling platform); Inkling 2 Small launched there first. |
+| Thinking Machines | https://thinkingmachines.ai/news/; Tinker docs https://tinker-docs.thinkingmachines.ai/llms.txt | `inkling-2-small`, `inkling-2-mini` (`inkling` is listed but 404s) | Tinker (`TINKER_API_KEY`): OpenAI-compatible chat completions and `/completions`. Base model supported via Tinker, chat models via OpenRouter (2026-12-11). |
 | Z.ai (Zhipu) | https://docs.z.ai/release-notes/new-released.md | `glm-5p3`, `glm-5p3-flash` | Z.ai API; unverified. |
 | MiniMax | https://platform.minimax.io/docs/release-notes/models.md | `minimax-m3`, `minimax-m3p1-flash` | MiniMax API; unverified. |
 | Tencent | https://huggingface.co/tencent/Hy4-Preview | `hy4-flash` | unverified. |

@@ -203,6 +203,10 @@ class ProviderAdapter:
         """Where a response came from, for `derived.served_by`: the API we called and the host that ran it."""
         return {"api": self.name, "host": self.name}
 
+    def derived_extras(self, model: str, request: dict[str, Any]) -> dict[str, Any]:
+        """More `derived` fields for response records, e.g. Tinker's prompt as text when it was sent as token IDs."""
+        return {}
+
     def served_model(self, payload: dict[str, Any]) -> str | None:
         """The model id the provider says produced `payload`, when it reports one."""
         value = payload.get("model")

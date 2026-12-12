@@ -87,10 +87,11 @@ def test_openai_models_have_rate_limits(model: str) -> None:
 
 
 # IN-FLIGHT SPEND (OpenRouter holds each running request's worst-case cost against a budget)
-def test_argon_runs_four_at_a_time_under_half_the_openrouter_budget() -> None:
-    spend = spend_limiter_for_model(openrouter.ADAPTER, "gemini-4-argon")
+def test_kimi_k3_runs_two_at_a_time_under_half_the_openrouter_budget() -> None:
+    """K3 holds the most (943,718 tokens at $15/M ≈ $14.16 per running request)."""
+    spend = spend_limiter_for_model(openrouter.ADAPTER, "kimi-k3")
     assert spend.capacity_usd == openrouter.IN_FLIGHT_BUDGET_USD * TARGET_FRACTION
-    assert spend.slots_for(openrouter.ADAPTER.worst_case_cost("gemini-4-argon", None)) == 4
+    assert spend.slots_for(openrouter.ADAPTER.worst_case_cost("kimi-k3", None)) == 2
 
 
 def test_openrouter_models_share_one_spend_budget() -> None:
