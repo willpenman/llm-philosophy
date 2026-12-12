@@ -78,10 +78,10 @@ Availability last checked **2026-12-10**:
 | OpenAI | GPT-5.1-Codex (`gpt-5.1-codex`) | 2025-11-13 | OpenAI no (shut down 2026-07-23); yes via OpenRouter (Azure) | https://developers.openai.com/codex/changelog | Codex release note. |
 | OpenAI | GPT-5.1-Codex-Mini (`gpt-5.1-codex-mini`) | 2025-11-13 | OpenAI no (shut down 2026-07-23); yes via OpenRouter (Azure) | https://developers.openai.com/codex/changelog | Codex release note. |
 | OpenAI | GPT-5.1-Codex-Max (`gpt-5.1-codex-max`) | 2025-11-13 | OpenAI no (shut down 2026-07-23); yes via OpenRouter (Azure) | https://developers.openai.com/codex/changelog | Codex release note. |
-| OpenAI | GPT-5 (`gpt-5-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5/ | Announcement. Supported. |
-| OpenAI | GPT-5 Pro (`gpt-5-pro-2025-10-06`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5/ | Pro availability listed in announcement; API snapshot 2025-10-06. Supported (added 2026-12-04). |
-| OpenAI | GPT-5 mini (`gpt-5-mini-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported (added 2026-12-04). |
-| OpenAI | GPT-5 nano (`gpt-5-nano-2025-08-07`) | 2025-08-07 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported (added 2026-12-04). |
+| OpenAI | GPT-5 (`gpt-5-2025-08-07`) | 2025-08-07 | OpenAI no (shut down 2026-12-11); yes via OpenRouter (Azure) | https://openai.com/index/introducing-gpt-5/ | Announcement. Supported until 2026-12-11. |
+| OpenAI | GPT-5 Pro (`gpt-5-pro-2025-10-06`) | 2025-08-07 | no (shut down 2026-12-11; no OpenRouter host) | https://openai.com/index/introducing-gpt-5/ | Pro availability listed in announcement; API snapshot 2025-10-06. Supported until 2026-12-11 (added 2026-12-04). |
+| OpenAI | GPT-5 mini (`gpt-5-mini-2025-08-07`) | 2025-08-07 | OpenAI no (shut down 2026-12-11); yes via OpenRouter (Azure) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported until 2026-12-11 (added 2026-12-04). |
+| OpenAI | GPT-5 nano (`gpt-5-nano-2025-08-07`) | 2025-08-07 | OpenAI no (shut down 2026-12-11); yes via OpenRouter (Azure) | https://openai.com/index/introducing-gpt-5-for-developers/ | API release (mini/nano). Supported until 2026-12-11 (added 2026-12-04). |
 | OpenAI (open weights) | gpt-oss-120b | 2025-08-05 | yes via OpenRouter (many hosts); Fireworks 404 | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. Not on the OpenAI API. |
 | OpenAI (open weights) | gpt-oss-20b | 2025-08-05 | yes via OpenRouter (many hosts); Fireworks 404 | https://help.openai.com/en/articles/9624314-model-release-notes | Open-weight release. |
 | OpenAI | GPT-5-Codex (`gpt-5-codex`) | 2025-09-15 | no (shut down 2026-07-23) | https://developers.openai.com/codex/changelog | Codex-only release. |
@@ -90,9 +90,9 @@ Availability last checked **2026-12-10**:
 | OpenAI | GPT-4.1 (`gpt-4.1-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Not supported. API release (4.1, 4.1 mini, 4.1 nano). |
 | OpenAI | GPT-4.1 mini (`gpt-4.1-mini-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Not supported. |
 | OpenAI | GPT-4.1 nano (`gpt-4.1-nano`) | 2025-04-14 | OpenAI no (shut down 2026-10-23); yes via OpenRouter (Azure) | https://openai.com/index/gpt-4-1/ | |
-| OpenAI | OpenAI o3 (`o3-2025-04-16`) | 2025-04-16 | yes (shutdown 2026-12-11) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. Supported. |
+| OpenAI | OpenAI o3 (`o3-2025-04-16`) | 2025-04-16 | no (shut down 2026-12-11; no OpenRouter host) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. Supported until 2026-12-11. |
 | OpenAI | OpenAI o4-mini (`o4-mini`) | 2025-04-16 | no (shut down 2026-10-23) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. |
-| OpenAI | OpenAI o3-pro (`o3-pro-2025-06-10`) | 2025-06-10 | yes (shutdown 2026-12-11) | https://help.openai.com/en/articles/9624314-model-release-notes | Pro release note. Supported (added 2026-12-04). |
+| OpenAI | OpenAI o3-pro (`o3-pro-2025-06-10`) | 2025-06-10 | no (shut down 2026-12-11; no OpenRouter host) | https://help.openai.com/en/articles/9624314-model-release-notes | Pro release note. Supported until 2026-12-11 (added 2026-12-04). |
 | OpenAI | OpenAI o3-mini (`o3-mini`) | 2025-01-31 | no (shut down 2026-10-23) | https://openai.com/index/openai-o3-mini/ | Announcement. |
 | OpenAI | GPT-4o (`gpt-4o-2024-11-20`) | 2024-11-20 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Not supported. Last GPT-4o snapshot. |
 | OpenAI | GPT-4o (`gpt-4o-2024-08-06`) | 2024-08-06 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Not supported. Structured-outputs snapshot. |

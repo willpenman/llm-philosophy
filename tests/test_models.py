@@ -89,5 +89,5 @@ def test_retiring_is_empty_after_shutdown_dates_pass() -> None:
 
 
 def test_select_by_display_name_and_provider_filter() -> None:
-    assert [s.model for s in select_models(["o3"])] == ["o3-2025-04-16"]
+    assert [s.model for s in select_models(["GPT 5.4"])] == ["gpt-5.4-2026-03-05"]
     assert all(s.runner_provider == "anthropic" for s in select_models(["ALL"], ["anthropic"]))

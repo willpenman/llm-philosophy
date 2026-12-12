@@ -76,6 +76,9 @@ Release dates, sources, and status for every model are in `docs/model_release_re
   - gpt-5-nano-2025-08-07: max output 128,000; $0.05 / $0.40 per M. Same effort support as mini.
   - Defaults: effort `high` for all four (their highest), summary `detailed`, streaming.
 - Shut down 2026-10-23 (404 `model_not_found` as of 2026-12-04): gpt-4-0613, gpt-4o-2024-05-13. Their notes above are historical.
+- Shut down 2026-12-11 (404 `model_not_found` "has been deprecated", probed 2026-12-11): o3, o3-pro, gpt-5, gpt-5-pro,
+  gpt-5-mini, gpt-5-nano. Their notes above are historical. OpenRouter's Azure endpoint still serves `openai/gpt-5`,
+  `openai/gpt-5-mini`, `openai/gpt-5-nano` (2026-12-11); `openai/gpt-5-pro`, `openai/o3`, `openai/o3-pro` have no host.
 - `max_output_tokens` above the documented max is never rejected for any model tested (o3 through GPT-5.4 Pro and the retiring batch); trust docs for the effective limit.
 
 ## Reasoning effort defaults (docs excerpt)

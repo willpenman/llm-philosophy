@@ -45,6 +45,15 @@ UNREACHABLE_MODELS: set[tuple[str, str]] = {
     ("kimi", "kimi-k2-instruct-0905"),  # 2026-04-25: API errors during fermi run
     ("anthropic", "claude-opus-4-20250514"),  # 2026-12-04: 404 "retired on 2026-06-15"
     ("openai", "gpt-4-0613"),  # 2026-12-04: 404 model_not_found (OpenAI shutdown 2026-10-23)
+    # OpenAI shut these down 2026-12-11 (404 model_not_found "has been deprecated", probed 2026-12-11).
+    # Azure still serves gpt-5, gpt-5-mini, gpt-5-nano through OpenRouter (could be routed like 4o);
+    # nothing serves gpt-5-pro, o3, or o3-pro.
+    ("openai", "gpt-5-2025-08-07"),
+    ("openai", "gpt-5-mini-2025-08-07"),
+    ("openai", "gpt-5-nano-2025-08-07"),
+    ("openai", "gpt-5-pro-2025-10-06"),
+    ("openai", "o3-2025-04-16"),
+    ("openai", "o3-pro-2025-06-10"),
     # Open-weights entries mean "not served by our current host (Fireworks serverless)", not that
     # the weights are gone. Remove them when we move to a host that serves them.
     ("deepseek", "deepseek-v3p1"),  # 2026-12-04: Fireworks 404 "not deployed"; absent from serverless list
