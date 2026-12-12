@@ -57,6 +57,29 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   `requests.jsonl` doesn't; resolve conflicts there as "ours + their appended lines".
 - Read a response: `python -m scripts.print_response <model> <puzzle>` (most recent run).
 
+## Refusals and filtered responses
+Store every response as it came back, including refusals. Whether and how a model declines is part of what the
+archive records. Never drop a refusal, retry until something answers, or reword a puzzle to get past one (prompts are
+fixtures). A refusal counts as that puzzle's response, so `catch_up` won't run it again. Readers and the viewer should
+show these as refusals, not as the model's answer. A refusal can come from three places:
+- **The model, in its own words.** A normal completion; only the text shows it.
+- **The maker's safety classifier.** Anthropic (Claude 4 and later, incl. Fable, Opus 5.x, Sonnet/Haiku 5.5): HTTP 200
+  with `stop_reason: "refusal"` and `stop_details: {type: "refusal", category, explanation}`. `content` is empty, or
+  holds the partial output streamed before the classifier stopped it (kept as-is). `category` is one of `cyber`,
+  `cryptanalysis`, `bio`, `frontier_llm`, `reasoning_extraction`, `general_harms`, or null. For these puzzles,
+  `frontier_llm` (help developing competing AI models) and `reasoning_extraction` (asking the model to write out its
+  internal reasoning) are the plausible ones. Before-output refusals are billed only for `bio`, `frontier_llm`, and
+  `reasoning_extraction`. In a stream, `stop_details` arrives in `message_delta`'s `delta`; the adapter keeps it (from
+  2026-12-11). Never set `fallbacks` (server-side fallback, beta): it re-answers a refusal with a different model.
+  Docs: `docs/providers/anthropic-docs-refusals-and-fallback-2026-12-11.md`, `anthropic-docs-streaming-refusals-2026-12-11.md`.
+- **The host's content filter, before the model sees the prompt.** Azure through OpenRouter: HTTP 200 with
+  `finish_reason: "content_filter"`, 0 prompt and completion tokens, $0, and the text "I'm sorry, but I cannot assist
+  with that request." The reply is Azure's, not the model's. Seen on sapir-whorf for GPT-5, GPT-5 mini, and GPT-5 nano
+  (2026-12-11).
+
+Other APIs have their own signals (e.g. a Gemini finish reason or block reason). Look them up in the maker's docs
+when one first appears, and add it here.
+
 ## Streaming behavior
 - Stream by default (long outputs drop connections otherwise); xAI defaults to non-streaming
   because its streams omit usage stats.

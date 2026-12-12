@@ -83,6 +83,16 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
 - Thinking content arrives via `delta.type="thinking_delta"` and a `signature_delta` before block stop.
 - `usage` in streaming events is cumulative.
 
+## Refusals (Claude 4 and later, incl. Fable, Opus 5.x, Sonnet / Haiku 5.5)
+- A safety-classifier refusal is HTTP 200 with `stop_reason: "refusal"` and `stop_details` (`type`, `category`,
+  `explanation`; category and explanation can be null). It can come before any output (`content: []`) or mid-stream
+  after partial output. In a stream, `stop_details` arrives in `message_delta`'s `delta`, and the adapter copies every
+  `delta` field into the stored payload. We store refusals as-is (`docs/spec.md`, "Refusals and filtered responses").
+- Server-side fallback (`fallbacks: "default"` + `server-side-fallback-2026-07-01` beta header) is opt-in. We don't
+  send it: the reply would come from another model (the served-model check would refuse to store it anyway).
+- Snapshots: `anthropic-docs-refusals-and-fallback-2026-12-11.md` (categories, billing),
+  `anthropic-docs-streaming-refusals-2026-12-11.md`.
+
 ## Usage fields
 - `usage.input_tokens`, `usage.output_tokens` are provided in message payloads.
 - Prompt caching adds `cache_creation_input_tokens` and `cache_read_input_tokens` fields.

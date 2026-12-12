@@ -386,10 +386,9 @@ def _reconstruct_stream_payload(events: list[dict[str, Any]]) -> dict[str, Any]:
         elif event_type == "message_delta":
             delta = data_payload.get("delta")
             if isinstance(delta, dict):
-                if "stop_reason" in delta:
-                    response_payload["stop_reason"] = delta.get("stop_reason")
-                if "stop_sequence" in delta:
-                    response_payload["stop_sequence"] = delta.get("stop_sequence")
+                # stop_reason, stop_sequence, and stop_details (a refusal's category and explanation), plus
+                # anything Anthropic adds later: all are top-level message fields.
+                response_payload.update(delta)
             usage = data_payload.get("usage")
             if isinstance(usage, dict):
                 response_payload["usage"] = usage

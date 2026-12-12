@@ -297,3 +297,27 @@ def test_opus_45_is_retiring_on_announced_date() -> None:
 
     assert ADAPTER.shutdown_date("claude-opus-4-5-20251101") == "2027-01-22"
     assert "claude-opus-4-5-20251101" in {s.model for s in retiring_models(date(2026, 12, 10))}
+
+
+# STREAMED REFUSALS (stop_details arrives in message_delta's delta; docs: handle-streaming-refusals, 2026-12-11)
+def test_streamed_refusal_keeps_stop_details() -> None:
+    from src.providers.anthropic import _reconstruct_stream_payload
+
+    events = [
+        {"event": "message_start", "data": {"type": "message_start", "message": {
+            "id": "msg_1", "model": "claude-opus-4-7", "role": "assistant", "content": [],
+            "stop_reason": None, "stop_details": None, "usage": {"input_tokens": 412, "output_tokens": 0}}}},
+        {"event": "content_block_start", "data": {"type": "content_block_start", "index": 0,
+            "content_block": {"type": "text", "text": ""}}},
+        {"event": "content_block_delta", "data": {"type": "content_block_delta", "index": 0,
+            "delta": {"type": "text_delta", "text": "Partial"}}},
+        {"event": "message_delta", "data": {"type": "message_delta", "delta": {
+            "stop_reason": "refusal", "stop_sequence": None,
+            "stop_details": {"type": "refusal", "category": "frontier_llm", "explanation": "Declined."}},
+            "usage": {"output_tokens": 3}}},
+        {"event": "message_stop", "data": {"type": "message_stop"}},
+    ]
+    payload = _reconstruct_stream_payload(events)
+    assert payload["stop_reason"] == "refusal"
+    assert payload["stop_details"] == {"type": "refusal", "category": "frontier_llm", "explanation": "Declined."}
+    assert payload["content"] == [{"type": "text", "text": "Partial"}]  # partial output is archived as sent
