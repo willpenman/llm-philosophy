@@ -30,6 +30,9 @@ ADAPTERS: dict[str, ProviderAdapter] = {
 # derived.served_by.api; records without it predate 2026-12-10 and came from the directory's default adapter).
 ROUTES: dict[str, str] = {
     "gpt-4o-2024-05-13": "openrouter",  # OpenAI shut it down 2026-10-23; Azure serves it via OpenRouter
+    "gpt-5-2025-08-07": "openrouter",  # OpenAI shut these down 2026-12-11; Azure serves them via OpenRouter
+    "gpt-5-mini-2025-08-07": "openrouter",
+    "gpt-5-nano-2025-08-07": "openrouter",
     "deepseek-v3p2": "openrouter",  # Fireworks dropped it 2026-12-04; moving off Fireworks 2026-12-10
     "llama-v3p3-70b-instruct": "openrouter",  # same
 }
@@ -46,11 +49,7 @@ UNREACHABLE_MODELS: set[tuple[str, str]] = {
     ("anthropic", "claude-opus-4-20250514"),  # 2026-12-04: 404 "retired on 2026-06-15"
     ("openai", "gpt-4-0613"),  # 2026-12-04: 404 model_not_found (OpenAI shutdown 2026-10-23)
     # OpenAI shut these down 2026-12-11 (404 model_not_found "has been deprecated", probed 2026-12-11).
-    # Azure still serves gpt-5, gpt-5-mini, gpt-5-nano through OpenRouter (could be routed like 4o);
-    # nothing serves gpt-5-pro, o3, or o3-pro.
-    ("openai", "gpt-5-2025-08-07"),
-    ("openai", "gpt-5-mini-2025-08-07"),
-    ("openai", "gpt-5-nano-2025-08-07"),
+    # gpt-5, gpt-5-mini, gpt-5-nano now run on Azure through OpenRouter (ROUTES); nothing serves these three.
     ("openai", "gpt-5-pro-2025-10-06"),
     ("openai", "o3-2025-04-16"),
     ("openai", "o3-pro-2025-06-10"),

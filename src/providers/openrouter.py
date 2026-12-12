@@ -2,7 +2,7 @@
 
 Used for models we can't reach directly: Gemini 4 Argon (Google closed it to projects that hadn't
 called it before its deprecation), models whose maker retired them but another cloud still serves
-(gpt-4o-2024-05-13 on Azure), and open-weights models (replacing Fireworks, 2026-12-10). Records are
+(gpt-4o-2024-05-13 and GPT-5 / mini / nano on Azure), and open-weights models (replacing Fireworks, 2026-12-10). Records are
 stored under the model's maker (responses/gemini/gemini-4-argon/); `derived.served_by` records that
 OpenRouter ran it and which host served it.
 
@@ -82,6 +82,42 @@ MODELS: dict[str, OpenRouterModel] = {
         price_input=5.0,
         price_output=15.0,
         hosts=("azure",),
+    ),
+    # GPT-5 family: OpenAI shut them down 2026-12-11; Azure serves the same snapshots (endpoints named
+    # "Azure | openai/gpt-5-2025-08-07" etc.) and returns the reasoning summary (`reasoning.summary`) like the
+    # OpenAI API did. Same max output and reasoning as on the OpenAI API (high is their highest effort).
+    "gpt-5-2025-08-07": OpenRouterModel(
+        slug="openai/gpt-5",
+        storage_provider="openai",
+        display_name="GPT 5",
+        release_date="2025-08-07",
+        max_output_tokens=128000,
+        price_input=1.25,
+        price_output=10.0,
+        hosts=("azure",),
+        reasoning={"effort": "high", "summary": "detailed"},
+    ),
+    "gpt-5-mini-2025-08-07": OpenRouterModel(
+        slug="openai/gpt-5-mini",
+        storage_provider="openai",
+        display_name="GPT 5 mini",
+        release_date="2025-08-07",
+        max_output_tokens=128000,  # OpenAI's documented max (Azure lists 360,000)
+        price_input=0.25,
+        price_output=2.0,
+        hosts=("azure",),
+        reasoning={"effort": "high", "summary": "detailed"},
+    ),
+    "gpt-5-nano-2025-08-07": OpenRouterModel(
+        slug="openai/gpt-5-nano",
+        storage_provider="openai",
+        display_name="GPT 5 nano",
+        release_date="2025-08-07",
+        max_output_tokens=128000,  # OpenAI's documented max, as stated on the OpenAI API (Azure lists 360,000)
+        price_input=0.05,
+        price_output=0.4,
+        hosts=("azure",),
+        reasoning={"effort": "high", "summary": "detailed"},  # as on the OpenAI API (high is its highest effort)
     ),
     "deepseek-v3p2": OpenRouterModel(  # Fireworks dropped it 2026-12-04
         slug="deepseek/deepseek-v3.2",

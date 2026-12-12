@@ -75,14 +75,20 @@ adapter handles it:
 - `temperature`, `top_p`, and `tools` are accepted.
 - Price: $4 / $20 per M tokens (OpenRouter list price, equal to Google's standard rate).
 
-### Moved from other adapters (2026-12-10, live-verified)
+### Moved from other adapters (2026-12-10 / 2026-12-11, live-verified)
 | id | slug | pinned endpoint | max output | reasoning | notes |
 | --- | --- | --- | --- | --- | --- |
 | `gpt-4o-2024-05-13` | `openai/gpt-4o-2024-05-13` | `azure` (only host) | 4,096 (Azure cap; we stated 64,000 on the OpenAI API, outputs were under 1,200) | none | $5 / $15 |
+| `gpt-5-2025-08-07`, `gpt-5-mini-2025-08-07`, `gpt-5-nano-2025-08-07` (2026-12-11) | `openai/gpt-5`, `openai/gpt-5-mini`, `openai/gpt-5-nano` | `azure` (only host; endpoints named `Azure \| openai/gpt-5-2025-08-07` etc., the same snapshots) | 128,000 (OpenAI's documented max, as stated before; Azure lists 128,000 for GPT-5 and 360,000 for mini/nano; 128,001 accepted by all, 360,001 by nano) | `{"effort": "high", "summary": "detailed"}` as on the OpenAI API; mandatory (`none` → 400); `minimal`…`xhigh` accepted (OpenAI rejected xhigh); returns `reasoning.summary` text + `reasoning.encrypted` | $1.25 / $10, $0.25 / $2, $0.05 / $0.40; temperature → 404 "No endpoints found that can handle the requested parameters" (not supported, never sent); tools OK. **Azure content filter**, see below |
 | `deepseek-v3p2` | `deepseek/deepseek-v3.2` | `baidu/fp8` (native FP8; DeepInfra is FP4) | 64,000 (as on Fireworks) | `{"enabled": true}` (on/off only), readable | $0.28 / $0.42; this endpoint rejects tools |
 | `llama-v3p3-70b-instruct` | `meta-llama/llama-3.3-70b-instruct` | `coreweave/fp16` (full precision) | 8,192 (as on Fireworks) | none | $0.71 / $0.71 |
 
 None of the three hosts enforces the max (max+1 accepted). Temperature is accepted on all of them.
+
+**Azure content filter.** Azure screens prompts before the model sees them. GPT-5 nano's sapir-whorf request (rows of raw
+token IDs) came back 200 with `finish_reason: "content_filter"`, 0 prompt and completion tokens, $0, the content
+"I'm sorry, but I cannot assist with that request.", and only an encrypted reasoning item (2026-12-11). That reply is
+Azure's, not the model's. We archive it as-is, like any response; readers can tell it apart by the `content_filter` finish reason.
 Not moved:
 - **Kimi K2.5**: Bedrock (non-provisional) ignores reasoning and answers in instant mode. The archived Fireworks runs had
   ~12k chars of reasoning each, so Bedrock would archive a different mode under the same name. The other host,
@@ -94,6 +100,7 @@ Allowing provisional providers (https://openrouter.ai/settings/privacy) would op
 One tiny request per slug. Hosts are in `docs/model_release_registry.md`. Notably, these models are gone from their
 makers but still served elsewhere:
 - Azure: `openai/gpt-4o-2024-05-13` (archived and supported, runner currently on the OpenAI API), `openai/gpt-4.1-nano`,
+  `openai/gpt-5`, `openai/gpt-5-mini`, `openai/gpt-5-nano` (dated 2025-08-07 snapshots; OpenAI shut them down 2026-12-11; all three now run here),
   `openai/gpt-5.1-codex(-mini/-max)`, `openai/gpt-5.2-codex`.
 - Amazon Bedrock: `anthropic/claude-opus-4.1`, `anthropic/claude-sonnet-4.5`, `moonshotai/kimi-k2.5` (archived).
 - Third-party open-weights hosts: `deepseek/deepseek-v3.2` and `deepseek/deepseek-chat-v3.1` (both archived),
