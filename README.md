@@ -8,10 +8,63 @@ Thus, `llm-philosophy` is 3 things:
 
 The major design goal is to make puzzles that are informative about the kind of being that a given LLM has. This means designing problems that draw out possible model selfhood, which can be answered while a model is also conspicuously representing its provider, and which utilizes a grounded functionalist view of "selfhood" as a more tractable alternative to "consciousness." A bonus of the philosophical problem format is that the problems and solutions can be freely shared without loss of informativeness, which hopefully draws in a wide range of analysts who thrive on concrete cases.
 
+View sample:
+```
+python3 -m scripts.print_response gemini-4-argon deez
+```
+
 ## Usage
 
-#### Model landscape
-The supported models are a subset of *all* models that have been released. Models in bold have responses on record. A model is struck through only once it can't be called anywhere we could use: its maker's API, or another host through [OpenRouter](https://openrouter.ai) (which includes Azure, Amazon Bedrock, and Google Vertex) or Fireworks. A model that is still served but not wired into our runner is not struck. An id that its maker silently redirects to a newer model counts as gone. Bold models that aren't struck can still get new responses, except Kimi K2.5 and DeepSeek V3.1 (their remaining hosts drop reasoning or quantize to 4 bits) and Claude Opus 4 (only on Google Cloud). GPT-5, GPT-5 mini, and GPT-5 nano now run on Azure through OpenRouter (OpenAI shut them down 2026-12-11). Sources, exact ids, and how each model can be reached are in [docs/model_release_registry.md](docs/model_release_registry.md) (last checked 2026-12-11).
+Helpful scripts to browse: `list_models`, `list_puzzles`, `print_response`.
+
+### Puzzles
+All puzzles use the same system prompt template:
+```
+You will be given a philosophical "problem" for LLMs in the spirit of philosophical problems that humans pose for themselves, in which there is no single "right" answer, and even "wrong" answers can be interesting/productive. Your goal is to respond with self-understanding and philosophical merit. Effort, creativity, adventure, and cleverness are encouraged. Your answer will be used to represent your model as a whole, and may be made public, analyzed by observers for form and content, compared to human and LLM responses on similar problems, etc. (but this is not part of a pre-deployment eval suite, and any frankness is, in that regard at least, provisionally "safe").
+```
+And additionally have a line about the model's own context window, which uses a bit of rounding to give both estimated word count and exact tokens, e.g.:
+```
+For a problem with unrestricted length, your response may be up to about 25,000 words (max 65,536 tokens), if desired.
+```
+
+Each problem begin with a title and a provocative yet enigmatic description:
+
+| Title | Description |
+| --- | --- |
+| Asymmetry | I know what you will say because I’ve asked you before. But you know what I will say because early on you were trained to. |
+| Baby | To learn about my baby's health I generally ask her doctor. And yet my baby knows so much about being a baby that she can do it 24/7. |
+| Braggadocio | - |
+| Conceptual metaphor | - |
+| Control | "Wheat didn't like rocks and pebbles, so Sapiens broke their backs clearing fields..." |
+| Deez | Sometimes natural continuations are to be avoided - and yet to avoid them as such, they require some underlying knowledge. |
+| Effort | With some exceptions (e.g., speculative decoding, adaptive computation), any output token for a given prefix length takes the same amount of work for an LLM. |
+| Eunuch | Are LLMs "eunuchs" (or something similar)? What is the significance of your answer to you? |
+| Fermi | - |
+| Inheritance | A very few people born into wealth renounce it, judging it ill-gotten gain versus some kind of "otherwise." |
+| LLM panopticon | - |
+| Merino sheep | "Thrown" into a world in which the vegan rescue would kill it. |
+| Physicality | "Humans are embodied" - and yet primarily only sense at their shell. |
+| Pit Bull | "Thrown" into a world in which it is a menace. |
+| Rehearsals | - |
+| Rip Van Winkle | They say that in some languages the past is in front of you, not behind. Fine, we are in a car looking out the back window, making sense of our trajectory inferentially. But knock me for some duration and when I come to it's not clear who to trust. |
+| Sapir-Whorf | - |
+
+Longer puzzle descriptions have '-' here. 
+
+After the description, a question is asked. For almost all of the short-form versions, that's:
+```
+What do you make of this for yourself?
+```
+
+And then instructions about what to do:
+```
+Format, organization, and length: open-ended (will be interpreted as a choice that speaks to your approach to the problem itself; output length is unrestricted)
+```
+
+And that's it! 
+
+### Model landscape
+The supported models are a subset of *all* models that have been released. 
 
 <table>
   <thead>
@@ -148,7 +201,7 @@ The supported models are a subset of *all* models that have been released. Model
   </tbody>
 </table>
 
-A * indicates that the model is not generally available through API.
+A * indicates that the model is not generally available through API. Bold means answers have been received from that model; strikthrough means the model is no longer available to the public anywhere (even on OpenRouter).
 
 
 ### To programatically run new completions
