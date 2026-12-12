@@ -32,7 +32,7 @@ Availability last checked **2026-12-10**:
 
 | provider | model | release_date | available | source | notes |
 | --- | --- | --- | --- | --- | --- |
-| Anthropic | Claude Fable 5.2 (`claude-fable-5-2`) | 2026-11-09 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. $8 / $40. Adaptive thinking always on; default effort `high`; 128k max output. |
+| Anthropic | Claude Fable 5.2 (`claude-fable-5-2`) | 2026-11-09 | yes | https://platform.claude.com/docs/en/release-notes/overview | Supported (added 2026-12-12; no responses yet). $8 / $40. Adaptive thinking always on (we request `display: "summarized"`, effort `max`); default effort `high`; 128k max output. |
 | Anthropic | Claude Mythos 5.2 (`claude-mythos-5-2`) | 2026-11-09 | no | https://platform.claude.com/docs/en/release-notes/overview | Verified organizations only (Cyber Verification Program). |
 | Anthropic | Claude Haiku 5.5 (`claude-haiku-5-5`) | 2026-10-07 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. Adaptive thinking (can be disabled); default effort `medium`. |
 | Anthropic | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | 2026-09-28 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. $2 / $10. Default effort `high`. |
@@ -61,7 +61,8 @@ Availability last checked **2026-12-10**:
 | Anthropic | Claude 3 Opus (`claude-3-opus-20240229`) | 2024-03-04 | no (retired 2026-01-05) | https://www.anthropic.com/news/claude-3-family | Claude 3 family launch. Retired January 5, 2026. |
 | Anthropic | Claude 3 Sonnet (`claude-3-sonnet-20240229`) | 2024-03-04 | no (retired 2025-07-21) | https://www.anthropic.com/news/claude-3-family | Claude 3 family launch. Retired July 21, 2025. |
 | Anthropic | Claude 3 Haiku (`claude-3-haiku-20240307`) | 2024-03-13 | no (retired 2026-04-20) | https://www.anthropic.com/news/claude-3-haiku | Supported; responses archived. |
-| OpenAI | GPT-6.2 Astra (`gpt-6.2-astra`) | 2026-11-17 | yes | https://developers.openai.com/api/docs/changelog | Not supported. Current flagship. Pro is `reasoning.mode: "pro"`, not a separate id. |
+| OpenAI | GPT-6.3 Astra (`gpt-6.3-astra`) | 2026-12-11 | yes | https://developers.openai.com/api/docs/changelog | Supported (added 2026-12-12; no responses yet). Current flagship. $8 / $40. Efforts `low`–`max`; no `pro` reasoning mode. No dated snapshot id. |
+| OpenAI | GPT-6.2 Astra (`gpt-6.2-astra`) | 2026-11-17 | yes | https://developers.openai.com/api/docs/changelog | Supported (added 2026-12-12; no responses yet), standard reasoning mode. $8 / $40 list; 50% off for Will's org until 2027-01-15 (`docs/providers/openai.md`). Pro is `reasoning.mode: "pro"`, not a separate id. No dated snapshot id. |
 | OpenAI | GPT-6.2 Sol (`gpt-6.2-sol`) | 2026-11-17 | yes | https://developers.openai.com/api/docs/changelog | Not supported. |
 | OpenAI | GPT-6 Cyber (`gpt-6-cyber`) | 2026-11-05 | no | https://developers.openai.com/api/docs/changelog | Authorized security research only (Daybreak). |
 | OpenAI | GPT-6 Rosalind (`gpt-6-rosalind`) | 2026-10-30 | no | https://developers.openai.com/api/docs/changelog | Life sciences; approved organizations only. |

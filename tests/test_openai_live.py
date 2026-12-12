@@ -93,6 +93,8 @@ REASONING_MODELS = [
     "gpt-5.2-pro-2025-12-11",
     "gpt-5.4-2026-03-05",
     "gpt-5.4-pro-2026-03-05",
+    "gpt-6.2-astra",
+    "gpt-6.3-astra",
 ]
 NON_REASONING_MODELS = ["gpt-4o-2024-05-13", "gpt-4-0613"]
 ALL_MODELS = REASONING_MODELS + NON_REASONING_MODELS
@@ -109,6 +111,8 @@ REASONING_EFFORTS: dict[str, tuple[list[str], list[str]]] = {
     "gpt-5.2-pro-2025-12-11": (["medium", "high", "xhigh"], []),
     "gpt-5.4-2026-03-05": (["none", "low", "medium", "high", "xhigh"], []),
     "gpt-5.4-pro-2026-03-05": (["medium", "high", "xhigh"], []),
+    "gpt-6.2-astra": (["low", "medium", "high", "xhigh", "max"], ["none", "minimal"]),
+    "gpt-6.3-astra": (["low", "medium", "high", "xhigh", "max"], ["none", "minimal"]),
 }
 EFFORT_ACCEPT_CASES = [(m, e) for m, (ok, _) in REASONING_EFFORTS.items() for e in ok]
 EFFORT_REJECT_CASES = [(m, e) for m, (_, bad) in REASONING_EFFORTS.items() for e in bad]
@@ -127,6 +131,8 @@ IGNORES_STATED_MAX_OUTPUT = [
     "gpt-5.2-pro-2025-12-11",
     "gpt-5.4-2026-03-05",
     "gpt-5.4-pro-2026-03-05",
+    "gpt-6.2-astra",
+    "gpt-6.3-astra",
 ]
 
 STREAMING_MODELS = [
@@ -140,6 +146,8 @@ STREAMING_MODELS = [
     "gpt-5.2-pro-2025-12-11",
     "gpt-5.4-2026-03-05",
     "gpt-5.4-pro-2026-03-05",
+    "gpt-6.2-astra",
+    "gpt-6.3-astra",
     "gpt-4o-2024-05-13",
     "gpt-4-0613",
 ]

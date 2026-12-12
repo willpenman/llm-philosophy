@@ -65,6 +65,8 @@ def test_build_response_request_supports_o3_parameters() -> None:
         ("gpt-5.2-pro-2025-12-11", 128000),
         ("gpt-5.4-2026-03-05", 128000),
         ("gpt-5.4-pro-2026-03-05", 128000),
+        ("gpt-6.2-astra", 128000),
+        ("gpt-6.3-astra", 128000),
     ],
 )
 def test_build_response_request_uses_default_max_output_tokens(model: str, expected: int) -> None:
@@ -133,6 +135,8 @@ def test_build_response_request_includes_streaming_flags() -> None:
         ("gpt-5.2-pro-2025-12-11", "GPT-5.2 Pro", 21.0, 168.0),
         ("gpt-5.4-2026-03-05", "GPT 5.4", 2.5, 15.0),
         ("gpt-5.4-pro-2026-03-05", "GPT 5.4 Pro", 30.0, 180.0),
+        ("gpt-6.2-astra", "GPT 6.2 Astra", 8.0, 40.0),  # list price; see the promo note in openai.py
+        ("gpt-6.3-astra", "GPT 6.3 Astra", 8.0, 40.0),
         ("gpt-4-0613", "GPT-4 update 1", 30.0, 60.0),
         ("o3-pro-2025-06-10", "o3-pro", 20.0, 80.0),
         ("gpt-5-pro-2025-10-06", "GPT 5 Pro", 15.0, 120.0),
@@ -189,6 +193,8 @@ def test_default_reasoning_effort_for_model() -> None:
     assert default_reasoning_effort_for_model("gpt-5.2-pro-2025-12-11") == "xhigh"
     assert default_reasoning_effort_for_model("gpt-5.4-2026-03-05") == "xhigh"
     assert default_reasoning_effort_for_model("gpt-5.4-pro-2026-03-05") == "xhigh"
+    assert default_reasoning_effort_for_model("gpt-6.2-astra") == "max"
+    assert default_reasoning_effort_for_model("gpt-6.3-astra") == "max"
     assert default_reasoning_effort_for_model("o3-2025-04-16") == "high"
     assert default_reasoning_effort_for_model("gpt-5-2025-08-07") == "high"
     assert default_reasoning_effort_for_model("gpt-5.2-2025-12-11") == "high"

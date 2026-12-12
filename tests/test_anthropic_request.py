@@ -161,9 +161,10 @@ def test_build_messages_request_accepts_adaptive_thinking_with_display_for_opus_
     assert payload["thinking"] == {"type": "adaptive", "display": "summarized"}
 
 
-def test_default_thinking_config_includes_display_for_opus_47() -> None:
-    """Opus 4.7 defaults to omitted display, so default config must include summarized."""
-    config = default_thinking_config_for_model("claude-opus-4-7")
+@pytest.mark.parametrize("model", ["claude-opus-4-7", "claude-fable-5-2"])
+def test_default_thinking_config_includes_display(model: str) -> None:
+    """Opus 4.7 and Fable default to omitted display, so default config must include summarized."""
+    config = default_thinking_config_for_model(model)
     assert config == {"type": "adaptive", "display": "summarized"}
 
 
@@ -234,6 +235,7 @@ def test_build_messages_request_rejects_temperature_with_adaptive_thinking() -> 
 @pytest.mark.parametrize(
     ("model", "alias", "input_cost", "output_cost"),
     [
+        ("claude-fable-5-2", "Claude Fable 5.2", 8.0, 40.0),
         ("claude-opus-4-7", "Claude Opus 4.7", 5.0, 25.0),
         ("claude-opus-4-6", "Claude Opus 4.6", 5.0, 25.0),
         ("claude-sonnet-4-6", "Claude Sonnet 4.6", 3.0, 15.0),

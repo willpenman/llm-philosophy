@@ -16,6 +16,8 @@ from src.rate_limits import RateLimit
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
+    "gpt-6.3-astra": {"max_output_tokens": 128000},
+    "gpt-6.2-astra": {"max_output_tokens": 128000},
     "o3-2025-04-16": {"max_output_tokens": 100000},
     "gpt-4o-2024-05-13": {"max_output_tokens": 64000},
     "gpt-5-2025-08-07": {"max_output_tokens": 128000},
@@ -33,6 +35,10 @@ MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
 SUPPORTED_MODELS: set[str] = set(MODEL_DEFAULTS.keys())
 
 PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
+    "gpt-6.3-astra": {"input": 8.0, "output": 40.0},
+    # List price. Will's org gets 50% off GPT-6.2 Astra until 2027-01-15 (billed as half the usage);
+    # we keep list prices, so costs shown for runs in that window are double the charge.
+    "gpt-6.2-astra": {"input": 8.0, "output": 40.0},
     "o3-2025-04-16": {"input": 2.0, "output": 8.0},
     "gpt-4o-2024-05-13": {"input": 2.5, "output": 10.0},
     "gpt-5-2025-08-07": {"input": 1.25, "output": 10.0},
@@ -48,6 +54,8 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
+    "gpt-6.3-astra": "2026-12-11",
+    "gpt-6.2-astra": "2026-11-17",
     "o3-2025-04-16": "2025-04-16",
     "gpt-4o-2024-05-13": "2024-05-13",
     "gpt-5-2025-08-07": "2025-08-07",
@@ -78,6 +86,8 @@ MODEL_SHUTDOWN_DATES: dict[str, str] = {
 # Will's org rate limits (OpenAI limits page, 2026-12-04): model -> (shared-limit group, TPM, RPM).
 # Runners pace each group to TARGET_FRACTION of these (src/rate_limits.py); see docs/providers/openai.md.
 RATE_LIMITS: dict[str, tuple[str, int, int]] = {
+    "gpt-6.3-astra": ("gpt-6.3-astra", 4_000_000, 10_000),
+    "gpt-6.2-astra": ("gpt-6.2-astra", 4_000_000, 10_000),
     "o3-2025-04-16": ("o3", 2_000_000, 10_000),
     "o3-pro-2025-06-10": ("o3-pro", 200_000, 1_000),
     "gpt-4o-2024-05-13": ("gpt-4o", 2_000_000, 10_000),
@@ -102,6 +112,8 @@ REQUEST_TPM: dict[str, int] = {
 }
 
 MODEL_ALIASES: dict[str, str] = {
+    "gpt-6.3-astra": "GPT 6.3 Astra",
+    "gpt-6.2-astra": "GPT 6.2 Astra",
     "o3-2025-04-16": "o3",
     "gpt-4o-2024-05-13": "4o",
     "gpt-5-2025-08-07": "GPT 5",
@@ -121,6 +133,8 @@ PROVIDER_ALIASES: dict[str, str] = {
 }
 
 REASONING_MODELS: set[str] = {
+    "gpt-6.3-astra",
+    "gpt-6.2-astra",
     "o3-2025-04-16",
     "o3-pro-2025-06-10",
     "gpt-5-pro-2025-10-06",
@@ -178,6 +192,8 @@ def supports_reasoning(model: str) -> bool:
 
 def default_reasoning_effort_for_model(model: str) -> str | None:
     """Return default reasoning effort for the model, or None if not a reasoning model."""
+    if model in {"gpt-6.3-astra", "gpt-6.2-astra"}:
+        return "max"
     if model in {
         "gpt-5.2-pro-2025-12-11",
         "gpt-5.4-2026-03-05",

@@ -42,6 +42,7 @@ def _skip_if_live_disabled() -> None:
 @pytest.mark.parametrize(
     "model",
     [
+        "claude-fable-5-2",
         "claude-opus-4-7",
         "claude-opus-4-6",
         "claude-sonnet-4-6",
@@ -107,9 +108,9 @@ def test_anthropic_accepts_temperature_without_thinking_live(model: str) -> None
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["claude-opus-4-7"])
+@pytest.mark.parametrize("model", ["claude-fable-5-2", "claude-opus-4-7"])
 def test_anthropic_rejects_temperature_live(model: str) -> None:
-    """Opus 4.7 deprecates temperature entirely."""
+    """Opus 4.7 deprecates temperature entirely; Fable 5.2 rejects any non-default value."""
     _skip_if_live_disabled()
     payload = {
         "model": model,
@@ -130,6 +131,7 @@ def test_anthropic_rejects_temperature_live(model: str) -> None:
 @pytest.mark.parametrize(
     ("model", "thinking"),
     [
+        ("claude-fable-5-2", {"type": "adaptive", "display": "summarized"}),
         ("claude-opus-4-7", {"type": "adaptive", "display": "summarized"}),
         ("claude-opus-4-6", {"type": "adaptive"}),
         ("claude-sonnet-4-6", {"type": "adaptive"}),
@@ -154,7 +156,7 @@ def test_anthropic_accepts_thinking_live(model: str, thinking: dict[str, object]
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", ["claude-3-haiku-20240307"])
+@pytest.mark.parametrize("model", ["claude-3-haiku-20240307", "claude-fable-5-2"])  # Fable: adaptive only
 def test_anthropic_rejects_thinking_live(model: str) -> None:
     _skip_if_live_disabled()
     payload = {
@@ -173,7 +175,9 @@ def test_anthropic_rejects_thinking_live(model: str) -> None:
 
 # MAX OUTPUT TOKENS
 @pytest.mark.live
-@pytest.mark.parametrize(("model", "max_output_tokens"), [("claude-sonnet-4-6", 128000)])
+@pytest.mark.parametrize(
+    ("model", "max_output_tokens"), [("claude-sonnet-4-6", 128000), ("claude-fable-5-2", 128000)]
+)
 def test_anthropic_accepts_documented_max_output_tokens_live(model: str, max_output_tokens: int) -> None:
     """The documented max works on the plain Messages API with streaming and no beta header.
 
@@ -198,6 +202,7 @@ def test_anthropic_accepts_documented_max_output_tokens_live(model: str, max_out
 @pytest.mark.parametrize(
     ("model", "max_output_tokens"),
     [
+        ("claude-fable-5-2", 128001),
         ("claude-opus-4-7", 128001),
         ("claude-opus-4-6", 128001),
         ("claude-sonnet-4-6", 128001),  # documented max was 64k at launch (64001 was accepted); 128k since

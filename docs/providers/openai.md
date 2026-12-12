@@ -23,7 +23,8 @@ Release dates, sources, and status for every model are in `docs/model_release_re
   - Retiring 2027-04-01: `gpt-5.1-2025-11-13`, `gpt-5.3-codex`, `gpt-5.4-nano-2026-03-17`.
   - No date: `gpt-5.4-mini-2026-03-17`, `gpt-5.5-2026-04-23`, `gpt-5.5-pro-2026-04-23`, `gpt-5.6-sol`,
     `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`,
-    `gpt-6.2-astra`, `gpt-6.2-sol`, `chat-latest` (moving pointer to the ChatGPT model; don't archive under it).
+    `gpt-6.2-sol`, `chat-latest` (moving pointer to the ChatGPT model; don't archive under it).
+  - `gpt-6.2-astra` and `gpt-6.3-astra` (released 2026-12-11) are supported since 2026-12-12; neither has a shutdown date.
   - The GPT-5.6/6.x ids are undated in the models list, and `GET /v1/models` shows no dated snapshots for them.
     Check for snapshot ids before adding one, so the archive pins a fixed model.
 - Restricted (not generally callable): GPT-Rosalind / GPT-6 Rosalind, GPT-5.6 Cyber, GPT-6 Cyber, `-healthcare` configs.
@@ -80,7 +81,21 @@ Release dates, sources, and status for every model are in `docs/model_release_re
   gpt-5-mini, gpt-5-nano. Their notes above are historical. OpenRouter's Azure endpoint still serves `openai/gpt-5`,
   `openai/gpt-5-mini`, `openai/gpt-5-nano` (2026-12-11); `openai/gpt-5-pro`, `openai/o3`, `openai/o3-pro` have no host.
   gpt-5, gpt-5-mini, gpt-5-nano now run there (docs/providers/openrouter.md).
-- `max_output_tokens` above the documented max is never rejected for any model tested (o3 through GPT-5.4 Pro and the retiring batch); trust docs for the effective limit.
+- gpt-6.3-astra, gpt-6.2-astra (added and live-verified 2026-12-12; model pages, reasoning guide, GPT-6.2/6.3 migration guides):
+  - No dated snapshot ids (`GET /v1/models` lists only the plain ids and `-healthcare` configs), so we archive under the
+    plain id. Responses report the same id in `model`, so `check_served_model` passes; it will catch a silent redirect.
+  - Supported: `system`/`user` input items, `max_output_tokens`, `reasoning` with `summary: "detailed"` (summaries come
+    back at effort `max`), `tools`, `stream`.
+  - Not supported: `temperature`, `top_p` (400 unsupported parameter, live).
+  - Reasoning effort: `low`, `medium`, `high`, `xhigh`, `max` accepted; `none`, `minimal` rejected (live, both models;
+    the docs list `max` only for 6.3). Default here: `max`.
+  - Reasoning mode: standard (we don't send `mode`). 6.2 Astra also offers `reasoning.mode: "pro"`, which does more
+    model work and bills it at the normal token rates; 6.3 Astra doesn't support pro. Pro mode would be a separate
+    archive variant, not yet set up.
+  - Max output 128,000: accepted, and so is 1,000,001 (not enforced, as with every OpenAI model so far).
+  - From GPT-6.2 on, top-level `instructions` is appended after `input`. We send the system prompt as the first
+    `input` message (`role: "system"`), so the order is unchanged.
+- `max_output_tokens` above the documented max is never rejected for any model tested (o3 through GPT-6.3 Astra and the retiring batch); trust docs for the effective limit.
 
 ## Reasoning effort defaults (docs excerpt)
 - Supported values: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`.
@@ -100,6 +115,15 @@ Release dates, sources, and status for every model are in `docs/model_release_re
 - gpt-5-pro-2025-10-06: input $15.00 / output $120.00 per million tokens.
 - gpt-5-mini-2025-08-07: input $0.25 / output $2.00 per million tokens.
 - gpt-5-nano-2025-08-07: input $0.05 / output $0.40 per million tokens.
+- gpt-6.3-astra, gpt-6.2-astra: input $8.00 / output $40.00 per million tokens (short context, ≤272k input;
+  above that, $16 / $60 for the whole request, which our prompts never reach).
+
+### GPT-6.2 Astra promotion (Will's org)
+OpenAI's notice to Will's org: "Until January 15, 2027 we'll be discounting your GPT-6.2 Astra costs by 50%.
+This discount will be reflected as GPT-6.2 Astra usage reduced by 50%." It's an account offer, not on the public
+pricing page. We keep list prices in `PRICE_SCHEDULES_USD_PER_MILLION`, so for GPT-6.2 Astra runs through
+2027-01-15 the runner's cost lines (and catch-up totals) show twice what's billed. The stored `usage` is the
+model's actual token count; the halving happens only on the bill. After the 15th, costs shown match the bill again.
 
 ## Rate limits (Will's org, recorded 2026-12-04)
 Runners keep each model at or under **50%** of these (`TARGET_FRACTION` in `src/rate_limits.py`;
@@ -141,8 +165,8 @@ done 15:36:04, 21.6k output tokens):
 | gpt-5-pro (`gpt-5-pro-2025-10-06`), gpt-5.2-pro, gpt-5.4-pro | 400k | 1k |
 | gpt-5.5-pro | 1M | 1k |
 | gpt-5.6-sol (also `gpt-5.6`), gpt-5.6-terra, chat-latest | 4M | 10k |
-| gpt-5.6-luna, gpt-6-luna | 10M | 10k |
-| gpt-6-astra, gpt-6-sol, gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-astra, gpt-6.2-sol (and `-healthcare` variants) | 4M | 10k |
+| gpt-5.6-luna, gpt-6-luna; 1B TPD each | 10M | 10k |
+| gpt-6-astra, gpt-6-sol, gpt-6.1-sol (also `gpt-6.1-sol-ultrafast`), gpt-6.1-terra, gpt-6.2-astra, gpt-6.2-sol, gpt-6.3-astra (and `-healthcare` variants); 200M TPD each (added 2026-12-12) | 4M | 10k |
 | gpt-5-search-api (unused) | 200k | 1k |
 | Default for any unlisted model (`*`) | 250k | 3k |
 
