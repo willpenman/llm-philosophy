@@ -120,6 +120,8 @@ version for models that don't have that version yet.
    Anthropic `GET /v1/models` → `retires_at`), and rate limits if the
    provider publishes per-model limits (OpenAI: `RATE_LIMITS`, from the org limits page; condensed
    in `docs/providers/openai.md`). Use the snapshot id.
+   A setting archived as its own model (OpenAI pro mode: `REASONING_MODE_VARIANTS`) gets a catalog id
+   that maps to the API id; its directory is named for the catalog id.
    (Fireworks also needs `CANONICAL_MODELS` and `MODEL_PROVIDERS`. OpenRouter models are one `MODELS` entry:
    slug, maker storage dir, pinned hosts, max output, prices, highest effort. Tinker models likewise, plus the
    tokenizer and the prompt template, since base models take token IDs.)

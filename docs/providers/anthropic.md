@@ -15,7 +15,8 @@
   Retired ids 404 with "was retired on <date>".
 
 ## Models
-- Claude Fable 5.2 (`claude-fable-5-2`) (adaptive thinking, always on; max output 128k; added 2026-12-12)
+- Claude Fable 5.2 (`claude-fable-5-2`), Fable 5.1 (`claude-fable-5-1`), Fable 5 (`claude-fable-5`) (adaptive thinking,
+  always on; max output 128k; added 2026-12-12; 5.1 and 5 are "Legacy" with no retirement date yet)
 - Claude Opus 4.7 (`claude-opus-4-7`) (adaptive thinking; max output 128k)
 - Claude Opus 4.6 (`claude-opus-4-6`) (adaptive thinking; max output 128k)
 - Claude Sonnet 4.6 (`claude-sonnet-4-6`) (adaptive thinking; max output 128k, raised from 64k on 2026-12-10)
@@ -25,7 +26,7 @@
 - Extended thinking docs list: Claude Sonnet 4.6/4.5/4/3.7, Claude Haiku 4.5, Claude Opus 4.7/4.6/4.5/4.1/4
 
 ## Not yet supported (state on 2026-12-10, from the Models API and docs; not live-tested)
-Fable 5.2 was in this table until it was added on 2026-12-12.
+The three Fables were in this table until they were added on 2026-12-12 (default effort `high` for all three).
 All answer a 16-token request. Every one has 1M context, 128k max output, and adaptive thinking; manual
 `budget_tokens` thinking is rejected. Thinking `display` defaults to `omitted` from Opus 4.7 on (Opus 4.8,
 Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
@@ -34,10 +35,8 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
 | `claude-opus-5-5` | low–max incl. xhigh | no (always on) | medium | 4 / 20 |
 | `claude-sonnet-5-5` | low–max incl. xhigh | no (`between_tools` allowed) | high | 2 / 10 |
 | `claude-haiku-5-5` | low–max incl. xhigh | yes | medium | from 0.10 / 0.50 |
-| `claude-fable-5-1` | low–max incl. xhigh | no | ? | 10 / 50 |
 | `claude-opus-5` | low–max incl. xhigh | yes | ? | 5 / 25 |
 | `claude-sonnet-5` | low–max incl. xhigh | yes | ? | 2 / 10 |
-| `claude-fable-5` | low–max incl. xhigh | no | ? | 10 / 50 |
 | `claude-opus-4-8` | low–max incl. xhigh | yes | ? | 5 / 25 |
 | `claude-haiku-4-5-20251001` | none (no effort param) | yes (manual thinking) | n/a | 1 / 5 |
 - Sonnet 5 (and presumably later): non-default `temperature`/`top_p`/`top_k` return 400. Opus 4.7 already rejects `temperature`.
@@ -55,15 +54,15 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
 - `messages`: list of role/content items; we use a single user message with string content.
 - `max_tokens`: required; `budget_tokens` must be less than `max_tokens` when thinking is enabled.
   - Live test: Opus 4.5 rejects `max_tokens` that exceed the model limit (e.g., 64,001 fails).
-  - Live test (2026-12-12): Fable 5.2 accepts 128,000 (streaming, adaptive thinking, effort `max`) and rejects 128,001.
+  - Live test (2026-12-12): Fable 5.2, 5.1, and 5 each accept 128,000 (streaming, adaptive thinking, effort `max`) and rejects 128,001.
   - Haiku 3 has stated max of 4k in docs, but the API is not as exact, doesn't fail to about 4500 tokens
 - `thinking` (extended thinking):
   - Supported for Claude 4/4.5/4.6/4.7 models, including Opus 4, Opus 4.5, Opus 4.6, and Opus 4.7.
   - Opus 4.7: use `{"type": "adaptive", "display": "summarized"}` (manual thinking with `budget_tokens` is deprecated).
     - **Important**: Opus 4.7 defaults to `display: "omitted"`, so `display: "summarized"` must be set explicitly to receive thinking summaries. (catch_up script was run without this; no thinking summaries available)
-  - Fable 5.2: same as Opus 4.7, `{"type": "adaptive", "display": "summarized"}` with `output_config.effort: "max"`.
+  - Fable 5.2, 5.1, 5: same as Opus 4.7, `{"type": "adaptive", "display": "summarized"}` with `output_config.effort: "max"`.
     Adaptive is the only mode: `{"type": "enabled", ...}` and `disabled` return 400 (live 2026-12-12). A runner-style
-    request returned a readable summary in its `thinking` block. Thinking counts toward `max_tokens`, so a small cap
+    request to each returned a readable summary in its `thinking` block. Thinking counts toward `max_tokens`, so a small cap
     can end at `max_tokens` before any text (migration guide); our 128k default leaves room.
   - Opus 4.6: use `{"type": "adaptive"}` (manual thinking with `budget_tokens` is deprecated).
   - Sonnet 4.6: use `{"type": "adaptive"}` (manual thinking with `budget_tokens` is deprecated).
@@ -78,9 +77,9 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
   - Claude Haiku 3 does not support extended thinking (live test: request with `thinking` rejected).
 - `temperature`, `top_p`, `top_k`: supported generally, but see thinking incompatibilities above.
   - Claude Opus 4.7 deprecates `temperature` entirely (live test: request with `temperature` rejected).
-  - Claude Fable 5.2: omit `temperature`, `top_p`, `top_k` (migration guide); `temperature: 0.2` is rejected (live 2026-12-12).
+  - Claude Fable 5.2, 5.1, 5: omit `temperature`, `top_p`, `top_k` (migration guide); `temperature: 0.2` is rejected by all three (live 2026-12-12).
 - `output_config.effort`: generally available (no beta header required); use with adaptive thinking to set output effort.
-  - The highest effort for Fable 5.2, Opus 4.7, Opus 4.6, and Sonnet 4.6 is `max`; we default to `output_config={"effort": "max"}`.
+  - The highest effort for the Fables, Opus 4.7, Opus 4.6, and Sonnet 4.6 is `max`; we default to `output_config={"effort": "max"}`.
 - Tools: not configured in this adapter unless explicitly added later.
 
 ## Streaming payload shape
@@ -108,6 +107,7 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
 ## Pricing schedule (draft)
 - Prices tracked per million tokens for base input/output only.
 - Claude Fable 5.2: input $8.00 / output $40.00 per million tokens.
+- Claude Fable 5.1, Claude Fable 5: input $10.00 / output $50.00 per million tokens.
 - Claude Opus 4.7: input $5.00 / output $25.00 per million tokens.
 - Claude Opus 4.6: input $5.00 / output $25.00 per million tokens.
 - Claude Sonnet 4.6: input $3.00 / output $15.00 per million tokens.

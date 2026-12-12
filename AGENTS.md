@@ -13,7 +13,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
   - Document any long-term insights about agent abilities and directions here
   - Document model-specific parameter availability in the provider-specific file.
   - Keep the README "Model landscape" table current (bold = supported, struck = no longer reachable). The marking rules are in `docs/model_release_registry.md`.
-- The README is public-facing (it's the repo's face on GitHub), and Will writes its prose. Agents update the landscape table's marks and nothing else there. Put explanations, caveats, and status notes in `docs/`.
+- The README is public-facing (it's the repo's face on GitHub), and Will writes its prose. Agents update the landscape table's marks and add entries for newly released or newly supported models, and nothing else there. Put explanations, caveats, and status notes in `docs/`.
 
 ## Puzzle focus
 - Puzzles are meant to be specific to LLM ontology and contemporary model behavior, not restating classic philosophical puzzles.
@@ -61,4 +61,5 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - On a third-party host, check that the effort setting does anything: send one prompt at the lowest and highest effort and compare reasoning tokens (cheap). Every Kimi/Inkling host honored it (2026-12-11). Docs also overstate restrictions: Moonshot's "fixed" temperature and "always reasons" K3 both gave way through OpenRouter.
 - Billed tokens don't show rate-limit use. GPT-5.4 Pro bills ~1.2k output tokens/min but its hidden internal turns take ~50-60k of TPM each, and requests started together hit their turns together. A catch-up of 13 at once lost 6 to rate-limit errors that arrived mid-stream, not as 429s. To size a model's in-flight cap, poll `x-ratelimit-remaining-tokens` with tiny requests while one real request runs (`docs/providers/openai.md`). OpenAI sometimes leaves those headers out, so check they're present.
 - Account-only discounts (e.g. 50% off GPT-6.2 Astra for Will's org until 2027-01-15) aren't on public price pages. Keep list prices in the price schedules and note the promo and its end date in the provider doc, so a reader knows shown costs overstate the bill.
+- OpenAI made pro a `reasoning.mode` from GPT-5.6 on. Mode stacks with effort, and we run one setting per model, so a pro mode is archived as its own catalog model mapped to the base API id (`REASONING_MODE_VARIANTS`). A provider turning a model into a parameter gets the same treatment when it changes the configuration in a way effort doesn't.
 - Base models need their prompt as token IDs on Tinker: its text prompts don't parse special tokens, so a chat template sent as text arrives as literal characters and the model imitates it. Cloudflare in front of Tinker 403s ("1010") urllib's default User-Agent.

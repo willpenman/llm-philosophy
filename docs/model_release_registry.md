@@ -37,11 +37,11 @@ Availability last checked **2026-12-10**:
 | Anthropic | Claude Haiku 5.5 (`claude-haiku-5-5`) | 2026-10-07 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. Adaptive thinking (can be disabled); default effort `medium`. |
 | Anthropic | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | 2026-09-28 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. $2 / $10. Default effort `high`. |
 | Anthropic | Claude Opus 5.5 (`claude-opus-5-5`) | 2026-09-22 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. $4 / $20. Adaptive thinking always on; default effort `medium`. |
-| Anthropic | Claude Fable 5.1 (`claude-fable-5-1`) | 2026-09-01 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. $10 / $50. |
+| Anthropic | Claude Fable 5.1 (`claude-fable-5-1`) | 2026-09-01 | yes (legacy, no retirement date) | https://platform.claude.com/docs/en/release-notes/overview | Supported (added 2026-12-12; no responses yet). $10 / $50. Same settings as Fable 5.2. |
 | Anthropic | Claude Mythos 5.1 (`claude-mythos-5-1`) | 2026-09-01 | no | https://platform.claude.com/docs/en/release-notes/overview | Project Glasswing participants only. |
 | Anthropic | Claude Opus 5 (`claude-opus-5`) | 2026-07-24 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. $5 / $25. Thinking on by default. |
 | Anthropic | Claude Sonnet 5 (`claude-sonnet-5`) | 2026-06-30 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. Manual thinking removed; non-default `temperature`/`top_p`/`top_k` return 400. |
-| Anthropic | Claude Fable 5 (`claude-fable-5`) | 2026-06-09 | yes | https://www.anthropic.com/news/claude-fable-5-mythos-5 | Not supported. "Mythos-class" model for general use. Suspended 2026-06-12 to 2026-07-01 under US export controls, then redeployed with cyber classifiers (https://www.anthropic.com/news/redeploying-fable-5). |
+| Anthropic | Claude Fable 5 (`claude-fable-5`) | 2026-06-09 | yes (legacy, no retirement date) | https://www.anthropic.com/news/claude-fable-5-mythos-5 | Supported (added 2026-12-12; no responses yet). $10 / $50. Same settings as Fable 5.2. "Mythos-class" model for general use. Suspended 2026-06-12 to 2026-07-01 under US export controls, then redeployed with cyber classifiers (https://www.anthropic.com/news/redeploying-fable-5). |
 | Anthropic | Claude Mythos 5 (`claude-mythos-5`) | 2026-06-09 | no | https://www.anthropic.com/news/claude-fable-5-mythos-5 | Project Glasswing participants only. Same underlying model as Fable 5. |
 | Anthropic | Claude Opus 4.8 (`claude-opus-4-8`) | 2026-05-28 | yes | https://platform.claude.com/docs/en/release-notes/overview | Not supported. Thinking display defaults to `omitted`, as on Opus 4.7. |
 | Anthropic | Claude Opus 4.7 (`claude-opus-4-7`) | 2026-04-16 | yes | https://www.anthropic.com/news/claude-opus-4-7 | Supported. |
@@ -62,7 +62,7 @@ Availability last checked **2026-12-10**:
 | Anthropic | Claude 3 Sonnet (`claude-3-sonnet-20240229`) | 2024-03-04 | no (retired 2025-07-21) | https://www.anthropic.com/news/claude-3-family | Claude 3 family launch. Retired July 21, 2025. |
 | Anthropic | Claude 3 Haiku (`claude-3-haiku-20240307`) | 2024-03-13 | no (retired 2026-04-20) | https://www.anthropic.com/news/claude-3-haiku | Supported; responses archived. |
 | OpenAI | GPT-6.3 Astra (`gpt-6.3-astra`) | 2026-12-11 | yes | https://developers.openai.com/api/docs/changelog | Supported (added 2026-12-12; no responses yet). Current flagship. $8 / $40. Efforts `low`–`max`; no `pro` reasoning mode. No dated snapshot id. |
-| OpenAI | GPT-6.2 Astra (`gpt-6.2-astra`) | 2026-11-17 | yes | https://developers.openai.com/api/docs/changelog | Supported (added 2026-12-12; no responses yet), standard reasoning mode. $8 / $40 list; 50% off for Will's org until 2027-01-15 (`docs/providers/openai.md`). Pro is `reasoning.mode: "pro"`, not a separate id. No dated snapshot id. |
+| OpenAI | GPT-6.2 Astra (`gpt-6.2-astra`) | 2026-11-17 | yes | https://developers.openai.com/api/docs/changelog | Supported (added 2026-12-12; no responses yet), standard reasoning mode. $8 / $40 list; 50% off for Will's org until 2027-01-15 (`docs/providers/openai.md`). Pro is `reasoning.mode: "pro"`, not a separate id; we archive it as GPT 6.2 Astra Pro (`gpt-6.2-astra-pro`, our catalog id). No dated snapshot id. |
 | OpenAI | GPT-6.2 Sol (`gpt-6.2-sol`) | 2026-11-17 | yes | https://developers.openai.com/api/docs/changelog | Not supported. |
 | OpenAI | GPT-6 Cyber (`gpt-6-cyber`) | 2026-11-05 | no | https://developers.openai.com/api/docs/changelog | Authorized security research only (Daybreak). |
 | OpenAI | GPT-6 Rosalind (`gpt-6-rosalind`) | 2026-10-30 | no | https://developers.openai.com/api/docs/changelog | Life sciences; approved organizations only. |
@@ -70,7 +70,7 @@ Availability last checked **2026-12-10**:
 | OpenAI | GPT-6.1 Sol (`gpt-6.1-sol`) | 2026-09-29 | yes | https://developers.openai.com/api/docs/changelog | Not supported. |
 | OpenAI | GPT-6 Sol (`gpt-6-sol`) | 2026-09-22 | yes | https://developers.openai.com/api/docs/changelog | Not supported. $2 / $10. |
 | OpenAI | GPT-6 Luna (`gpt-6-luna`) | 2026-09-22 | yes | https://developers.openai.com/api/docs/changelog | Not supported. $0.10 / $0.50. |
-| OpenAI | GPT-6 Astra (`gpt-6-astra`) | 2026-09-03 | yes | https://openai.com/index/gpt-6-astra/ | Not supported. $10 / $50. No `none` effort; no custom `temperature`/`top_p`. |
+| OpenAI | GPT-6 Astra (`gpt-6-astra`) | 2026-09-03 | yes | https://openai.com/index/gpt-6-astra/ | Supported (added 2026-12-12; no responses yet). $10 / $50. Efforts `low`–`max` (we run `max`); no custom `temperature`/`top_p`. Accepts `reasoning.mode: "pro"` (not archived). |
 | OpenAI | GPT-5.6 Cyber (`gpt-5.6-cyber`) | 2026-08-07 | no | https://developers.openai.com/api/docs/changelog | Authorized security research only. |
 | OpenAI | GPT-5.6 Sol (`gpt-5.6-sol`) | 2026-07-09 | yes | https://developers.openai.com/api/docs/changelog | Not supported. Limited preview from 2026-06-26 (https://www.macrumors.com/2026/06/26/openai-gpt-5-6-sol/); public API 2026-07-09. `gpt-5.6` aliases to Sol. |
 | OpenAI | GPT-5.6 Terra (`gpt-5.6-terra`) | 2026-07-09 | yes | https://developers.openai.com/api/docs/changelog | Not supported. |

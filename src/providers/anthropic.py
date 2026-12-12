@@ -19,6 +19,8 @@ DEFAULT_VERSION = "2023-06-01"
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
     "claude-fable-5-2": {"max_output_tokens": 128000},
+    "claude-fable-5-1": {"max_output_tokens": 128000},
+    "claude-fable-5": {"max_output_tokens": 128000},
     "claude-opus-4-7": {"max_output_tokens": 128000},
     "claude-opus-4-6": {"max_output_tokens": 128000},
     "claude-sonnet-4-6": {"max_output_tokens": 128000},  # 64k until 2026-12-10; docs now say 128k
@@ -31,6 +33,8 @@ SUPPORTED_MODELS: set[str] = set(MODEL_DEFAULTS.keys())
 
 MODEL_ALIASES: dict[str, str] = {
     "claude-fable-5-2": "Claude Fable 5.2",
+    "claude-fable-5-1": "Claude Fable 5.1",
+    "claude-fable-5": "Claude Fable 5",
     "claude-opus-4-7": "Claude Opus 4.7",
     "claude-opus-4-6": "Claude Opus 4.6",
     "claude-sonnet-4-6": "Claude Sonnet 4.6",
@@ -43,15 +47,18 @@ PROVIDER_ALIASES: dict[str, str] = {
     "anthropic": "Anthropic",
 }
 
-ADAPTIVE_THINKING_MODELS: set[str] = {"claude-fable-5-2", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
+FABLE_MODELS: set[str] = {"claude-fable-5-2", "claude-fable-5-1", "claude-fable-5"}  # adaptive thinking only
+ADAPTIVE_THINKING_MODELS: set[str] = FABLE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
 MANUAL_THINKING_MODELS: set[str] = {"claude-opus-4-5-20251101", "claude-opus-4-20250514"}
 REASONING_MODELS: set[str] = ADAPTIVE_THINKING_MODELS | MANUAL_THINKING_MODELS
-MAX_EFFORT_OUTPUT_MODELS: set[str] = {"claude-fable-5-2", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
+MAX_EFFORT_OUTPUT_MODELS: set[str] = FABLE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
 # Models that default to omitted thinking display and require explicit "summarized", expect this to be true for Claude 4.7+
-SUMMARIZED_DISPLAY_REQUIRED_MODELS: set[str] = {"claude-fable-5-2", "claude-opus-4-7"}
+SUMMARIZED_DISPLAY_REQUIRED_MODELS: set[str] = FABLE_MODELS | {"claude-opus-4-7"}
 
 PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
     "claude-fable-5-2": {"input": 8.0, "output": 40.0},
+    "claude-fable-5-1": {"input": 10.0, "output": 50.0},
+    "claude-fable-5": {"input": 10.0, "output": 50.0},
     "claude-opus-4-7": {"input": 5.0, "output": 25.0},
     "claude-opus-4-6": {"input": 5.0, "output": 25.0},
     "claude-sonnet-4-6": {"input": 3.0, "output": 15.0},
@@ -62,6 +69,8 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
 
 MODEL_RELEASE_DATES: dict[str, str] = {
     "claude-fable-5-2": "2026-11-09",
+    "claude-fable-5-1": "2026-09-01",
+    "claude-fable-5": "2026-06-09",
     "claude-opus-4-7": "2026-04-16",
     "claude-opus-4-6": "2026-02-05",
     "claude-sonnet-4-6": "2026-02-17",

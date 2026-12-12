@@ -18,6 +18,8 @@ DEFAULT_BASE_URL = "https://api.openai.com/v1"
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
     "gpt-6.3-astra": {"max_output_tokens": 128000},
     "gpt-6.2-astra": {"max_output_tokens": 128000},
+    "gpt-6.2-astra-pro": {"max_output_tokens": 128000},
+    "gpt-6-astra": {"max_output_tokens": 128000},
     "o3-2025-04-16": {"max_output_tokens": 100000},
     "gpt-4o-2024-05-13": {"max_output_tokens": 64000},
     "gpt-5-2025-08-07": {"max_output_tokens": 128000},
@@ -39,6 +41,8 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
     # List price. Will's org gets 50% off GPT-6.2 Astra until 2027-01-15 (billed as half the usage);
     # we keep list prices, so costs shown for runs in that window are double the charge.
     "gpt-6.2-astra": {"input": 8.0, "output": 40.0},
+    "gpt-6.2-astra-pro": {"input": 8.0, "output": 40.0},  # same rates; pro bills its extra passes as tokens
+    "gpt-6-astra": {"input": 10.0, "output": 50.0},
     "o3-2025-04-16": {"input": 2.0, "output": 8.0},
     "gpt-4o-2024-05-13": {"input": 2.5, "output": 10.0},
     "gpt-5-2025-08-07": {"input": 1.25, "output": 10.0},
@@ -56,6 +60,8 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
 MODEL_RELEASE_DATES: dict[str, str] = {
     "gpt-6.3-astra": "2026-12-11",
     "gpt-6.2-astra": "2026-11-17",
+    "gpt-6.2-astra-pro": "2026-11-17",
+    "gpt-6-astra": "2026-09-03",
     "o3-2025-04-16": "2025-04-16",
     "gpt-4o-2024-05-13": "2024-05-13",
     "gpt-5-2025-08-07": "2025-08-07",
@@ -88,6 +94,8 @@ MODEL_SHUTDOWN_DATES: dict[str, str] = {
 RATE_LIMITS: dict[str, tuple[str, int, int]] = {
     "gpt-6.3-astra": ("gpt-6.3-astra", 4_000_000, 10_000),
     "gpt-6.2-astra": ("gpt-6.2-astra", 4_000_000, 10_000),
+    "gpt-6.2-astra-pro": ("gpt-6.2-astra", 4_000_000, 10_000),  # same API model, so same limit
+    "gpt-6-astra": ("gpt-6-astra", 4_000_000, 10_000),
     "o3-2025-04-16": ("o3", 2_000_000, 10_000),
     "o3-pro-2025-06-10": ("o3-pro", 200_000, 1_000),
     "gpt-4o-2024-05-13": ("gpt-4o", 2_000_000, 10_000),
@@ -107,6 +115,13 @@ DEFAULT_RATE_LIMIT: tuple[str, int, int] = ("*", 250_000, 3_000)  # applies to u
 # about every 2 minutes from ~4 minutes in, while billing ~1.2k output tokens/min; requests started
 # together hit their turns together. 60k keeps even fully aligned turns under 50%: 3 at a time.
 # Measured 2026-12-12 from x-ratelimit-remaining-tokens; see docs/providers/openai.md.
+# Reasoning-mode variants archived as their own models: catalog id -> (API model id, reasoning.mode).
+# From GPT-5.6, "pro" is a mode on the base model, not a separate id like gpt-5.4-pro. It stacks with
+# reasoning.effort (live 2026-12-12), so pro at max effort is its own configuration; see docs/providers/openai.md.
+REASONING_MODE_VARIANTS: dict[str, tuple[str, str]] = {
+    "gpt-6.2-astra-pro": ("gpt-6.2-astra", "pro"),
+}
+
 REQUEST_TPM: dict[str, int] = {
     "gpt-5.4-pro-2026-03-05": 60_000,
 }
@@ -114,6 +129,8 @@ REQUEST_TPM: dict[str, int] = {
 MODEL_ALIASES: dict[str, str] = {
     "gpt-6.3-astra": "GPT 6.3 Astra",
     "gpt-6.2-astra": "GPT 6.2 Astra",
+    "gpt-6.2-astra-pro": "GPT 6.2 Astra Pro",
+    "gpt-6-astra": "GPT 6 Astra",
     "o3-2025-04-16": "o3",
     "gpt-4o-2024-05-13": "4o",
     "gpt-5-2025-08-07": "GPT 5",
@@ -135,6 +152,8 @@ PROVIDER_ALIASES: dict[str, str] = {
 REASONING_MODELS: set[str] = {
     "gpt-6.3-astra",
     "gpt-6.2-astra",
+    "gpt-6.2-astra-pro",
+    "gpt-6-astra",
     "o3-2025-04-16",
     "o3-pro-2025-06-10",
     "gpt-5-pro-2025-10-06",
@@ -192,7 +211,7 @@ def supports_reasoning(model: str) -> bool:
 
 def default_reasoning_effort_for_model(model: str) -> str | None:
     """Return default reasoning effort for the model, or None if not a reasoning model."""
-    if model in {"gpt-6.3-astra", "gpt-6.2-astra"}:
+    if model in {"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-astra-pro", "gpt-6-astra"}:
         return "max"
     if model in {
         "gpt-5.2-pro-2025-12-11",
@@ -611,6 +630,10 @@ class OpenAIAdapter(ProviderAdapter):
     def require_api_key(self) -> str:
         return require_api_key()
 
+    def api_model(self, model: str) -> str:
+        variant = REASONING_MODE_VARIANTS.get(model)
+        return variant[0] if variant is not None else model
+
     def build_request(
         self,
         *,
@@ -625,11 +648,17 @@ class OpenAIAdapter(ProviderAdapter):
             effort = default_reasoning_effort_for_model(model)
             if effort is not None:
                 reasoning = {"effort": effort, "summary": "detailed"}
+        variant = REASONING_MODE_VARIANTS.get(model)
+        if variant is not None and isinstance(reasoning, dict):
+            reasoning = {"mode": variant[1], **reasoning}
+        max_output_tokens = options.max_output_tokens
+        if max_output_tokens is None:
+            max_output_tokens = MODEL_DEFAULTS.get(model, {}).get("max_output_tokens")
         return build_response_request(
             system_prompt=system_prompt,
             user_prompt=user_prompt,
-            model=model,
-            max_output_tokens=options.max_output_tokens,
+            model=self.api_model(model),
+            max_output_tokens=max_output_tokens,
             temperature=options.temperature,
             top_p=options.top_p,
             reasoning=reasoning,

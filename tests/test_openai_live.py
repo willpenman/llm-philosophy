@@ -20,8 +20,11 @@ from pathlib import Path
 
 import pytest
 
+from src.providers.base import RunOptions, check_served_model  # noqa: E402
 from src.providers.openai import (  # noqa: E402
+    ADAPTER,
     MODEL_DEFAULTS,
+    REASONING_MODE_VARIANTS,
     create_response,
     default_reasoning_effort_for_model,
 )
@@ -95,6 +98,7 @@ REASONING_MODELS = [
     "gpt-5.4-pro-2026-03-05",
     "gpt-6.2-astra",
     "gpt-6.3-astra",
+    "gpt-6-astra",
 ]
 NON_REASONING_MODELS = ["gpt-4o-2024-05-13", "gpt-4-0613"]
 ALL_MODELS = REASONING_MODELS + NON_REASONING_MODELS
@@ -113,7 +117,12 @@ REASONING_EFFORTS: dict[str, tuple[list[str], list[str]]] = {
     "gpt-5.4-pro-2026-03-05": (["medium", "high", "xhigh"], []),
     "gpt-6.2-astra": (["low", "medium", "high", "xhigh", "max"], ["none", "minimal"]),
     "gpt-6.3-astra": (["low", "medium", "high", "xhigh", "max"], ["none", "minimal"]),
+    "gpt-6-astra": (["low", "medium", "high", "xhigh", "max"], ["none", "minimal"]),
 }
+
+# reasoning.mode "pro" (GPT-5.6 and later): which base models accept it.
+ACCEPTS_PRO_MODE = ["gpt-6.2-astra", "gpt-6-astra"]
+REJECTS_PRO_MODE = ["gpt-6.3-astra"]
 EFFORT_ACCEPT_CASES = [(m, e) for m, (ok, _) in REASONING_EFFORTS.items() for e in ok]
 EFFORT_REJECT_CASES = [(m, e) for m, (_, bad) in REASONING_EFFORTS.items() for e in bad]
 
@@ -133,6 +142,7 @@ IGNORES_STATED_MAX_OUTPUT = [
     "gpt-5.4-pro-2026-03-05",
     "gpt-6.2-astra",
     "gpt-6.3-astra",
+    "gpt-6-astra",
 ]
 
 STREAMING_MODELS = [
@@ -148,6 +158,7 @@ STREAMING_MODELS = [
     "gpt-5.4-pro-2026-03-05",
     "gpt-6.2-astra",
     "gpt-6.3-astra",
+    "gpt-6-astra",
     "gpt-4o-2024-05-13",
     "gpt-4-0613",
 ]
@@ -318,6 +329,53 @@ def test_openai_accepts_detailed_reasoning_summary_live(
         reasoning={**reasoning, "summary": "detailed"},
     )
     assert isinstance(response.output_text, str)
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ACCEPTS_PRO_MODE)
+def test_openai_accepts_pro_reasoning_mode_live(request: pytest.FixtureRequest, model: str) -> None:
+    """Pro mode takes the same effort values; at a 16-token cap it still completes (it can bill past the cap)."""
+    _skip_if_live_disabled()
+    response = _create_response_or_skip_on_server_error(
+        request=request,
+        system_prompt="System.",
+        user_prompt="Reply OK.",
+        model=model,
+        max_output_tokens=4000,
+        reasoning={"mode": "pro", "effort": "low"},
+    )
+    assert response.payload["reasoning"]["mode"] == "pro"
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", REJECTS_PRO_MODE)
+def test_openai_rejects_pro_reasoning_mode_live(model: str) -> None:
+    _skip_if_live_disabled()
+    _expect_rejection(
+        "reasoning.mode",
+        system_prompt="System.",
+        user_prompt="Reply OK.",
+        model=model,
+        max_output_tokens=16,
+        reasoning={"mode": "pro", "effort": "max"},
+    )
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("variant", sorted(REASONING_MODE_VARIANTS))
+def test_openai_reasoning_mode_variant_runs_on_its_base_model_live(variant: str) -> None:
+    """The runner's request for a variant (e.g. gpt-6.2-astra-pro) is served by the base model in that mode."""
+    _skip_if_live_disabled()
+    base, mode = REASONING_MODE_VARIANTS[variant]
+    payload = ADAPTER.build_request(
+        system_prompt="Answer briefly.", user_prompt="Is 9991 prime? One sentence.",
+        model=variant, options=RunOptions(), stream=True,
+    )
+    assert payload["model"] == base and payload["reasoning"]["mode"] == mode
+    result = ADAPTER.send(payload, api_key=os.environ["OPENAI_API_KEY"], stream=True)
+    assert result.payload["reasoning"]["mode"] == mode
+    check_served_model(ADAPTER, variant, result.payload)
+    assert "97" in result.output_text
 
 
 @pytest.mark.live

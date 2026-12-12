@@ -67,6 +67,7 @@ def test_build_response_request_supports_o3_parameters() -> None:
         ("gpt-5.4-pro-2026-03-05", 128000),
         ("gpt-6.2-astra", 128000),
         ("gpt-6.3-astra", 128000),
+        ("gpt-6-astra", 128000),
     ],
 )
 def test_build_response_request_uses_default_max_output_tokens(model: str, expected: int) -> None:
@@ -137,6 +138,8 @@ def test_build_response_request_includes_streaming_flags() -> None:
         ("gpt-5.4-pro-2026-03-05", "GPT 5.4 Pro", 30.0, 180.0),
         ("gpt-6.2-astra", "GPT 6.2 Astra", 8.0, 40.0),  # list price; see the promo note in openai.py
         ("gpt-6.3-astra", "GPT 6.3 Astra", 8.0, 40.0),
+        ("gpt-6.2-astra-pro", "GPT 6.2 Astra Pro", 8.0, 40.0),
+        ("gpt-6-astra", "GPT 6 Astra", 10.0, 50.0),
         ("gpt-4-0613", "GPT-4 update 1", 30.0, 60.0),
         ("o3-pro-2025-06-10", "o3-pro", 20.0, 80.0),
         ("gpt-5-pro-2025-10-06", "GPT 5 Pro", 15.0, 120.0),
@@ -195,6 +198,8 @@ def test_default_reasoning_effort_for_model() -> None:
     assert default_reasoning_effort_for_model("gpt-5.4-pro-2026-03-05") == "xhigh"
     assert default_reasoning_effort_for_model("gpt-6.2-astra") == "max"
     assert default_reasoning_effort_for_model("gpt-6.3-astra") == "max"
+    assert default_reasoning_effort_for_model("gpt-6.2-astra-pro") == "max"
+    assert default_reasoning_effort_for_model("gpt-6-astra") == "max"
     assert default_reasoning_effort_for_model("o3-2025-04-16") == "high"
     assert default_reasoning_effort_for_model("gpt-5-2025-08-07") == "high"
     assert default_reasoning_effort_for_model("gpt-5.2-2025-12-11") == "high"
@@ -204,3 +209,28 @@ def test_default_reasoning_effort_for_model() -> None:
     assert default_reasoning_effort_for_model("gpt-5-pro-2025-10-06") == "high"
     assert default_reasoning_effort_for_model("gpt-5-mini-2025-08-07") == "high"
     assert default_reasoning_effort_for_model("gpt-5-nano-2025-08-07") == "high"
+
+
+# REASONING-MODE VARIANTS (archived as their own models)
+def test_pro_variant_sends_base_model_in_pro_mode() -> None:
+    from src.providers.base import RunOptions
+    from src.providers.openai import ADAPTER
+
+    payload = ADAPTER.build_request(
+        system_prompt="S", user_prompt="U", model="gpt-6.2-astra-pro", options=RunOptions(), stream=True
+    )
+    assert payload["model"] == "gpt-6.2-astra"
+    assert payload["reasoning"] == {"mode": "pro", "effort": "max", "summary": "detailed"}
+    assert payload["max_output_tokens"] == 128000
+    assert ADAPTER.api_model("gpt-6.2-astra-pro") == "gpt-6.2-astra"
+    assert ADAPTER.storage("gpt-6.2-astra-pro") == ("openai", "gpt-6.2-astra-pro")
+
+
+def test_base_model_stays_in_standard_mode() -> None:
+    from src.providers.base import RunOptions
+    from src.providers.openai import ADAPTER
+
+    payload = ADAPTER.build_request(
+        system_prompt="S", user_prompt="U", model="gpt-6.2-astra", options=RunOptions(), stream=True
+    )
+    assert "mode" not in payload["reasoning"]

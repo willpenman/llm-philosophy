@@ -22,9 +22,10 @@ Release dates, sources, and status for every model are in `docs/model_release_re
     `gpt-4o-2024-11-20`, `gpt-4o-mini-2024-07-18`.
   - Retiring 2027-04-01: `gpt-5.1-2025-11-13`, `gpt-5.3-codex`, `gpt-5.4-nano-2026-03-17`.
   - No date: `gpt-5.4-mini-2026-03-17`, `gpt-5.5-2026-04-23`, `gpt-5.5-pro-2026-04-23`, `gpt-5.6-sol`,
-    `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`,
+    `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`,
     `gpt-6.2-sol`, `chat-latest` (moving pointer to the ChatGPT model; don't archive under it).
-  - `gpt-6.2-astra` and `gpt-6.3-astra` (released 2026-12-11) are supported since 2026-12-12; neither has a shutdown date.
+  - `gpt-6-astra`, `gpt-6.2-astra`, and `gpt-6.3-astra` (released 2026-12-11) are supported since 2026-12-12, plus
+    `gpt-6.2-astra-pro` (our id for 6.2 Astra in pro mode). None has a shutdown date.
   - The GPT-5.6/6.x ids are undated in the models list, and `GET /v1/models` shows no dated snapshots for them.
     Check for snapshot ids before adding one, so the archive pins a fixed model.
 - Restricted (not generally callable): GPT-Rosalind / GPT-6 Rosalind, GPT-5.6 Cyber, GPT-6 Cyber, `-healthcare` configs.
@@ -81,21 +82,48 @@ Release dates, sources, and status for every model are in `docs/model_release_re
   gpt-5-mini, gpt-5-nano. Their notes above are historical. OpenRouter's Azure endpoint still serves `openai/gpt-5`,
   `openai/gpt-5-mini`, `openai/gpt-5-nano` (2026-12-11); `openai/gpt-5-pro`, `openai/o3`, `openai/o3-pro` have no host.
   gpt-5, gpt-5-mini, gpt-5-nano now run there (docs/providers/openrouter.md).
-- gpt-6.3-astra, gpt-6.2-astra (added and live-verified 2026-12-12; model pages, reasoning guide, GPT-6.2/6.3 migration guides):
+- gpt-6.3-astra, gpt-6.2-astra, gpt-6-astra (added and live-verified 2026-12-12; model pages, reasoning guide, migration guides):
   - No dated snapshot ids (`GET /v1/models` lists only the plain ids and `-healthcare` configs), so we archive under the
     plain id. Responses report the same id in `model`, so `check_served_model` passes; it will catch a silent redirect.
   - Supported: `system`/`user` input items, `max_output_tokens`, `reasoning` with `summary: "detailed"` (summaries come
-    back at effort `max`), `tools`, `stream`.
+    back at effort `max`, but not on every request: with a few hundred reasoning tokens a summary sometimes doesn't
+    come back in either mode; ~1,500 reasoning tokens gave a 3-part summary), `tools`, `stream`.
   - Not supported: `temperature`, `top_p` (400 unsupported parameter, live).
-  - Reasoning effort: `low`, `medium`, `high`, `xhigh`, `max` accepted; `none`, `minimal` rejected (live, both models;
-    the docs list `max` only for 6.3). Default here: `max`.
-  - Reasoning mode: standard (we don't send `mode`). 6.2 Astra also offers `reasoning.mode: "pro"`, which does more
-    model work and bills it at the normal token rates; 6.3 Astra doesn't support pro. Pro mode would be a separate
-    archive variant, not yet set up.
+  - Reasoning effort: `low`, `medium`, `high`, `xhigh`, `max` accepted; `none`, `minimal` rejected (live, all three).
+    Default here: `max`.
+  - Prices: 6.3 and 6.2 Astra $8 / $40; GPT-6 Astra $10 / $50.
+  - Reasoning mode: standard (we don't send `mode`). Pro mode is the next section.
   - Max output 128,000: accepted, and so is 1,000,001 (not enforced, as with every OpenAI model so far).
   - From GPT-6.2 on, top-level `instructions` is appended after `input`. We send the system prompt as the first
     `input` message (`role: "system"`), so the order is unchanged.
 - `max_output_tokens` above the documented max is never rejected for any model tested (o3 through GPT-6.3 Astra and the retiring batch); trust docs for the effective limit.
+
+## Pro: separate model ids (GPT-5.x) vs. a reasoning mode (GPT-5.6 on)
+- GPT-5.x Pro models (`gpt-5.4-pro-2026-03-05` etc.) are their own API ids with their own prices ($30 / $180 for 5.4 Pro
+  vs $2.50 / $15 for 5.4). Effort still applies within them (5.4 Pro accepts `medium`/`high`/`xhigh`; we run `xhigh`).
+  "Existing Pro model IDs keep their current behavior and pricing" (reasoning guide).
+- From GPT-5.6, pro is `reasoning.mode: "pro"` on the base id, billed at the base model's token rates. The guide says mode
+  and effort are independent, and live runs on 2026-12-12 agree. The same counting question on 6.2 Astra:
+
+  | mode, effort | input tokens | output (reasoning) | time |
+  | --- | ---: | ---: | ---: |
+  | standard, `low` | 44 | 69 (14) | 3s |
+  | standard, `max` | 44 | 355 (306) | 7s |
+  | pro, `low` | 1,821 | 114 (13) | 6s |
+  | pro, `max` | 2,224 | 902 (781) | 17s |
+
+  So pro at `max` is its own configuration, not a higher effort level. Pro also bills ~2k input tokens of internal
+  passes on any prompt, and its output can exceed `max_output_tokens` (a 16-token cap billed 26-98 tokens and completed).
+- Archive policy: every model runs at one setting (its highest effort). A pro mode is archived as its own model so the base
+  model stays in standard mode: `REASONING_MODE_VARIANTS` in `src/providers/openai.py` maps our catalog id to (API id,
+  mode). `gpt-6.2-astra-pro` sends `model: "gpt-6.2-astra"` with `reasoning: {"mode": "pro", "effort": "max", ...}` and is
+  stored in `responses/openai/gpt-6.2-astra-pro/`. The served-model check compares against the API id, and the request
+  payload shows the mode. GPT-5.4 Pro is the same idea with OpenAI's own id. Like 5.4 Pro, it's included in `ALL`.
+- Pro support: 6.2 Astra and GPT-6 Astra accept it (any effort `low`–`max`); 6.3 Astra rejects `reasoning.mode` (400).
+  GPT-6 Astra Pro isn't archived (not requested); adding it is one `REASONING_MODE_VARIANTS` entry plus metadata.
+- Rate limits: the pro variant shares 6.2 Astra's limit group (same API model). 5.4 Pro's internal turns counted
+  ~55k each against TPM; pro mode may do the same, but 6.2 Astra's 4M TPM leaves room (13 × 60k = 780k, under the 2M
+  we allow). Not measured.
 
 ## Reasoning effort defaults (docs excerpt)
 - Supported values: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`.
