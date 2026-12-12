@@ -6,7 +6,9 @@ request duration, Dec 2026) peak around 9k tokens/min per request on fast models
 reasoning models are far slower (GPT-5.x Pro ~1.2k/min, Opus ~2.5-4k/min). So each in-flight
 request is budgeted at OUTPUT_TOKENS_PER_MINUTE, and a model (or provider "shared limit"
 group) may have at most TARGET_FRACTION × TPM / OUTPUT_TOKENS_PER_MINUTE requests in flight.
-Request starts are separately kept under TARGET_FRACTION × RPM.
+A provider may count far more against TPM than it bills (GPT-5.4 Pro's hidden internal turns),
+so a RateLimit can carry its own per-request figure, measured from the provider's rate-limit
+headers. Request starts are separately kept under TARGET_FRACTION × RPM.
 
 Some providers cap money in flight instead (OpenRouter's in-flight spending budget): each request
 holds its worst-case cost (input + max output at list prices) until it ends, and a request that
@@ -30,6 +32,7 @@ OUTPUT_TOKENS_PER_MINUTE = 10_000  # per in-flight request; above the max observ
 class RateLimit:
     tpm: int  # tokens per minute
     rpm: int  # requests per minute
+    request_tpm: int = OUTPUT_TOKENS_PER_MINUTE  # TPM one in-flight request counts against
 
 
 class RateLimiter:
@@ -40,11 +43,10 @@ class RateLimiter:
         limit: RateLimit,
         *,
         fraction: float = TARGET_FRACTION,
-        tokens_per_minute: int = OUTPUT_TOKENS_PER_MINUTE,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self.max_in_flight = max(1, int(limit.tpm * fraction // tokens_per_minute))
+        self.max_in_flight = max(1, int(limit.tpm * fraction // limit.request_tpm))
         self.request_cap = max(1.0, limit.rpm * fraction)
         self.request_rate = limit.rpm * fraction / 60.0
         self.requests = self.request_cap

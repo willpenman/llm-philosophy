@@ -92,6 +92,15 @@ RATE_LIMITS: dict[str, tuple[str, int, int]] = {
 }
 DEFAULT_RATE_LIMIT: tuple[str, int, int] = ("*", 250_000, 3_000)  # applies to unlisted models
 
+# TPM one in-flight request counts against, where it's far above the default budget
+# (OUTPUT_TOKENS_PER_MINUTE). GPT-5.4 Pro's hidden internal turns each count ~50-60k against TPM,
+# about every 2 minutes from ~4 minutes in, while billing ~1.2k output tokens/min; requests started
+# together hit their turns together. 60k keeps even fully aligned turns under 50%: 3 at a time.
+# Measured 2026-12-12 from x-ratelimit-remaining-tokens; see docs/providers/openai.md.
+REQUEST_TPM: dict[str, int] = {
+    "gpt-5.4-pro-2026-03-05": 60_000,
+}
+
 MODEL_ALIASES: dict[str, str] = {
     "o3-2025-04-16": "o3",
     "gpt-4o-2024-05-13": "4o",
@@ -579,6 +588,8 @@ class OpenAIAdapter(ProviderAdapter):
 
     def rate_limit(self, model: str) -> tuple[str, RateLimit] | None:
         group, tpm, rpm = RATE_LIMITS.get(model, DEFAULT_RATE_LIMIT)
+        if model in REQUEST_TPM:
+            return group, RateLimit(tpm=tpm, rpm=rpm, request_tpm=REQUEST_TPM[model])
         return group, RateLimit(tpm=tpm, rpm=rpm)
 
     def require_api_key(self) -> str:

@@ -104,6 +104,8 @@ when one first appears, and add it here.
    `catch_up` runs all missing puzzles/baselines concurrently (`--workers` caps it, `--sequential`).
    Each model stays at or under 50% of its provider rate limits (`src/rate_limits.py`): in-flight
    requests are budgeted at 10k output tokens/min each, which caps e.g. o3-pro at 10 at a time.
+   A model whose measured TPM use is higher gets its own figure (OpenAI `REQUEST_TPM`: GPT-5.4 Pro
+   runs 3 at a time).
 3. That's it. No plots, README edits, or branch needed. Duds are fine: keep them at whatever
    version they reached (e.g. braggadocio at 0.2); the archive records what was asked.
 

@@ -41,12 +41,14 @@ def _limiter(tpm: int, rpm: int) -> tuple[RateLimiter, FakeClock]:
         ("gpt-5-pro-2025-10-06", 20),
         ("o3-2025-04-16", 100),
         ("gpt-5-mini-2025-08-07", 500),
+        ("gpt-5.4-pro-2026-03-05", 3),  # internal turns count ~60k each; 13 at once lost 6 to 429s
     ],
 )
 def test_in_flight_slots_follow_tpm(model: str, expected: int) -> None:
     _, limit = openai.ADAPTER.rate_limit(model)
     assert RateLimiter(limit).max_in_flight == expected
-    assert expected * OUTPUT_TOKENS_PER_MINUTE <= limit.tpm * TARGET_FRACTION
+    assert expected * limit.request_tpm <= limit.tpm * TARGET_FRACTION
+    assert limit.request_tpm >= OUTPUT_TOKENS_PER_MINUTE
 
 
 def test_at_least_one_slot_even_for_tiny_limits() -> None:

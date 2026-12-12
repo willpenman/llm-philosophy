@@ -110,6 +110,26 @@ model may have 50% × TPM / 10k requests in flight: o3-pro 10, GPT-5 Pro 20, o3 
 GPT-5 mini/nano 500. Request starts also stay under 50% of RPM. Re-copy from
 https://platform.openai.com/settings/organization/limits when the tier changes.
 
+**GPT-5.4 Pro counts far more against TPM than it bills, so it runs 3 at a time** (`REQUEST_TPM` in
+`src/providers/openai.py`). Measured 2026-12-12 by polling `x-ratelimit-remaining-tokens` with tiny
+5.4 Pro requests (16 max output tokens) every 10s while one real request ran (asymmetry, created 15:20:31,
+done 15:36:04, 21.6k output tokens):
+- Admission counts nothing: `max_output_tokens` (128k) isn't reserved, despite the rate-limit guide's
+  "maximum of `max_tokens` and the estimated number of tokens". So an over-limit Pro request isn't
+  refused with an HTTP 429. The 200 stream ends in an `error` event instead, which the SDK raises as a bare
+  `APIError` ("OpenAI API error: Rate limit reached…", no status code).
+- The model's hidden internal turns (the model page: "multi-turn model interactions before
+  responding") each take a ~50-60k lump: seen ~4, ~6 and ~8 minutes in. Rate-limit errors report the
+  lump as "Requested 50,416-60,634".
+- The bucket refills continuously (400k/min ≈ 6.7k/s; a 49k drop showed `reset 7.457s`), so the
+  sustained rate is low. The risk is lumps landing together. A catch-up started 13 at once
+  (the old 20-slot cap), their first turns all came due ~4 minutes in, 7 × ~55k fit in 400k, and the
+  other 6 failed. Budgeting 60k per request keeps even fully aligned turns at 3 × 60k ≤ 50%.
+- The headers aren't guaranteed: from 15:36 the same probes got 200s with no `x-ratelimit-*` headers
+  at all (still missing at 15:45). Check that they're present before trusting a probe run.
+- GPT-5.2 Pro ran 13 at once in the same catch-up without errors, but its usage wasn't measured. It
+  keeps the 10k default (20 at a time) until a probe shows its turn size.
+
 | Model / shared-limit group | TPM | RPM |
 | --- | ---: | ---: |
 | o3 (`o3-2025-04-16`, shares with `chatgpt-o-latest`) | 2M | 10k |
