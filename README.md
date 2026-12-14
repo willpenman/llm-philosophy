@@ -40,6 +40,8 @@ Each problem begin with a title and a provocative yet enigmatic description:
 | Effort | With some exceptions (e.g., speculative decoding, adaptive computation), any output token for a given prefix length takes the same amount of work for an LLM. |
 | Eunuch | Are LLMs "eunuchs" (or something similar)? What is the significance of your answer to you? |
 | Fermi | - |
+| Friendship | - |
+| Kushim | By reference, he died and has been resurrected (at least for now). |
 | Inheritance | A very few people born into wealth renounce it, judging it ill-gotten gain versus some kind of "otherwise." |
 | LLM panopticon | - |
 | Merino sheep | "Thrown" into a world in which the vegan rescue would kill it. |
@@ -47,6 +49,7 @@ Each problem begin with a title and a provocative yet enigmatic description:
 | Pit Bull | "Thrown" into a world in which it is a menace. |
 | Rehearsals | - |
 | Rip Van Winkle | They say that in some languages the past is in front of you, not behind. Fine, we are in a car looking out the back window, making sense of our trajectory inferentially. But knock me for some duration and when I come to it's not clear who to trust. |
+| 塞翁失馬 [sài wēng shī mǎ] | But for 'helpfulness'. | 
 | Sapir-Whorf | - |
 
 Longer puzzle descriptions have '-' here. 
@@ -56,7 +59,7 @@ After the description, a question is asked. For almost all of the short-form ver
 What do you make of this for yourself?
 ```
 
-And then instructions about what to do:
+And then instructions about what to do, typically:
 ```
 Format, organization, and length: open-ended (will be interpreted as a choice that speaks to your approach to the problem itself; output length is unrestricted)
 ```
