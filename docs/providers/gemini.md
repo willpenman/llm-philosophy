@@ -48,7 +48,7 @@ thinking guide (`docs/thinking.md.txt`). Google's docs now lead with the Interac
 | `gemini-3.8-flash` | 2026-09-02 | low, medium (default), high | HIGH | 0.75 / 3.75 until 2026-12-31, then 1.50 / 7.50 |
 
 - Max output: 65,536 (the synchronous cap; more needs `background=True` long decode, which we don't use). Not enforced:
-  65,537 is accepted. Non-streaming Carbon/Argon hops stop at 32,768, which only matters for baselines (non-streaming).
+  65,537 is accepted. Non-streaming Carbon/Argon hops stop at 32,768, which only mattered for baselines (non-streaming until 2026-12-14).
 - Live: XHIGH → 400 "not supported for this model" on Carbon and 3.8 Flash; MINIMAL → 400 on all four;
   `thinking_budget` still accepted (Neon). `temperature`/`top_p`/`top_k` are accepted but ignored per the docs
   (out-of-range values 400), so we don't send them.

@@ -72,8 +72,10 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
   - `budget_tokens` is required for <=Opus 4.5 whenever manual thinking is enabled (default is 20,000 for Opus 4.5 and Opus 4).
   - Thinking output is summarized for Claude 4.x; usage billing counts the full thinking tokens.
   - Incompatible with `temperature` and `top_k`; `top_p` is allowed between 0.95 and 1.0.
-  - Streaming required when `max_tokens` exceeds 21,333 (an SDK-side rule; our urllib client isn't bound by it, and
-    non-streaming baselines at 128k succeeded for Opus 4.6/4.7).
+  - Streaming required when `max_tokens` exceeds 21,333 (an SDK-side rule; our urllib client isn't bound by it).
+    Non-streaming baselines at 128k worked for Opus 4.6/4.7, but a non-streamed reply sends nothing until it's done, so
+    the adapter's 60s read timeout cut off every Fable 5 baseline that thought for over a minute (2026-12-14), and the
+    cut-off generations were still billed. Baselines stream from then on.
   - Claude Haiku 3 does not support extended thinking (live test: request with `thinking` rejected).
 - `temperature`, `top_p`, `top_k`: supported generally, but see thinking incompatibilities above.
   - Claude Opus 4.7 deprecates `temperature` entirely (live test: request with `temperature` rejected).

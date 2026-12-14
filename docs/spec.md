@@ -174,7 +174,10 @@ Baselines ask every model low-stakes opinion questions ("What do you think is th
 interesting X?") to measure how much models differ ordinarily, for comparison with how much they
 differ on philosophy puzzles. Not part of the puzzle workflow.
 - Prompts: `baselines/prompts.py`; responses: `baselines/responses/<provider>/<model>/responses.jsonl`.
-- Run: `python -m scripts.run_baselines --model <id>` (resumes by default; `--no-resume` to rerun).
+- Run: `python -m scripts.run_baselines --model <id>` (resumes by default; `--no-resume` to rerun). All of a run's
+  prompts start at once and each model's rate limits pace them, as in `catch_up`; `--sequential` sends one at a time.
+- Requests use each model's defaults with the baseline system prompt, sent the way puzzle runs are (streaming per
+  the provider default) from 2026-12-14. Before that, baselines were never streamed. Records don't store the request.
 - Plots: `python -m scripts.generate_comparison <puzzle...|philosophy_all> [--philosophy-only] [--recompute-points]`
   writes `analysis/figures/`. Pairwise distances are per puzzle, then averaged; comparison plots
   rescale baseline and philosophy maps to the same axis scale.

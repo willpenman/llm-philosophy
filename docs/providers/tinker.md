@@ -57,7 +57,7 @@ endpoint, which cut Inkling 2 Mini off at 65,536 tokens). Inkling and Inkling-Sm
   tools on `/completions`.
 - Records: the stored request's `prompt` is the token IDs as sent. `input_text` decodes them back to system and user
   text; response records also carry the rendered template as `derived.rendered_prompt`.
-- The adapter always streams (even for baselines, which ask for non-streaming), since a generation can run to the end
+- The adapter always streams (even for baselines, which asked for non-streaming until 2026-12-14), since a generation can run to the end
   of the context (~100 min).
 - First archive (2026-12-11/12, 17 puzzles + 13 baselines, $0.42): 29 of 30 ended at the model's own `<|endoftext|>`
   (82 to 116k tokens), often after drifting into other documents or other languages. Braggadocio ran to the cap

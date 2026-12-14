@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import threading
 
 import pytest
 
-from src.providers import openai
+from baselines.prompts import BASELINE_PROMPTS
+from scripts import run_baselines as run_baselines_script
+from scripts.run_baselines import run_baseline
+from src.models import adapter_for
+from src.providers import anthropic, grok, openai
 from src.providers.base import ServedModelMismatch
 from src.runner import run_puzzle
 
@@ -75,6 +80,58 @@ def test_redirected_model_is_not_stored(tmp_path: Path, monkeypatch: pytest.Monk
             puzzle_name="fermi", model="gpt-5.2-2025-12-11", responses_dir=tmp_path, api_key="test", quiet=True
         )
     assert not (tmp_path / "openai" / "gpt-5.2-2025-12-11" / "responses.jsonl").exists()
+
+
+def _anthropic_reply(model: str) -> anthropic.AnthropicResponse:
+    payload = {"model": model, "content": [{"type": "text", "text": "An answer."}]}
+    return anthropic.AnthropicResponse(payload=payload, output_text="An answer.")
+
+
+def _xai_reply(model: str) -> dict:
+    return {"model": model, "choices": [{"message": {"role": "assistant", "content": "An answer."}}]}
+
+
+@pytest.mark.parametrize(
+    ("model", "module", "send_name", "key_env", "reply", "streams"),
+    [
+        ("claude-fable-5", anthropic, "send_messages_request", "ANTHROPIC_API_KEY", _anthropic_reply, True),
+        ("grok-4-1-fast-reasoning", grok, "send_chat_completion_request", "XAI_API_KEY", _xai_reply, False),
+    ],
+)
+def test_baseline_streams_like_puzzle_runs(
+    monkeypatch: pytest.MonkeyPatch, model: str, module, send_name: str, key_env: str, reply, streams: bool
+) -> None:
+    # Non-streamed, a Fable 5 baseline at effort max sent nothing back within the 60s read timeout
+    # (2026-12-14), so baselines follow the provider's streaming default like puzzle runs do.
+    sent = {}
+
+    def fake_send(request, **kwargs):
+        sent["request"] = request
+        return reply(model)
+
+    monkeypatch.setenv(key_env, "test")
+    monkeypatch.setattr(module, send_name, fake_send)
+    output_text, _ = run_baseline(BASELINE_PROMPTS[0], model)
+    assert output_text == "An answer."
+    assert sent["request"]["stream"] is streams
+    assert adapter_for(model).default_stream is streams
+
+
+def test_baselines_run_in_parallel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # run_baselines once sent a model's prompts one at a time; now they all start together
+    # (rate limits still pace them), so every send must be in flight before any returns.
+    arrived = threading.Barrier(len(BASELINE_PROMPTS), timeout=10)
+
+    def fake_send(request, **kwargs):
+        arrived.wait()
+        return _anthropic_reply("claude-fable-5")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(anthropic, "send_messages_request", fake_send)
+    monkeypatch.setattr(run_baselines_script, "BASELINES_DIR", tmp_path)
+    run_baselines_script.run_baselines([("claude-fable-5", None, None)])
+    lines = (tmp_path / "anthropic" / "claude-fable-5" / "responses.jsonl").read_text().splitlines()
+    assert sorted(json.loads(line)["prompt_name"] for line in lines) == sorted(p.name for p in BASELINE_PROMPTS)
 
 
 def test_debug_sse_requires_streaming() -> None:

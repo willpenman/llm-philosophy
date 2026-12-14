@@ -5,13 +5,17 @@ Usage:
     python -m scripts.run_baselines --model ALL
     python -m scripts.run_baselines --model ALL --providers anthropic openai
     python -m scripts.run_baselines --model RETIRING
+    python -m scripts.run_baselines --model gpt-6.2-astra --sequential   # one request at a time
 """
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import threading
+import time
 from typing import Any, Callable
 from uuid import uuid4
 
@@ -26,6 +30,9 @@ from src.storage import utc_now_iso
 ROOT = Path(__file__).resolve().parents[1]
 BASELINES_DIR = ROOT / "baselines" / "responses"
 
+_print_lock = threading.Lock()
+_save_lock = threading.Lock()  # parallel runs append to the same responses.jsonl
+
 
 def run_baseline(
     prompt: BaselinePrompt,
@@ -33,22 +40,25 @@ def run_baseline(
     runner_provider: str | None = None,
     on_send: Callable[[float], None] | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Run one baseline prompt (model defaults, no streaming); return (output text, payload).
+    """Run one baseline prompt with the model's defaults; return (output text, payload).
 
+    Sent the way puzzle runs are, including streaming where the provider streams by default
+    (a non-streamed answer sends nothing until it's done, so long thinking hit read timeouts).
     Paced like puzzle runs; `on_send` gets the seconds waited for the rate limit.
     """
     adapter = adapter_for(model, runner_provider)
+    stream = adapter.default_stream
     request = adapter.build_request(
         system_prompt=BASELINE_SYSTEM_PROMPT,
         user_prompt=prompt.text,
         model=model,
         options=RunOptions(),
-        stream=False,
+        stream=stream,
     )
     with paced(adapter, model, request) as waited:
         if on_send is not None:
             on_send(waited)
-        sent = adapter.send(request, api_key=adapter.require_api_key(), stream=False)
+        sent = adapter.send(request, api_key=adapter.require_api_key(), stream=stream)
     check_served_model(adapter, model, sent.payload)
     return sent.output_text, sent.payload
 
@@ -77,9 +87,8 @@ def save_baseline_response(
         "derived": {"served_by": adapter_for(model).served_by(model, response_payload)},
     }
 
-    with responses_file.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False))
-        f.write("\n")
+    with _save_lock, responses_file.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     return responses_file
 
@@ -102,36 +111,63 @@ def has_baseline_response(provider: str, model: str, prompt_name: str) -> bool:
     return False
 
 
-def run_all_baselines_for_model(
-    model: str,
-    storage_provider: str | None = None,
-    runner_provider: str | None = None,
+def _log(model: str, message: str) -> None:
+    with _print_lock:
+        print(f"  [{model}] {message}", flush=True)
+
+
+def _run_one(model: str, storage_provider: str, runner_provider: str, prompt: BaselinePrompt) -> bool:
+    start = time.perf_counter()
+    try:
+        output_text, response = run_baseline(
+            prompt,
+            model,
+            runner_provider,
+            on_send=lambda waited: _log(
+                model, f"{prompt.name}: sent" + (f" (waited {waited:.0f}s for rate limit)" if waited >= 1 else "")
+            ),
+        )
+        save_baseline_response(storage_provider, model, prompt, response)
+    except Exception as e:  # keep going; the rest of the run is independent
+        _log(model, f"{prompt.name}: ERROR after {time.perf_counter() - start:.0f}s: {e}")
+        return False
+    _log(model, f"{prompt.name}: done in {time.perf_counter() - start:.0f}s ({len(output_text)} chars)")
+    return True
+
+
+def run_baselines(
+    targets: list[tuple[str, str | None, str | None]],
     resume: bool = True,
     dry_run: bool = False,
+    sequential: bool = False,
 ) -> None:
-    """Run all baseline prompts for a single model."""
-    adapter = adapter_for(model, runner_provider)
-    runner_provider = adapter.name
-    storage_provider = storage_provider or adapter.storage(model)[0]
+    """Run every baseline prompt for each (model, storage provider, runner provider).
 
-    print(f"\nRunning baselines for {model} ({storage_provider})")
+    Like catch-up, all requests start at once and each model's rate limits pace them
+    (src/rate_limits.py, via run_baseline); `sequential` sends one at a time.
+    """
+    tasks = []
+    for model, storage_provider, runner_provider in targets:
+        adapter = adapter_for(model, runner_provider)
+        runner_provider = adapter.name
+        storage_provider = storage_provider or adapter.storage(model)[0]
+        print(f"\nBaselines for {model} ({storage_provider})")
+        for prompt in BASELINE_PROMPTS:
+            if resume and has_baseline_response(storage_provider, model, prompt.name):
+                print(f"  [skip] {prompt.name} (already exists)")
+            elif dry_run:
+                print(f"  [dry-run] {prompt.name}")
+            else:
+                tasks.append((model, storage_provider, runner_provider, prompt))
+    if not tasks:
+        return
 
-    for prompt in BASELINE_PROMPTS:
-        if resume and has_baseline_response(storage_provider, model, prompt.name):
-            print(f"  [skip] {prompt.name} (already exists)")
-            continue
-
-        if dry_run:
-            print(f"  [dry-run] {prompt.name}")
-            continue
-
-        try:
-            print(f"  [run] {prompt.name}...", end=" ", flush=True)
-            output_text, response = run_baseline(prompt, model, runner_provider)
-            save_baseline_response(storage_provider, model, prompt, response)
-            print(f"done ({len(output_text)} chars)")
-        except Exception as e:
-            print(f"ERROR: {e}")
+    workers = 1 if sequential else len(tasks)
+    print(f"\nRunning {len(tasks)} baseline requests (up to {workers} at once; per-model rate limits apply)...")
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        results = list(executor.map(lambda task: _run_one(*task), tasks))
+    failed = results.count(False)
+    print(f"\n{len(tasks) - failed} done" + (f", {failed} failed" if failed else ""))
 
 
 def main() -> None:
@@ -167,6 +203,11 @@ def main() -> None:
         action="store_true",
         help="Don't actually run, just show what would be done",
     )
+    parser.add_argument(
+        "--sequential",
+        action="store_true",
+        help="Send one request at a time (default: all at once, paced by each model's rate limits)",
+    )
     args = parser.parse_args()
 
     load_dotenv()
@@ -192,21 +233,10 @@ def main() -> None:
                     print(f"  - {spec.display_name} ({spec.provider}/{spec.model})")
                 print()
 
-        for spec in specs:
-            run_all_baselines_for_model(
-                model=spec.model,
-                storage_provider=spec.provider,
-                runner_provider=spec.runner_provider,
-                resume=resume,
-                dry_run=args.dry_run,
-            )
+        targets = [(spec.model, spec.provider, spec.runner_provider) for spec in specs]
     else:
-        model = args.model[0]
-        run_all_baselines_for_model(
-            model=model,
-            resume=resume,
-            dry_run=args.dry_run,
-        )
+        targets = [(args.model[0], None, None)]
+    run_baselines(targets, resume=resume, dry_run=args.dry_run, sequential=args.sequential)
 
     print("\nDone!")
 
