@@ -56,6 +56,11 @@ def test_build_response_request_supports_o3_parameters() -> None:
         ("o3-2025-04-16", 100000),
         ("o3-pro-2025-06-10", 100000),
         ("gpt-4o-2024-05-13", 64000),
+        ("gpt-4.1-2025-04-14", 32768),
+        ("gpt-4.1-mini-2025-04-14", 32768),
+        ("gpt-4o-2024-11-20", 16384),
+        ("gpt-4o-2024-08-06", 16384),
+        ("gpt-4o-mini-2024-07-18", 16384),
         ("gpt-4-0613", 8192),
         ("gpt-5-2025-08-07", 128000),
         ("gpt-5-pro-2025-10-06", 272000),
@@ -131,6 +136,11 @@ def test_build_response_request_includes_streaming_flags() -> None:
     [
         ("o3-2025-04-16", "o3", 2.0, 8.0),
         ("gpt-4o-2024-05-13", "4o", 2.5, 10.0),
+        ("gpt-4.1-2025-04-14", "GPT 4.1", 2.0, 8.0),
+        ("gpt-4.1-mini-2025-04-14", "GPT 4.1 mini", 0.4, 1.6),
+        ("gpt-4o-2024-11-20", "4o (Nov 2024)", 2.5, 10.0),
+        ("gpt-4o-2024-08-06", "4o (Aug 2024)", 2.5, 10.0),
+        ("gpt-4o-mini-2024-07-18", "4o mini", 0.15, 0.6),
         ("gpt-5-2025-08-07", "GPT 5", 1.25, 10.0),
         ("gpt-5.2-2025-12-11", "GPT 5.2", 1.75, 14.0),
         ("gpt-5.2-pro-2025-12-11", "GPT-5.2 Pro", 21.0, 168.0),
@@ -204,6 +214,7 @@ def test_default_reasoning_effort_for_model() -> None:
     assert default_reasoning_effort_for_model("gpt-5-2025-08-07") == "high"
     assert default_reasoning_effort_for_model("gpt-5.2-2025-12-11") == "high"
     assert default_reasoning_effort_for_model("gpt-4o-2024-05-13") is None
+    assert default_reasoning_effort_for_model("gpt-4.1-2025-04-14") is None
     # Retiring 2026-12-11 batch: highest effort each model accepts (live-verified)
     assert default_reasoning_effort_for_model("o3-pro-2025-06-10") == "high"
     assert default_reasoning_effort_for_model("gpt-5-pro-2025-10-06") == "high"

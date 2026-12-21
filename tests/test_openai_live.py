@@ -100,7 +100,15 @@ REASONING_MODELS = [
     "gpt-6.3-astra",
     "gpt-6-astra",
 ]
-NON_REASONING_MODELS = ["gpt-4o-2024-05-13", "gpt-4-0613"]
+NON_REASONING_MODELS = [
+    "gpt-4o-2024-05-13",
+    "gpt-4-0613",
+    "gpt-4.1-2025-04-14",
+    "gpt-4.1-mini-2025-04-14",
+    "gpt-4o-2024-11-20",
+    "gpt-4o-2024-08-06",
+    "gpt-4o-mini-2024-07-18",
+]
 ALL_MODELS = REASONING_MODELS + NON_REASONING_MODELS
 
 # Live-verified reasoning.effort values per model: (accepted, rejected).
@@ -143,6 +151,11 @@ IGNORES_STATED_MAX_OUTPUT = [
     "gpt-6.2-astra",
     "gpt-6.3-astra",
     "gpt-6-astra",
+    "gpt-4.1-2025-04-14",
+    "gpt-4.1-mini-2025-04-14",
+    "gpt-4o-2024-11-20",
+    "gpt-4o-2024-08-06",
+    "gpt-4o-mini-2024-07-18",
 ]
 
 STREAMING_MODELS = [
@@ -161,6 +174,11 @@ STREAMING_MODELS = [
     "gpt-6-astra",
     "gpt-4o-2024-05-13",
     "gpt-4-0613",
+    "gpt-4.1-2025-04-14",
+    "gpt-4.1-mini-2025-04-14",
+    "gpt-4o-2024-11-20",
+    "gpt-4o-2024-08-06",
+    "gpt-4o-mini-2024-07-18",
 ]
 
 

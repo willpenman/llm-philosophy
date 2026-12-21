@@ -101,17 +101,17 @@ Availability last checked **2026-12-10**:
 | OpenAI | GPT-5-Codex (`gpt-5-codex`) | 2025-09-15 | no (shut down 2026-07-23) | https://developers.openai.com/codex/changelog | Codex-only release. |
 | OpenAI | GPT-5-Codex-Mini (`gpt-5-codex-mini`) | 2025-11-06 | no (404 on 2026-12-10) | https://developers.openai.com/codex/changelog | Codex-only release. |
 | OpenAI | GPT-4.5 Preview (`gpt-4.5-preview`) | 2025-02-27 | no (shut down 2025-07-14) | https://openai.com/index/introducing-gpt-4-5/ | Research preview. |
-| OpenAI | GPT-4.1 (`gpt-4.1-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Not supported. API release (4.1, 4.1 mini, 4.1 nano). |
-| OpenAI | GPT-4.1 mini (`gpt-4.1-mini-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Not supported. |
+| OpenAI | GPT-4.1 (`gpt-4.1-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Supported (added 2026-12-21; no responses yet). API release (4.1, 4.1 mini, 4.1 nano). |
+| OpenAI | GPT-4.1 mini (`gpt-4.1-mini-2025-04-14`) | 2025-04-14 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4-1/ | Supported (added 2026-12-21; no responses yet). |
 | OpenAI | GPT-4.1 nano (`gpt-4.1-nano`) | 2025-04-14 | OpenAI no (shut down 2026-10-23); yes via OpenRouter (Azure) | https://openai.com/index/gpt-4-1/ | |
 | OpenAI | OpenAI o3 (`o3-2025-04-16`) | 2025-04-16 | no (shut down 2026-12-11; no OpenRouter host) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. Supported until 2026-12-11. |
 | OpenAI | OpenAI o4-mini (`o4-mini`) | 2025-04-16 | no (shut down 2026-10-23) | https://openai.com/index/introducing-o3-and-o4-mini/ | API release. |
 | OpenAI | OpenAI o3-pro (`o3-pro-2025-06-10`) | 2025-06-10 | no (shut down 2026-12-11; no OpenRouter host) | https://help.openai.com/en/articles/9624314-model-release-notes | Pro release note. Supported until 2026-12-11 (added 2026-12-04). |
 | OpenAI | OpenAI o3-mini (`o3-mini`) | 2025-01-31 | no (shut down 2026-10-23) | https://openai.com/index/openai-o3-mini/ | Announcement. |
-| OpenAI | GPT-4o (`gpt-4o-2024-11-20`) | 2024-11-20 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Not supported. Last GPT-4o snapshot. |
-| OpenAI | GPT-4o (`gpt-4o-2024-08-06`) | 2024-08-06 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Not supported. Structured-outputs snapshot. |
+| OpenAI | GPT-4o (`gpt-4o-2024-11-20`) | 2024-11-20 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Supported (added 2026-12-21; no responses yet). Last GPT-4o snapshot. |
+| OpenAI | GPT-4o (`gpt-4o-2024-08-06`) | 2024-08-06 | yes (shutdown 2027-01-14) | https://developers.openai.com/api/docs/deprecations | Supported (added 2026-12-21; no responses yet). Structured-outputs snapshot. |
 | OpenAI | GPT-4o (`gpt-4o-2024-05-13`) | 2024-05-13 | OpenAI no (shut down 2026-10-23); yes via OpenRouter (Azure) | https://openai.com/index/gpt-4o-and-more-tools-to-chatgpt-free/ | Announcement. **Supported via OpenRouter** (Azure, from 2026-12-10; max output 4,096). Earlier responses archived from the OpenAI API. |
-| OpenAI | GPT-4o mini (`gpt-4o-mini-2024-07-18`) | 2024-07-18 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/ | Not supported. |
+| OpenAI | GPT-4o mini (`gpt-4o-mini-2024-07-18`) | 2024-07-18 | yes (shutdown 2027-01-14) | https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/ | Supported (added 2026-12-21; no responses yet). |
 | OpenAI | OpenAI o1-preview (`o1-preview`) | 2024-09-12 | no (shut down 2025-07-28) | https://openai.com/index/introducing-openai-o1-preview/ | Preview release. |
 | OpenAI | OpenAI o1-mini (`o1-mini`) | 2024-09-12 | no (shut down 2025-10-27) | https://openai.com/index/openai-o1-mini-advancing-cost-efficient-reasoning/ | Preview release. |
 | OpenAI | OpenAI o1 (`o1-2024-12-17`) | 2024-12-17 | no (shut down 2026-10-23) | https://openai.com/index/o1-and-new-tools-for-developers/ | Snapshot date in announcement. |

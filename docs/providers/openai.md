@@ -17,9 +17,9 @@ Release dates, sources, and status for every model are in `docs/model_release_re
 (`GET /v1/models`, then `GET /v1/models/{id}` for `shutdown_date`, then a 16-token request to each id):
 - Supported: see `MODEL_DEFAULTS` in `src/providers/openai.py`. All answer except gpt-4-0613 and
   gpt-4o-2024-05-13 (shut down 2026-10-23).
+- Supported since 2026-12-21, retiring 2027-01-14 (OpenAI's notice to Will and `shutdown_date`): `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`, `gpt-4o-2024-08-06`,
+  `gpt-4o-2024-11-20`, `gpt-4o-mini-2024-07-18`.
 - Answer but unsupported, with shutdown dates where announced:
-  - Retiring 2027-01-14 (OpenAI's notice to Will and `shutdown_date`, rechecked 2026-12-21): `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`, `gpt-4o-2024-08-06`,
-    `gpt-4o-2024-11-20`, `gpt-4o-mini-2024-07-18`.
   - Retiring 2027-04-01: `gpt-5.1-2025-11-13`, `gpt-5.3-codex`, `gpt-5.4-nano-2026-03-17`.
   - No date: `gpt-5.4-mini-2026-03-17`, `gpt-5.5-2026-04-23`, `gpt-5.5-pro-2026-04-23`, `gpt-5.6-sol`,
     `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`,
@@ -63,6 +63,11 @@ Release dates, sources, and status for every model are in `docs/model_release_re
   - Supported: `system`/`user` input items, `max_output_tokens`, `temperature`, `top_p` (docs and live confirmation).
   - Not supported: `reasoning` (docs and live confirmation).
   - Constraints: `max_output_tokens` upper bound expected 64k output (per docs; unconfirmed).
+- gpt-4o-2024-08-06, gpt-4o-2024-11-20, gpt-4o-mini-2024-07-18, gpt-4.1-2025-04-14, gpt-4.1-mini-2025-04-14 (added and
+  live-verified 2026-12-21; retiring 2027-01-14):
+  - Supported: `system`/`user` input items, `max_output_tokens`, `temperature`, `top_p`, `stream`. Not reasoning models.
+  - Documented max output (what we send and state): 16,384 for the 4o family, 32,768 for 4.1. Not enforced: max + 1 and
+    over 900,000 are accepted.
 - gpt-4-0613:
   - Supported: `system`/`user` input items, `max_output_tokens`, `temperature`, `top_p`, `tools` (expected based on model generation).
   - Not supported: `reasoning` (predates reasoning models).
@@ -136,6 +141,10 @@ Release dates, sources, and status for every model are in `docs/model_release_re
 - Prices are tracked per million tokens for input/output only (other tiers not yet modeled).
 - o3-2025-04-16: input $2.00 / output $8.00 per million tokens.
 - gpt-4o-2024-05-13: input $2.50 / output $10.00 per million tokens.
+- gpt-4o-2024-08-06, gpt-4o-2024-11-20: input $2.50 / output $10.00 per million tokens.
+- gpt-4o-mini-2024-07-18: input $0.15 / output $0.60 per million tokens.
+- gpt-4.1-2025-04-14: input $2.00 / output $8.00 per million tokens.
+- gpt-4.1-mini-2025-04-14: input $0.40 / output $1.60 per million tokens.
 - gpt-5-2025-08-07: input $1.25 / output $10.00 per million tokens.
 - gpt-5.2-2025-12-11: input $1.75 / output $14.00 per million tokens.
 - gpt-4-0613: input $30.00 / output $60.00 per million tokens.
