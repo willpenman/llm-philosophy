@@ -10,7 +10,10 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+import threading
 from typing import Any
+
+_append_lock = threading.Lock()
 
 
 def utc_now_iso() -> str:
@@ -72,9 +75,9 @@ class ResponseStore:
 
     def _append_jsonl(self, path: Path, record: dict[str, Any]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False))
-            handle.write("\n")
+        line = (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")
+        with _append_lock, path.open("ab") as handle:  # record and newline in one write; runs finish in parallel
+            handle.write(line)
 
     def record_request(
         self,
