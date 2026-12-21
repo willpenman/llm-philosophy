@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
+from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
 # OpenRouter's name (Will's .env used OPEN_ROUTER_API_KEY until 2026-12-11; still accepted).
@@ -59,8 +59,9 @@ class OpenRouterModel:
 
 
 MODELS: dict[str, OpenRouterModel] = {
-    # Google closed gemini-4-argon to new projects at deprecation (our key gets 404); routes to
-    # gemini-4-carbon from 2026-12-15. Docs: ai.google.dev/gemini-api/docs/models/gemini-4-argon
+    # Our Gemini key gets 404 (closed to new projects), and the Gemini API routes the id to gemini-4-carbon since
+    # 2026-12-15. Vertex has its own schedule and still serves it (retirement "October 13, 2027 or later", checked
+    # 2026-12-21), so pin Vertex only: google-ai-studio could answer as Carbon under Argon's slug.
     # (65,536 sync max output; thinking levels low/medium/high). OpenRouter maps effort to thinkingLevel.
     "gemini-4-argon": OpenRouterModel(
         slug="google/gemini-4-argon",
@@ -70,9 +71,8 @@ MODELS: dict[str, OpenRouterModel] = {
         max_output_tokens=65536,
         price_input=4.0,
         price_output=20.0,
-        hosts=("google-vertex", "google-ai-studio"),
+        hosts=("google-vertex",),
         reasoning={"effort": "high"},
-        shutdown_date="2026-12-15",
     ),
     # Moved here 2026-12-10 (src/models.py ROUTES). Ids, storage dirs, and display names are unchanged
     # from their earlier adapter; host endpoints chosen for native precision. See docs/providers/openrouter.md.
@@ -429,7 +429,7 @@ def send_chat_request(
     *,
     api_key: str,
     base_url: str = DEFAULT_BASE_URL,
-    timeout_s: float = 3600,
+    timeout_s: float = READ_TIMEOUT_S,
     progress_callback: Callable[[int], None] | None = None,
     sse_event_path: Path | None = None,
     budget_retries: int = BUDGET_RETRIES,

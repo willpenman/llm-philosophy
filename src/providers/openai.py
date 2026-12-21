@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
+from src.providers.base import KEEPALIVE_SOCKET_OPTIONS, READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, text_from_blocks
 from src.rate_limits import RateLimit
 
 
@@ -403,7 +403,7 @@ def send_response_request(
     api_key: str,
     base_url: str = DEFAULT_BASE_URL,
     timeout_s: float = 600,
-    read_timeout_s: float = 2400,
+    read_timeout_s: float = READ_TIMEOUT_S,
     progress_callback: Callable[[int], None] | None = None,
     stream_text_callback: Callable[[str], None] | None = None,
     sse_event_path: Path | None = None,
@@ -416,11 +416,11 @@ def send_response_request(
         read_timeout_s: Timeout for reading between streamed chunks. Extended thinking
             models like GPT-5.2 Pro with "xhigh" reasoning may think for several minutes
             before sending any output, causing idle periods that exceed typical read
-            timeouts. Default is high (20+ minutes) to accommodate this.
+            timeouts. The shared default is high to accommodate this.
     """
     # Lazy import to avoid requiring SDK for response reading
-    from httpx import Timeout
-    from openai import APIConnectionError, APIStatusError, OpenAI, OpenAIError
+    from httpx import HTTPTransport, Timeout
+    from openai import APIConnectionError, APIStatusError, DefaultHttpxClient, OpenAI, OpenAIError
 
     # Use httpx Timeout to set separate read timeout for streaming.
     # The read timeout governs idle time between chunks - critical for models
@@ -432,7 +432,14 @@ def send_response_request(
         pool=timeout_s,
     )
     try:
-        client = OpenAI(api_key=api_key, base_url=_normalize_base_url(base_url), timeout=timeout)
+        client = OpenAI(
+            api_key=api_key,
+            base_url=_normalize_base_url(base_url),
+            timeout=timeout,
+            http_client=DefaultHttpxClient(
+                timeout=timeout, transport=HTTPTransport(socket_options=KEEPALIVE_SOCKET_OPTIONS)
+            ),
+        )
         if payload.get("stream") is True:
             streamed_chars = 0
             response_payload: dict[str, Any] | None = None
@@ -474,7 +481,7 @@ def send_response_request(
                             text = part.get("text")
                             if isinstance(text, str):
                                 summary_done_order.append((None, text))
-                    elif event_type in {"response.completed", "response.failed"}:
+                    elif event_type in {"response.completed", "response.incomplete", "response.failed"}:
                         response = event_payload.get("response")
                         if isinstance(response, dict):
                             response_payload = response
@@ -709,6 +716,10 @@ class OpenAIAdapter(ProviderAdapter):
 
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
+
+    def finish_reason(self, payload: dict[str, Any]) -> str | None:
+        status = payload.get("status")  # "incomplete" is a finished answer that hit a limit or filter
+        return status if status in {"completed", "incomplete"} else None
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)

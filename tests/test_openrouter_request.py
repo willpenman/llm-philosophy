@@ -29,9 +29,9 @@ def test_argon_request_defaults() -> None:
     ]
     assert payload["max_tokens"] == 65536  # Google's documented synchronous max
     assert payload["reasoning"] == {"effort": "high"}  # highest of low/medium/high
-    # Pinned to Google's hosts; never another host, never with our parameters dropped.
+    # Pinned to Google's Vertex; never another host, never with our parameters dropped.
     assert payload["provider"] == {
-        "only": ["google-vertex", "google-ai-studio"],
+        "only": ["google-vertex"],
         "allow_fallbacks": False,
         "require_parameters": True,
     }
@@ -223,7 +223,7 @@ def test_argon_is_stored_and_read_as_a_gemini_model_via_openrouter() -> None:
     assert openrouter.ADAPTER.served_by(ARGON, {"provider": "Google"}) == {
         "api": "openrouter",
         "host": "Google",
-        "pinned": ["google-vertex", "google-ai-studio"],
+        "pinned": ["google-vertex"],
     }
     assert adapter_for_record("gemini", "openrouter").name == "openrouter"
     assert adapter_for_record("gemini").name == "gemini"
@@ -246,10 +246,14 @@ def test_kimi_k2_models_retire_with_moonshots_k2_series() -> None:
     assert not {"kimi-k3", "kimi-k3.1-pro"} & retiring
 
 
-def test_argon_is_retiring_then_unreachable_after_its_shutdown_date() -> None:
-    assert ARGON in {s.model for s in retiring_models(date(2026, 12, 10))}
-    past = ModelSpec("gemini", ARGON, "Gemini 4 Argon", "openrouter", shutdown_date="2000-01-01")
-    assert past.unreachable
+def test_model_past_its_shutdown_date_is_unreachable() -> None:
+    assert ModelSpec("gemini", "some-model", "Some Model", "openrouter", shutdown_date="2000-01-01").unreachable
+    assert not ModelSpec("gemini", "some-model", "Some Model", "openrouter").unreachable
+
+
+def test_argon_runs_only_on_vertex() -> None:
+    # The Gemini API answers this id as Carbon since 2026-12-15, and OpenRouter's reply wouldn't show it.
+    assert openrouter.MODELS[ARGON].hosts == ("google-vertex",)
 
 
 def test_api_key_accepts_either_env_name(monkeypatch: pytest.MonkeyPatch) -> None:

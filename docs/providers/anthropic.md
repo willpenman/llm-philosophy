@@ -15,6 +15,8 @@
   Retired ids 404 with "was retired on <date>".
 
 ## Models
+- Claude Opus 5.6 (`claude-opus-5-6`), Claude Sonnet 5.6 (`claude-sonnet-5-6`) (adaptive thinking, always on; max output
+  128k; released and added 2026-12-21; default effort `medium`)
 - Claude Fable 5.2 (`claude-fable-5-2`), Fable 5.1 (`claude-fable-5-1`), Fable 5 (`claude-fable-5`) (adaptive thinking,
   always on; max output 128k; added 2026-12-12; 5.1 and 5 are "Legacy" with no retirement date yet)
 - Claude Opus 4.7 (`claude-opus-4-7`) (adaptive thinking; max output 128k)
@@ -55,6 +57,7 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
 - `max_tokens`: required; `budget_tokens` must be less than `max_tokens` when thinking is enabled.
   - Live test: Opus 4.5 rejects `max_tokens` that exceed the model limit (e.g., 64,001 fails).
   - Live test (2026-12-12): Fable 5.2, 5.1, and 5 each accept 128,000 (streaming, adaptive thinking, effort `max`) and rejects 128,001.
+  - Live test (2026-12-21): Opus 5.6 and Sonnet 5.6 accept 128,000 (same settings) and reject 128,001.
   - Haiku 3 has stated max of 4k in docs, but the API is not as exact, doesn't fail to about 4500 tokens
 - `thinking` (extended thinking):
   - Supported for Claude 4/4.5/4.6/4.7 models, including Opus 4, Opus 4.5, Opus 4.6, and Opus 4.7.
@@ -64,6 +67,11 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
     Adaptive is the only mode: `{"type": "enabled", ...}` and `disabled` return 400 (live 2026-12-12). A runner-style
     request to each returned a readable summary in its `thinking` block. Thinking counts toward `max_tokens`, so a small cap
     can end at `max_tokens` before any text (migration guide); our 128k default leaves room.
+  - Opus 5.6, Sonnet 5.6: same settings as the Fables; `enabled` is rejected (live 2026-12-21), and the docs say `disabled`
+    and `between_tools` are too. Summaries don't stream: each arrives after its reasoning ends (docs,
+    `build-with-claude/thinking/reference/blocks`). Until then the stream carries empty `thinking_delta` events, at most
+    1.6s apart over ~90-115s of reasoning (live 2026-12-21). A reply cut off by
+    `max_tokens` mid-reasoning has an empty `thinking` block.
   - Opus 4.6: use `{"type": "adaptive"}` (manual thinking with `budget_tokens` is deprecated).
   - Sonnet 4.6: use `{"type": "adaptive"}` (manual thinking with `budget_tokens` is deprecated).
   - Opus 4.5: use `{"type": "enabled", "budget_tokens": <int>}`.
@@ -74,14 +82,15 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
   - Incompatible with `temperature` and `top_k`; `top_p` is allowed between 0.95 and 1.0.
   - Streaming required when `max_tokens` exceeds 21,333 (an SDK-side rule; our urllib client isn't bound by it).
     Non-streaming baselines at 128k worked for Opus 4.6/4.7, but a non-streamed reply sends nothing until it's done, so
-    the adapter's 60s read timeout cut off every Fable 5 baseline that thought for over a minute (2026-12-14), and the
+    the adapter's then-60s read timeout (2 hours since 2026-12-21) cut off every Fable 5 baseline that thought for over a minute (2026-12-14), and the
     cut-off generations were still billed. Baselines stream from then on.
   - Claude Haiku 3 does not support extended thinking (live test: request with `thinking` rejected).
 - `temperature`, `top_p`, `top_k`: supported generally, but see thinking incompatibilities above.
   - Claude Opus 4.7 deprecates `temperature` entirely (live test: request with `temperature` rejected).
   - Claude Fable 5.2, 5.1, 5: omit `temperature`, `top_p`, `top_k` (migration guide); `temperature: 0.2` is rejected by all three (live 2026-12-12).
+  - Claude Opus 5.6, Sonnet 5.6: same; `temperature: 0.2` is rejected (live 2026-12-21).
 - `output_config.effort`: generally available (no beta header required); use with adaptive thinking to set output effort.
-  - The highest effort for the Fables, Opus 4.7, Opus 4.6, and Sonnet 4.6 is `max`; we default to `output_config={"effort": "max"}`.
+  - The highest effort for Opus 5.6, Sonnet 5.6, the Fables, Opus 4.7, Opus 4.6, and Sonnet 4.6 is `max`; we default to `output_config={"effort": "max"}`.
 - Tools: not configured in this adapter unless explicitly added later.
 
 ## Streaming payload shape
@@ -108,6 +117,8 @@ Fable 5 noted explicitly), so set `display: "summarized"` as we do for Opus 4.7.
 
 ## Pricing schedule (draft)
 - Prices tracked per million tokens for base input/output only.
+- Claude Opus 5.6: input $4.00 / output $20.00 per million tokens.
+- Claude Sonnet 5.6: input $2.00 / output $10.00 per million tokens.
 - Claude Fable 5.2: input $8.00 / output $40.00 per million tokens.
 - Claude Fable 5.1, Claude Fable 5: input $10.00 / output $50.00 per million tokens.
 - Claude Opus 4.7: input $5.00 / output $25.00 per million tokens.

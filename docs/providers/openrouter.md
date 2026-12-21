@@ -62,8 +62,8 @@ How the adapter handles it:
 - Streaming: SSE with `: OPENROUTER PROCESSING` keepalive comments. Usage (incl.
   `completion_tokens_details.reasoning_tokens` and the actual `cost`) arrives only in the last chunk, and a mid-stream
   failure arrives as an event with `error`. The adapter turns the stream into a non-streaming-shaped payload.
-- **The response `model` is always the OpenRouter slug**, so if the maker reroutes a retired id upstream (Google
-  routes Argon to Carbon on 2026-12-15; 3.5/3.7 Flash already), OpenRouter still answers 200 under the old
+- **The response `model` is always the OpenRouter slug**, so if the maker reroutes a retired id upstream (Google's
+  Gemini API routes Argon to Carbon since 2026-12-15; 3.5/3.7 Flash already), OpenRouter still answers 200 under the old
   name. The served-model check can't see this, so a model past its `shutdown_date` counts as unreachable automatically
   (`ModelSpec.unreachable`).
 - "Provisional" hosts are excluded by default account settings. MiniMax M4 and DeepSeek V3.2-Exp are only on such hosts (404).
@@ -72,8 +72,10 @@ How the adapter handles it:
 ## Models
 ### gemini-4-argon (Gemini 4 Argon), live-verified 2026-12-10
 - Why OpenRouter: our Gemini key gets 404 "no longer available to new users" (Google closes deprecated models to
-  projects that never called them). Retiring: routes to Gemini 4 Carbon from 2026-12-15 (`shutdown_date`).
-- Hosts: `google-vertex`, `google-ai-studio`; served by "Google" (Vertex) in every test.
+  projects that never called them), and since 2026-12-15 the Gemini API answers it as Gemini 4 Carbon. Vertex keeps its
+  own schedule: it lists Argon's retirement as "October 13, 2027 or later" (https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions,
+  checked 2026-12-21), and a tiny request that day was served by `google-vertex/global`. So Argon has no `shutdown_date`.
+- Host: `google-vertex` only, since 2026-12-21. `google-ai-studio` was allowed before, but is now where the redirect applies.
 - Max output: 65,536 (Google's documented synchronous max; longer needs Google's background "long decode").
   Not enforced via OpenRouter: 65,537 and 1,000,001 were accepted.
 - Reasoning: mandatory. Effort `low`/`medium`/`high`/`xhigh` accepted (xhigh = high); `none` → 400

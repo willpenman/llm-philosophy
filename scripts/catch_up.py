@@ -33,6 +33,7 @@ from src.batch_runner import find_existing_responses
 from src.costs import format_cost
 from src.env import load_dotenv
 from src.models import ModelSpec, adapter_for, select_models
+from src.providers.base import check_finished
 from src.puzzles import list_puzzle_names, load_puzzle
 from src.rate_limits import limiter_for_model, spend_limiter_for_model
 from src.runner import run_puzzle
@@ -143,6 +144,7 @@ def run_baseline_task(spec: ModelSpec, prompt: BaselinePrompt) -> tuple[bool, fl
             on_send=lambda waited: _log(spec, f"baseline {prompt.name}: sent{_waited(waited)}"),
         )
         save_baseline_response(spec.provider, spec.model, prompt, payload)
+        check_finished(adapter_for(spec.model, spec.runner_provider), spec.model, payload)
     except Exception as exc:
         _log(spec, f"baseline {prompt.name}: FAILED after {_elapsed(start)}: {exc}")
         return False, 0.0, f"baseline {prompt.name}: {exc}"

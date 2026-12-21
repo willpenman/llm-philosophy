@@ -22,9 +22,9 @@ from uuid import uuid4
 from baselines.prompts import BASELINE_PROMPTS, BASELINE_SYSTEM_PROMPT, BaselinePrompt
 from src.env import load_dotenv
 from src.models import ADAPTERS, adapter_for, select_models, unreachable_models
-from src.providers.base import RunOptions, check_served_model
+from src.providers.base import RunOptions, check_finished, check_served_model, is_finished
 from src.rate_limits import paced
-from src.storage import utc_now_iso
+from src.storage import is_complete_record, utc_now_iso
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +75,7 @@ def save_baseline_response(
 
     responses_file = model_dir / "responses.jsonl"
 
+    adapter = adapter_for(model)
     record = {
         "run_id": uuid4().hex,
         "created_at": utc_now_iso(),
@@ -84,7 +85,10 @@ def save_baseline_response(
         "prompt_category": prompt.category,
         "prompt_text": prompt.text,
         "response": response_payload,
-        "derived": {"served_by": adapter_for(model).served_by(model, response_payload)},
+        "derived": {
+            "served_by": adapter.served_by(model, response_payload),
+            "completed": is_finished(adapter, response_payload),
+        },
     }
 
     with _save_lock, responses_file.open("a", encoding="utf-8") as f:
@@ -103,7 +107,7 @@ def has_baseline_response(provider: str, model: str, prompt_name: str) -> bool:
         for line in f:
             try:
                 record = json.loads(line)
-                if record.get("prompt_name") == prompt_name:
+                if record.get("prompt_name") == prompt_name and is_complete_record(record):
                     return True
             except json.JSONDecodeError:
                 continue
@@ -128,6 +132,7 @@ def _run_one(model: str, storage_provider: str, runner_provider: str, prompt: Ba
             ),
         )
         save_baseline_response(storage_provider, model, prompt, response)
+        check_finished(adapter_for(model, runner_provider), model, response)
     except Exception as e:  # keep going; the rest of the run is independent
         _log(model, f"{prompt.name}: ERROR after {time.perf_counter() - start:.0f}s: {e}")
         return False

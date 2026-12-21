@@ -10,7 +10,7 @@ from typing import Any, Callable
 import warnings
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
+from src.providers.base import KEEPALIVE_SOCKET_OPTIONS, ProviderAdapter, RunOptions, SendResult, text_from_blocks
 
 
 MODEL_ALIASES: dict[str, str] = {
@@ -329,10 +329,16 @@ def send_generate_content_request(
     sse_event_path: Path | None = None,
 ) -> GeminiResponse:
     from google import genai
-    from google.genai import errors
+    from google.genai import errors, types
+    from httpx import HTTPTransport
 
     try:
-        client_params: dict[str, Any] = {}
+        # The SDK sets no read timeout unless asked, so keepalive is what notices a dead connection.
+        client_params: dict[str, Any] = {
+            "http_options": types.HttpOptions(
+                client_args={"transport": HTTPTransport(socket_options=KEEPALIVE_SOCKET_OPTIONS)}
+            )
+        }
         if api_key is not None:
             client_params["api_key"] = api_key
         with genai.Client(**client_params) as client:
@@ -520,6 +526,14 @@ class GeminiAdapter(ProviderAdapter):
 
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
+
+    def finish_reason(self, payload: dict[str, Any]) -> str | None:
+        for candidate in payload.get("candidates") or []:
+            if isinstance(candidate, dict) and candidate.get("finish_reason"):
+                return candidate["finish_reason"]
+        # A prompt blocked by Google's filter has no candidates; that's a complete (refused) response.
+        feedback = payload.get("prompt_feedback")
+        return feedback.get("block_reason") if isinstance(feedback, dict) else None
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)

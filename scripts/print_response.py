@@ -14,7 +14,7 @@ from src.response_reader import (
     find_response,
     format_response_plaintext,
 )
-from src.storage import format_display_date, normalize_special_settings
+from src.storage import format_display_date, is_complete_record, normalize_special_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -71,6 +71,8 @@ def main() -> None:
     )
 
     print(plaintext)
+    if not is_complete_record(record):
+        print("\n[Cut off: the connection dropped before this response finished.]")
 
 
 if __name__ == "__main__":

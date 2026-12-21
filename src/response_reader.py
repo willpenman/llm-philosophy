@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.models import adapter_for_record, display_names, release_date, served_by_api
+from src.storage import is_complete_record
 
 __all__ = [
     "display_names",
@@ -36,7 +37,7 @@ def find_response(
     model: str,
     puzzle_name: str,
 ) -> dict[str, Any] | None:
-    """Find the most recent response for a given model and puzzle.
+    """Find the most recent response for a given model and puzzle, preferring complete ones.
 
     Searches all provider directories for matching responses.
     Returns the full JSONL record or None if not found.
@@ -59,9 +60,8 @@ def find_response(
     if not matches:
         return None
 
-    # Return most recent by created_at
-    matches.sort(key=lambda x: x[0], reverse=True)
-    return matches[0][1]
+    # Most recent, but a whole response beats a later one that was cut off in transit
+    return max(matches, key=lambda match: (is_complete_record(match[1]), match[0]))[1]
 
 
 def format_response_plaintext(

@@ -28,7 +28,7 @@
 - Auth: `XAI_API_KEY`
 - Docs: local copies in `docs/providers/grok-docs-reasoning.md` and `docs/providers/grok-docs-streaming.md` (remote docs are JS-rendered)
   - Underspecified: `max_tokens` (not documented and seems to be not respected)
-- Timeout: docs recommend extending timeouts for reasoning models; adapter defaults to 3600s.
+- Timeout: docs recommend extending timeouts for reasoning models; adapter defaults to the shared 2 hours (`READ_TIMEOUT_S`).
 
 ## Models
 - grok-4-1-fast-reasoning (Grok 4.1 Fast Reasoning)

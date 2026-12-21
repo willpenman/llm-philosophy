@@ -11,13 +11,15 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import ProviderAdapter, RunOptions, SendResult, text_from_blocks
+from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, text_from_blocks
 
 
 DEFAULT_BASE_URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_VERSION = "2023-06-01"
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
+    "claude-opus-5-6": {"max_output_tokens": 128000},
+    "claude-sonnet-5-6": {"max_output_tokens": 128000},
     "claude-fable-5-2": {"max_output_tokens": 128000},
     "claude-fable-5-1": {"max_output_tokens": 128000},
     "claude-fable-5": {"max_output_tokens": 128000},
@@ -32,6 +34,8 @@ MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
 SUPPORTED_MODELS: set[str] = set(MODEL_DEFAULTS.keys())
 
 MODEL_ALIASES: dict[str, str] = {
+    "claude-opus-5-6": "Claude Opus 5.6",
+    "claude-sonnet-5-6": "Claude Sonnet 5.6",
     "claude-fable-5-2": "Claude Fable 5.2",
     "claude-fable-5-1": "Claude Fable 5.1",
     "claude-fable-5": "Claude Fable 5",
@@ -47,15 +51,24 @@ PROVIDER_ALIASES: dict[str, str] = {
     "anthropic": "Anthropic",
 }
 
-FABLE_MODELS: set[str] = {"claude-fable-5-2", "claude-fable-5-1", "claude-fable-5"}  # adaptive thinking only
-ADAPTIVE_THINKING_MODELS: set[str] = FABLE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
+# Thinking is always on and adaptive is the only mode
+ALWAYS_ADAPTIVE_MODELS: set[str] = {
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
+    "claude-fable-5-2",
+    "claude-fable-5-1",
+    "claude-fable-5",
+}
+ADAPTIVE_THINKING_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
 MANUAL_THINKING_MODELS: set[str] = {"claude-opus-4-5-20251101", "claude-opus-4-20250514"}
 REASONING_MODELS: set[str] = ADAPTIVE_THINKING_MODELS | MANUAL_THINKING_MODELS
-MAX_EFFORT_OUTPUT_MODELS: set[str] = FABLE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
+MAX_EFFORT_OUTPUT_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
 # Models that default to omitted thinking display and require explicit "summarized", expect this to be true for Claude 4.7+
-SUMMARIZED_DISPLAY_REQUIRED_MODELS: set[str] = FABLE_MODELS | {"claude-opus-4-7"}
+SUMMARIZED_DISPLAY_REQUIRED_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | {"claude-opus-4-7"}
 
 PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0},
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0},
     "claude-fable-5-2": {"input": 8.0, "output": 40.0},
     "claude-fable-5-1": {"input": 10.0, "output": 50.0},
     "claude-fable-5": {"input": 10.0, "output": 50.0},
@@ -68,6 +81,8 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
+    "claude-opus-5-6": "2026-12-21",
+    "claude-sonnet-5-6": "2026-12-21",
     "claude-fable-5-2": "2026-11-09",
     "claude-fable-5-1": "2026-09-01",
     "claude-fable-5": "2026-06-09",
@@ -419,7 +434,7 @@ def send_messages_request(
     api_key: str,
     base_url: str = DEFAULT_BASE_URL,
     api_version: str = DEFAULT_VERSION,
-    timeout_s: float = 60,
+    timeout_s: float = READ_TIMEOUT_S,
     progress_callback: Callable[[int], None] | None = None,
     sse_event_path: Path | None = None,
 ) -> AnthropicResponse:
@@ -449,6 +464,8 @@ def send_messages_request(
                         if sse_handle is not None:
                             sse_handle.write(json.dumps(event, ensure_ascii=True))
                             sse_handle.write("\n")
+                        if event["data"].get("type") == "error":
+                            raise RuntimeError(f"Anthropic API error mid-stream: {json.dumps(event['data'].get('error'))}")
                         if progress_callback is None:
                             continue
                         data_payload = event.get("data")
@@ -574,6 +591,9 @@ class AnthropicAdapter(ProviderAdapter):
 
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
+
+    def finish_reason(self, payload: dict[str, Any]) -> str | None:
+        return payload.get("stop_reason")
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)

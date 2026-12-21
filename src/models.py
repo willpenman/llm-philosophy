@@ -91,7 +91,7 @@ class ModelSpec:
         """Listed in UNREACHABLE_MODELS, or past its announced shutdown date.
 
         The date check matters because a retired id may keep answering as another model that we
-        can't detect (e.g. OpenRouter keeps the slug when Google routes Argon to Carbon).
+        can't detect (e.g. OpenRouter keeps the slug when a maker reroutes the id upstream).
         """
         if (self.provider, self.model) in UNREACHABLE_MODELS:
             return True

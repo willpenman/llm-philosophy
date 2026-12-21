@@ -39,7 +39,7 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
+from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
 
 API_BASE_URL = "https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1"
 DEFAULT_BASE_URL = f"{API_BASE_URL}/completions"  # base models
@@ -320,7 +320,7 @@ def send_completion_request(
     *,
     api_key: str,
     base_url: str | None = None,
-    timeout_s: float = 3600,
+    timeout_s: float = READ_TIMEOUT_S,
     progress_callback: Callable[[int], None] | None = None,
     sse_event_path: Path | None = None,
 ) -> dict[str, Any]:

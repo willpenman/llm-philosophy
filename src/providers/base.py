@@ -9,10 +9,46 @@ so provider quirks stay inside the provider module.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import http.client
+import json
 from pathlib import Path
+import socket
 from typing import Any, Callable
+import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown
+
+
+# How long a connection may go without receiving anything before we give up. Models can reason silently for a long
+# time, and a non-streamed reply is one long silence, so this is generous; dead connections are caught much
+# sooner by the TCP keepalive below.
+READ_TIMEOUT_S = 2 * 60 * 60
+
+# Probe an idle connection after 60s, then every 30s; 8 missed probes (~5 min) end it with an error. The probes also
+# stop routers from dropping a connection that's silent because the model is thinking.
+KEEPALIVE_SOCKET_OPTIONS: list[tuple[int, int, int]] = [
+    (socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1),
+    # macOS calls the idle time TCP_KEEPALIVE, Linux TCP_KEEPIDLE
+    (socket.IPPROTO_TCP, getattr(socket, "TCP_KEEPIDLE", None) or getattr(socket, "TCP_KEEPALIVE", 0x10), 60),
+    (socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 30),
+    (socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 8),
+]
+
+
+class _KeepAliveConnection(http.client.HTTPSConnection):
+    def connect(self) -> None:
+        super().connect()
+        for option in KEEPALIVE_SOCKET_OPTIONS:
+            self.sock.setsockopt(*option)
+
+
+class _KeepAliveHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_KeepAliveConnection, req, context=self._context)
+
+
+# Every urllib-based adapter gets keepalive through plain urllib.request.urlopen.
+urllib.request.install_opener(urllib.request.build_opener(_KeepAliveHandler))
 
 
 @dataclass(frozen=True)
@@ -212,6 +248,13 @@ class ProviderAdapter:
         value = payload.get("model")
         return value if isinstance(value, str) else None
 
+    def finish_reason(self, payload: dict[str, Any]) -> str | None:
+        """Why generation ended (stop, length, refusal, ...); None if the provider never said it ended."""
+        for choice in payload.get("choices") or []:
+            if isinstance(choice, dict) and choice.get("finish_reason"):
+                return choice["finish_reason"]
+        return None
+
 
 class ServedModelMismatch(RuntimeError):
     """The provider answered with a different model than requested (a retired id redirected)."""
@@ -233,3 +276,28 @@ def check_served_model(adapter: ProviderAdapter, model: str, payload: Any) -> No
             f"Requested {expected} but the provider answered with {served}; not storing it. "
             "The id has probably been retired and redirected: add it to UNREACHABLE_MODELS."
         )
+
+
+class TruncatedResponse(RuntimeError):
+    """The connection ended before the provider said the response was finished."""
+
+
+def is_finished(adapter: ProviderAdapter, payload: Any) -> bool:
+    """Whether the provider said the response ended (stored as `derived.completed`).
+
+    A dropped connection can look like a normal end of stream (Python's HTTP reader reports plain EOF), so the
+    provider's finish reason is the only proof. Hitting a length limit or refusing still counts as finished.
+    """
+    return isinstance(payload, dict) and adapter.finish_reason(payload) is not None
+
+
+def check_finished(adapter: ProviderAdapter, model: str, payload: Any) -> None:
+    """Raise if a response was cut off in transit. Call after storing it, so the partial text is kept."""
+    if is_finished(adapter, payload):
+        return
+    error = payload.get("error") if isinstance(payload, dict) else None
+    detail = f" ({json.dumps(error)})" if error else ""
+    raise TruncatedResponse(
+        f"{model}'s response was cut off before it finished{detail}. Stored with derived.completed = false; "
+        "rerun with --resume or catch_up to get a whole one."
+    )

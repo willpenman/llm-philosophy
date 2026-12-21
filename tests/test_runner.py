@@ -11,9 +11,10 @@ import pytest
 from baselines.prompts import BASELINE_PROMPTS
 from scripts import run_baselines as run_baselines_script
 from scripts.run_baselines import run_baseline
+from src.batch_runner import find_existing_responses
 from src.models import adapter_for
-from src.providers import anthropic, grok, openai
-from src.providers.base import ServedModelMismatch
+from src.providers import anthropic, gemini, grok, openai
+from src.providers.base import ServedModelMismatch, TruncatedResponse
 from src.runner import run_puzzle
 
 # One model per adapter, with the storage location its records should land in.
@@ -40,6 +41,7 @@ def test_dry_run_records_request_only(tmp_path: Path, model: str, provider_dir: 
 
 def test_run_records_response_and_no_docx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     payload = {
+        "status": "completed",
         "output": [
             {"type": "reasoning", "summary": []},
             {"type": "message", "content": [{"type": "output_text", "text": "An answer."}]},
@@ -82,13 +84,49 @@ def test_redirected_model_is_not_stored(tmp_path: Path, monkeypatch: pytest.Monk
     assert not (tmp_path / "openai" / "gpt-5.2-2025-12-11" / "responses.jsonl").exists()
 
 
+def test_cut_off_response_is_stored_as_incomplete_and_rerun(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A wifi change ended two Fable 5 streams mid-sentence (2026-12-14); they were filed as whole answers.
+    partial = {"model": "claude-fable-5", "content": [{"type": "text", "text": "The exact,"}], "stop_reason": None}
+    monkeypatch.setattr(
+        anthropic, "send_messages_request", lambda request, **kwargs: anthropic.AnthropicResponse(partial, "The exact,")
+    )
+    with pytest.raises(TruncatedResponse):
+        run_puzzle(puzzle_name="fermi", model="claude-fable-5", responses_dir=tmp_path, api_key="test", quiet=True)
+    record = json.loads((tmp_path / "anthropic" / "claude-fable-5" / "responses.jsonl").read_text())
+    assert record["response"] == partial
+    assert record["derived"]["completed"] is False
+    assert find_existing_responses("fermi", None, tmp_path) == set()  # --resume runs it again
+
+    monkeypatch.setattr(anthropic, "send_messages_request", lambda request, **kwargs: _anthropic_reply("claude-fable-5"))
+    run_puzzle(puzzle_name="fermi", model="claude-fable-5", responses_dir=tmp_path, api_key="test", quiet=True)
+    assert find_existing_responses("fermi", None, tmp_path) == {("anthropic", "claude-fable-5")}
+
+
+@pytest.mark.parametrize(
+    ("adapter", "payload", "finished"),
+    [
+        (openai.ADAPTER, {"status": "incomplete"}, True),  # hit max output or a filter: a real answer
+        (openai.ADAPTER, {"status": "failed"}, False),
+        (openai.ADAPTER, {}, False),
+        (anthropic.ADAPTER, {"stop_reason": "refusal", "content": []}, True),
+        (gemini.ADAPTER, {"candidates": [{"finish_reason": "MAX_TOKENS"}]}, True),
+        (gemini.ADAPTER, {"prompt_feedback": {"block_reason": "SAFETY"}}, True),
+        (gemini.ADAPTER, {"candidates": [{"content": {"parts": [{"text": "Hal"}]}}]}, False),
+        (grok.ADAPTER, {"choices": [{"finish_reason": "length"}]}, True),
+        (grok.ADAPTER, {"choices": [{"finish_reason": None}]}, False),
+    ],
+)
+def test_finish_reason_tells_limits_and_refusals_from_cut_offs(adapter, payload: dict, finished: bool) -> None:
+    assert (adapter.finish_reason(payload) is not None) is finished
+
+
 def _anthropic_reply(model: str) -> anthropic.AnthropicResponse:
-    payload = {"model": model, "content": [{"type": "text", "text": "An answer."}]}
+    payload = {"model": model, "content": [{"type": "text", "text": "An answer."}], "stop_reason": "end_turn"}
     return anthropic.AnthropicResponse(payload=payload, output_text="An answer.")
 
 
 def _xai_reply(model: str) -> dict:
-    return {"model": model, "choices": [{"message": {"role": "assistant", "content": "An answer."}}]}
+    return {"model": model, "choices": [{"message": {"role": "assistant", "content": "An answer."}, "finish_reason": "stop"}]}
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,7 @@ from typing import Any, Callable
 from src.models import ModelSpec, unreachable_models
 from src.runner import RunResult, run_puzzle
 from src.display import BatchDisplayManager, aggregate_costs
+from src.storage import is_complete_record
 
 
 class ExecutionMode(Enum):
@@ -85,6 +86,8 @@ def find_existing_responses(
                         if puzzle_version is not None:
                             if record.get("puzzle_version") != puzzle_version:
                                 continue
+                        if not is_complete_record(record):
+                            continue
                         # Found a match!
                         existing.add((provider, model))
                         break  # Only need one match per file

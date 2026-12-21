@@ -24,7 +24,7 @@
     id (2026-03-21 on) were moved to `responses/gemini/gemini-3.1-pro-preview/` with an `amended` note.
   - `gemini-2.5-pro` → `gemini-3.8-flash` since 2026-12-01; `gemini-2.5-flash` → `gemini-3.5-flash-lite`.
   - `gemini-3.5-flash` → `gemini-3.6-flash` and `gemini-3.7-flash` → `gemini-3.8-flash` since 2026-10-08.
-  - `gemini-4-argon` → `gemini-4-carbon` from 2026-12-15 (404 for our key; supported via OpenRouter until then).
+  - `gemini-4-argon` → `gemini-4-carbon` from 2026-12-15 on the Gemini API only (404 for our key). Vertex still serves it, so it stays supported via OpenRouter.
 - Shut down: `gemini-2.0-flash(-001)`, `gemini-2.0-flash-lite(-001)` on 2026-06-01.
 - Sources: changelog `https://ai.google.dev/gemini-api/docs/changelog.md.txt` (every docs page has a
   `.md.txt` version) and `gemini-docs-deprecations-2026-12-10.md`.

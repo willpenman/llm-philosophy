@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from src.costs import CostBreakdown, TokenBreakdown, format_cost_line
 from src.models import adapter_for
-from src.providers.base import RunOptions, check_served_model
+from src.providers.base import RunOptions, check_finished, check_served_model, is_finished
 from src.puzzles import load_puzzle
 from src.rate_limits import paced
 from src.storage import ResponseStore, normalize_special_settings, utc_now_iso
@@ -171,7 +171,8 @@ def run_puzzle(
         "timing": {
             "request_started_at": created_at,
             "request_completed_at": request_completed_at,
-        }
+        },
+        "completed": is_finished(adapter, sent.payload),
     }
     price_schedule = adapter.price_schedule(model)
     if price_schedule is not None:
@@ -189,6 +190,7 @@ def run_puzzle(
             response_payload=sent.payload,
             derived=derived,
         )
+    check_finished(adapter, model, sent.payload)
 
     if not quiet and payload is not None:
         supports_reasoning = adapter.supports_reasoning(model)

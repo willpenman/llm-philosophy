@@ -56,6 +56,11 @@ def _base_record(
     }
 
 
+def is_complete_record(record: dict[str, Any]) -> bool:
+    """False for a response cut off in transit. Records without the field (before 2026-12-21) count as complete."""
+    return (record.get("derived") or {}).get("completed") is not False
+
+
 class ResponseStore:
     """Append-only JSONL storage partitioned by provider/model."""
 

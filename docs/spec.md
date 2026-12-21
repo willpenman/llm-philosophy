@@ -51,9 +51,15 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
 - `derived.rendered_prompt` (Tinker records, from 2026-12-11): the prompt as text, because the request sends it as
   token IDs (a base model shown the Inkling 2 chat template; see `docs/providers/tinker.md`). Its response text is a
   raw continuation and may contain special-token strings such as `<|end_message|>` or a final `<|endoftext|>`.
+- `derived.completed` (response and baseline records, from 2026-12-21): `true` if the provider said the response ended
+  (including at a length limit or as a refusal), `false` if it was cut off in transit, e.g. by a dropped connection. Cut-off
+  text is kept, but the run reports a failure, `--resume` and `catch_up` run it again, and `print_response` prefers a complete
+  response. Readers and the viewer shouldn't show one as the model's whole answer. Records without the field count as
+  complete; the three older cut-off ones (Fable 5 eunuch and sapir-whorf, Opus 4.6 braggadocio) were marked with an
+  `amended` note.
 - `run_id` correlates the request and response records.
-- `amended` (rare, top-level): a record that was corrected after the fact, with `date`, `from_model`, and
-  `reason`. The `request`/`response` payloads are never edited. Example: gemini-3-pro-preview runs that
+- `amended` (rare, top-level): a record that was corrected after the fact, with `date`, `reason`, and
+  `from_model` if it moved. The `request`/`response` payloads are never edited. Example: gemini-3-pro-preview runs that
   Google routed to 3.1 were moved to 3.1's directory; `request.model` still names the id that was sent.
 - `special_settings` labels non-default parameters (e.g. temperature); `default` otherwise.
 - `responses.jsonl` uses a union merge driver (`.gitattributes`), so parallel branches merge cleanly.
@@ -146,6 +152,9 @@ version for models that don't have that version yet.
   `src/models.py` with the date and the error seen. Its metadata stays (the archive still reads it),
   `ALL`/`RETIRING` skip it, and its live tests skip automatically. In the README table, strike it
   through (keep bold if we have responses: `<strong><del>…</del></strong>`).
+- Long runs: every adapter waits up to 2 hours between bytes (`READ_TIMEOUT_S` in `src/providers/base.py`; the Gemini SDK
+  has no limit), with no cap on total time. TCP keepalive ends a dead connection in about 5 minutes. Our longest run so far
+  took 113 minutes (Kimi K3).
 - Open-weights models can come back if re-hosted; recheck before big runs.
 - A model past its `shutdown_date` counts as unreachable automatically (`ModelSpec.unreachable`): a host may keep
   answering under the retired id with another model (OpenRouter reports the slug, not the upstream model).

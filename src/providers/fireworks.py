@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
+from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
 
 
 CANONICAL_MODELS: dict[str, str] = {
@@ -412,7 +412,7 @@ def send_chat_completion_request(
     payload: dict[str, Any],
     *,
     api_key: str,
-    timeout_s: float = 600,
+    timeout_s: float = READ_TIMEOUT_S,
     progress_callback: Callable[[int], None] | None = None,
     stream_text_callback: Callable[[str], None] | None = None,
     stream_reasoning_callback: Callable[[str], None] | None = None,
@@ -513,7 +513,7 @@ def create_chat_completion(
     stream: bool | None = None,
     sse_event_path: Path | None = None,
     api_key: str | None = None,
-    timeout_s: float = 600,
+    timeout_s: float = READ_TIMEOUT_S,
 ) -> FireworksResponse:
     payload = build_chat_completion_request(
         system_prompt=system_prompt,

@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
+from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
 
 
 DEFAULT_BASE_URL = "https://api.x.ai/v1/chat/completions"
@@ -277,7 +277,7 @@ def send_chat_completion_request(
     *,
     api_key: str,
     base_url: str = DEFAULT_BASE_URL,
-    timeout_s: float = 3600,
+    timeout_s: float = READ_TIMEOUT_S,
     progress_callback: Callable[[int], None] | None = None,
     stream_text_callback: Callable[[str], None] | None = None,
     sse_event_path: Path | None = None,
@@ -358,7 +358,7 @@ def create_chat_completion(
     sse_event_path: Path | None = None,
     api_key: str | None = None,
     base_url: str = DEFAULT_BASE_URL,
-    timeout_s: float = 3600,
+    timeout_s: float = READ_TIMEOUT_S,
 ) -> GrokResponse:
     payload = build_chat_completion_request(
         system_prompt=system_prompt,
