@@ -24,7 +24,14 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
+from src.providers.base import (
+    READ_TIMEOUT_S,
+    ProviderAdapter,
+    RunOptions,
+    SendResult,
+    chat_messages_input_text,
+    raise_with_partial,
+)
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
 # OpenRouter's name (Will's .env used OPEN_ROUTER_API_KEY until 2026-12-11; still accepted).
@@ -493,6 +500,7 @@ def _send_once(
                     events.append(event)
                     if sse_handle is not None:
                         sse_handle.write(json.dumps(event, ensure_ascii=False) + "\n")
+                    _raise_on_choice_error(event)
                     for choice in event.get("choices") or []:
                         delta = choice.get("delta") or {}
                         for key in ("reasoning", "content"):
@@ -500,11 +508,11 @@ def _send_once(
                                 streamed_chars += len(delta[key])
                     if progress_callback is not None and streamed_chars:
                         progress_callback(streamed_chars)
+            except Exception as exc:
+                raise_with_partial(exc, reconstruct_stream_payload(events) if events else None)
             finally:
                 if sse_handle is not None:
                     sse_handle.close()
-            for event in events:
-                _raise_on_choice_error(event)
             return reconstruct_stream_payload(events)
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
@@ -519,7 +527,7 @@ def _send_once(
 def _raise_on_choice_error(payload: dict[str, Any]) -> dict[str, Any]:
     """A host failing mid-generation can still come back as HTTP 200: the choice has `error` and finish_reason
     "error" (Moonshot, 2026-12-11: 502 "Network connection lost", partial reasoning, no content). That's a failed
-    request, not a response, so raise instead of returning it for storage."""
+    request, so raise; when streaming, the partial output is still stored, marked incomplete."""
     for choice in payload.get("choices") or []:
         if isinstance(choice, dict) and (choice.get("error") is not None or choice.get("finish_reason") == "error"):
             raise RuntimeError(f"OpenRouter provider error mid-response: {json.dumps(choice.get('error'))}")

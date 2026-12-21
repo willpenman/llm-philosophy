@@ -10,7 +10,14 @@ from uuid import uuid4
 
 from src.costs import CostBreakdown, TokenBreakdown, format_cost_line
 from src.models import adapter_for
-from src.providers.base import RunOptions, check_finished, check_served_model, is_finished
+from src.providers.base import (
+    PartialResponse,
+    RunOptions,
+    SendResult,
+    check_finished,
+    check_served_model,
+    is_finished,
+)
 from src.puzzles import load_puzzle
 from src.rate_limits import paced
 from src.storage import ResponseStore, normalize_special_settings, utc_now_iso
@@ -151,13 +158,18 @@ def run_puzzle(
             print(f"Waited {waited:.0f}s for a slot under the rate limit.", flush=True)
         if on_send is not None:
             on_send(waited)
-        sent = adapter.send(
-            request_payload,
-            api_key=api_key or adapter.require_api_key(),
-            stream=stream,
-            progress=progress if stream else None,
-            sse_event_path=sse_event_path,
-        )
+        interrupted: PartialResponse | None = None
+        try:
+            sent = adapter.send(
+                request_payload,
+                api_key=api_key or adapter.require_api_key(),
+                stream=stream,
+                progress=progress if stream else None,
+                sse_event_path=sse_event_path,
+            )
+        except PartialResponse as exc:  # store what arrived, then fail below
+            interrupted = exc
+            sent = SendResult(payload=exc.payload, output_text=adapter.output_text(exc.payload))
     if not quiet and stream and max_tokens is not None:
         print("", flush=True)
     request_completed_at = utc_now_iso()
@@ -172,8 +184,10 @@ def run_puzzle(
             "request_started_at": created_at,
             "request_completed_at": request_completed_at,
         },
-        "completed": is_finished(adapter, sent.payload),
+        "completed": interrupted is None and is_finished(adapter, sent.payload),
     }
+    if interrupted is not None:
+        derived["error"] = str(interrupted)
     price_schedule = adapter.price_schedule(model)
     if price_schedule is not None:
         derived["price_schedule"] = price_schedule
@@ -190,6 +204,8 @@ def run_puzzle(
             response_payload=sent.payload,
             derived=derived,
         )
+    if interrupted is not None:
+        raise interrupted
     check_finished(adapter, model, sent.payload)
 
     if not quiet and payload is not None:

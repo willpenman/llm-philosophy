@@ -11,7 +11,14 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
+from src.providers.base import (
+    READ_TIMEOUT_S,
+    ProviderAdapter,
+    RunOptions,
+    SendResult,
+    chat_messages_input_text,
+    raise_with_partial,
+)
 
 
 DEFAULT_BASE_URL = "https://api.x.ai/v1/chat/completions"
@@ -325,6 +332,8 @@ def send_chat_completion_request(
                                     stream_text_callback(text)
                                 if progress_callback is not None:
                                     progress_callback(streamed_chars)
+                except Exception as exc:
+                    raise_with_partial(exc, _reconstruct_stream_payload(events, model=payload.get("model")) if events else None)
                 finally:
                     if sse_handle is not None:
                         sse_handle.close()

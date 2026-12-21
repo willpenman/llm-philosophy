@@ -10,7 +10,14 @@ from typing import Any, Callable
 import warnings
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import KEEPALIVE_SOCKET_OPTIONS, ProviderAdapter, RunOptions, SendResult, text_from_blocks
+from src.providers.base import (
+    KEEPALIVE_SOCKET_OPTIONS,
+    ProviderAdapter,
+    RunOptions,
+    SendResult,
+    text_from_blocks,
+    raise_with_partial,
+)
 
 
 MODEL_ALIASES: dict[str, str] = {
@@ -362,6 +369,8 @@ def send_generate_content_request(
                         if stream_text_callback is not None:
                             for part in _extract_part_entries(chunk_payload):
                                 stream_text_callback(part["text"])
+                except Exception as exc:
+                    raise_with_partial(exc, reconstruct_stream_payload(chunk_payloads) if chunk_payloads else None)
                 finally:
                     if sse_handle is not None:
                         sse_handle.close()

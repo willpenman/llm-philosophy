@@ -13,7 +13,7 @@ import http.client
 import json
 from pathlib import Path
 import socket
-from typing import Any, Callable
+from typing import Any, Callable, NoReturn
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown
@@ -280,6 +280,26 @@ def check_served_model(adapter: ProviderAdapter, model: str, payload: Any) -> No
 
 class TruncatedResponse(RuntimeError):
     """The connection ended before the provider said the response was finished."""
+
+
+class PartialResponse(TruncatedResponse):
+    """The request failed after some of the response had arrived; `payload` holds that part, to be stored."""
+
+    def __init__(self, message: str, payload: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.payload = payload
+
+
+def raise_with_partial(exc: Exception, payload: dict[str, Any] | None) -> NoReturn:
+    """Re-raise a mid-stream failure, attaching what had arrived (None if nothing had).
+
+    Every streaming adapter calls this, whatever the failure (an error event, a dropped connection, a timeout):
+    the partial text exists only in memory, and it was billed.
+    """
+    if not payload:
+        raise exc
+    message = str(exc) if isinstance(exc, RuntimeError) else f"{type(exc).__name__}: {exc}"
+    raise PartialResponse(message, payload) from exc
 
 
 def is_finished(adapter: ProviderAdapter, payload: Any) -> bool:

@@ -22,7 +22,7 @@ from uuid import uuid4
 from baselines.prompts import BASELINE_PROMPTS, BASELINE_SYSTEM_PROMPT, BaselinePrompt
 from src.env import load_dotenv
 from src.models import ADAPTERS, adapter_for, select_models, unreachable_models
-from src.providers.base import RunOptions, check_finished, check_served_model, is_finished
+from src.providers.base import PartialResponse, RunOptions, check_finished, check_served_model, is_finished
 from src.rate_limits import paced
 from src.storage import is_complete_record, utc_now_iso
 
@@ -68,6 +68,7 @@ def save_baseline_response(
     model: str,
     prompt: BaselinePrompt,
     response_payload: dict[str, Any],
+    error: str | None = None,
 ) -> Path:
     """Save baseline response to JSONL file."""
     model_dir = BASELINES_DIR / provider / model
@@ -87,7 +88,8 @@ def save_baseline_response(
         "response": response_payload,
         "derived": {
             "served_by": adapter.served_by(model, response_payload),
-            "completed": is_finished(adapter, response_payload),
+            "completed": error is None and is_finished(adapter, response_payload),
+            **({"error": error} if error is not None else {}),
         },
     }
 
@@ -95,6 +97,25 @@ def save_baseline_response(
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     return responses_file
+
+
+def run_and_save_baseline(
+    prompt: BaselinePrompt,
+    model: str,
+    *,
+    storage_provider: str,
+    runner_provider: str | None = None,
+    on_send: Callable[[float], None] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """run_baseline, then store the answer. A cut-off one is stored as incomplete, then raises."""
+    try:
+        output_text, payload = run_baseline(prompt, model, runner_provider, on_send=on_send)
+    except PartialResponse as exc:
+        save_baseline_response(storage_provider, model, prompt, exc.payload, error=str(exc))
+        raise
+    save_baseline_response(storage_provider, model, prompt, payload)
+    check_finished(adapter_for(model, runner_provider), model, payload)
+    return output_text, payload
 
 
 def has_baseline_response(provider: str, model: str, prompt_name: str) -> bool:
@@ -123,16 +144,15 @@ def _log(model: str, message: str) -> None:
 def _run_one(model: str, storage_provider: str, runner_provider: str, prompt: BaselinePrompt) -> bool:
     start = time.perf_counter()
     try:
-        output_text, response = run_baseline(
+        output_text, _ = run_and_save_baseline(
             prompt,
             model,
-            runner_provider,
+            storage_provider=storage_provider,
+            runner_provider=runner_provider,
             on_send=lambda waited: _log(
                 model, f"{prompt.name}: sent" + (f" (waited {waited:.0f}s for rate limit)" if waited >= 1 else "")
             ),
         )
-        save_baseline_response(storage_provider, model, prompt, response)
-        check_finished(adapter_for(model, runner_provider), model, response)
     except Exception as e:  # keep going; the rest of the run is independent
         _log(model, f"{prompt.name}: ERROR after {time.perf_counter() - start:.0f}s: {e}")
         return False

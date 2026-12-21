@@ -11,7 +11,14 @@ import urllib.error
 import urllib.request
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, text_from_blocks
+from src.providers.base import (
+    READ_TIMEOUT_S,
+    ProviderAdapter,
+    RunOptions,
+    SendResult,
+    text_from_blocks,
+    raise_with_partial,
+)
 
 
 DEFAULT_BASE_URL = "https://api.anthropic.com/v1/messages"
@@ -483,6 +490,8 @@ def send_messages_request(
                         if isinstance(text, str):
                             streamed_chars += len(text)
                             progress_callback(streamed_chars)
+                except Exception as exc:
+                    raise_with_partial(exc, _reconstruct_stream_payload(events) if events else None)
                 finally:
                     if sse_handle is not None:
                         sse_handle.close()

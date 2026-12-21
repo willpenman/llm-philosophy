@@ -9,7 +9,15 @@ from pathlib import Path
 from typing import Any, Callable
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
-from src.providers.base import KEEPALIVE_SOCKET_OPTIONS, READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, text_from_blocks
+from src.providers.base import (
+    KEEPALIVE_SOCKET_OPTIONS,
+    READ_TIMEOUT_S,
+    ProviderAdapter,
+    RunOptions,
+    SendResult,
+    text_from_blocks,
+    raise_with_partial,
+)
 from src.rate_limits import RateLimit
 
 
@@ -427,6 +435,44 @@ def extract_reasoning_summary_from_stream(
     return "\n\n\n".join(summary_parts)
 
 
+def _partial_payload(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """A response rebuilt from a stream that ended early (the API sends the whole one only at the end).
+
+    Keeps the latest response snapshot (id, model, status "in_progress"), with `output` made of the items that
+    finished plus the text and reasoning summaries received for those that didn't.
+    """
+    payload: dict[str, Any] | None = None
+    items: dict[int, dict[str, Any]] = {}
+    done: set[int] = set()
+    texts: dict[tuple[int, str, int], list[str]] = {}
+    for event in events:
+        if isinstance(event.get("response"), dict):
+            payload = dict(event["response"])
+        index = event.get("output_index")
+        if not isinstance(index, int):
+            continue
+        kind = event.get("type")
+        if kind in {"response.output_item.added", "response.output_item.done"} and isinstance(event.get("item"), dict):
+            items[index] = dict(event["item"])
+            if kind == "response.output_item.done":
+                done.add(index)
+        elif kind == "response.output_text.delta":
+            texts.setdefault((index, "content", event.get("content_index") or 0), []).append(event.get("delta") or "")
+        elif kind == "response.reasoning_summary_text.delta":
+            texts.setdefault((index, "summary", event.get("summary_index") or 0), []).append(event.get("delta") or "")
+    if payload is None:
+        return None
+    for (index, field, _), chunks in sorted(texts.items()):
+        if index in done:
+            continue
+        item = items.setdefault(index, {"type": "message" if field == "content" else "reasoning"})
+        part_type = "output_text" if field == "content" else "summary_text"
+        item[field] = [*(item.get(field) or []), {"type": part_type, "text": "".join(chunks)}]
+    if items:
+        payload["output"] = [items[index] for index in sorted(items)]
+    return payload
+
+
 def send_response_request(
     payload: dict[str, Any],
     *,
@@ -472,6 +518,7 @@ def send_response_request(
         )
         if payload.get("stream") is True:
             streamed_chars = 0
+            events: list[dict[str, Any]] = []
             response_payload: dict[str, Any] | None = None
             summary_chunks: dict[int, list[str]] = {}
             summary_done_order: list[tuple[int | None, str]] = []
@@ -483,6 +530,7 @@ def send_response_request(
                 stream = client.responses.create(**payload)
                 for event in stream:
                     event_payload = _model_dump(event)
+                    events.append(event_payload)
                     if sse_handle is not None:
                         sse_handle.write(json.dumps(event_payload, ensure_ascii=True))
                         sse_handle.write("\n")
@@ -515,13 +563,15 @@ def send_response_request(
                         response = event_payload.get("response")
                         if isinstance(response, dict):
                             response_payload = response
+            except Exception as exc:
+                raise_with_partial(exc, _partial_payload(events))
             finally:
                 if sse_handle is not None:
                     sse_handle.close()
             if stream_capture is not None:
                 stream_capture["reasoning_summary_done_order"] = summary_done_order
                 stream_capture["reasoning_summary_deltas"] = summary_chunks
-            return response_payload or {}
+            return response_payload or _partial_payload(events) or {}
         response = client.responses.create(**payload)
         return _model_dump(response)
     except APIStatusError as exc:

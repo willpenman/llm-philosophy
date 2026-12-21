@@ -52,7 +52,8 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   token IDs (a base model shown the Inkling 2 chat template; see `docs/providers/tinker.md`). Its response text is a
   raw continuation and may contain special-token strings such as `<|end_message|>` or a final `<|endoftext|>`.
 - `derived.completed` (response and baseline records, from 2026-12-21): `true` if the provider said the response ended
-  (including at a length limit or as a refusal), `false` if it was cut off in transit, e.g. by a dropped connection. Cut-off
+  (including at a length limit or as a refusal), `false` if it was cut off in transit, e.g. by a dropped connection or a
+  provider error mid-stream (then `derived.error` has the message; Anthropic does this when the balance runs out). Cut-off
   text is kept, but the run reports a failure, `--resume` and `catch_up` run it again, and `print_response` prefers a complete
   response. Readers and the viewer shouldn't show one as the model's whole answer. Records without the field count as
   complete; the three older cut-off ones (Fable 5 eunuch and sapir-whorf, Opus 4.6 braggadocio) were marked with an
