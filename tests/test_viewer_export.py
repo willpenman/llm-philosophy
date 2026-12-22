@@ -96,8 +96,10 @@ def test_blocked_by_maker_or_host(exported) -> None:
 
 
 def test_cut_off_response_has_no_k(exported) -> None:
-    response = _find(exported[1], "claude-fable-5", "eunuch")
-    assert (response["status"]["kind"], response["k"], response["k_total"]) == ("cut_off", None, 0)
+    response = exported[1]["5d8748e9f0aa482e873c673ac09dbbda"]  # claude-fable-5, eunuch
+    assert (response["status"]["kind"], response["k"]) == ("cut_off", None)
+    completions = [r for r in exported[1].values() if r["condition_id"] == response["condition_id"] and r["k"]]
+    assert response["k_total"] == len(completions)  # later, complete runs; not this one
 
 
 def test_unknown_finish_reason_stops_the_export() -> None:
