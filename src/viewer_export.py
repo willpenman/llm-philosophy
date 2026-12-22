@@ -19,7 +19,7 @@ from src.costs import TokenBreakdown, compute_cost_breakdown
 from src.model_registry import load_registry
 from src.models import ModelSpec, adapter_for, adapter_for_record, all_models, served_by_api
 from src.providers.base import ProviderAdapter
-from src.puzzles import load_all_puzzles
+from src.puzzles import current_name, load_all_puzzles
 from src.storage import condition_key, is_complete_record
 
 SCHEMA_VERSION = 1
@@ -196,6 +196,7 @@ def normalize(
         if started and ended
         else None
     )
+    puzzle_name = current_name(record["puzzle_name"])
     system, user = adapter.input_text(record["request"])
     thinking = adapter.thinking(payload)
     blocks = [_thinking_block(block) for block in thinking.blocks]
@@ -207,8 +208,8 @@ def normalize(
     return {
         "run_id": record["run_id"],
         "puzzle": {
-            "name": record["puzzle_name"],
-            "title": puzzle_titles.get(record["puzzle_name"], record["puzzle_name"]),
+            "name": puzzle_name,
+            "title": puzzle_titles.get(puzzle_name, puzzle_name),
             "version": record["puzzle_version"],
         },
         "model": {

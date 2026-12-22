@@ -14,6 +14,8 @@ import re
 import threading
 from typing import Any
 
+from src.puzzles import current_name
+
 _append_lock = threading.Lock()
 
 
@@ -68,11 +70,11 @@ def is_complete_record(record: dict[str, Any]) -> bool:
 def condition_key(record: dict[str, Any]) -> str:
     """Identifies a response's input conditions: same model, same puzzle, same request as sent.
 
-    The puzzle's text is in the request, so a version bump that didn't change the text shares conditions. The
+    The puzzle's text is in the request, so a version bump that didn't change the text shares conditions, as does a renamed puzzle. The
     request's model id is ignored in favor of the record's `model`, which names the model that actually answered.
     """
     request = {key: value for key, value in record["request"].items() if key != "model"}
-    return json.dumps([record["provider"], record["model"], record["puzzle_name"], request], sort_keys=True)
+    return json.dumps([record["provider"], record["model"], current_name(record["puzzle_name"]), request], sort_keys=True)
 
 
 def next_k(path: Path, record: dict[str, Any]) -> int:

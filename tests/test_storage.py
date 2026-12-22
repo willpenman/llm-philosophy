@@ -43,6 +43,8 @@ def test_k_counts_complete_responses_to_the_same_request(tmp_path: Path) -> None
     assert _store_response(tmp_path, puzzle_version="0.6") == 3  # new label, same text
     assert _store_response(tmp_path, text="Reworded") == 1
     assert _store_response(tmp_path, puzzle_name="deez") == 1
+    assert _store_response(tmp_path, puzzle_name="ads") == 1
+    assert _store_response(tmp_path, puzzle_name="ficus") == 2  # ads, renamed
     assert _store_response(tmp_path, model="m2") == 1
 
 

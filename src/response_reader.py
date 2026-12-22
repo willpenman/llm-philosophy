@@ -8,6 +8,7 @@ from typing import Any
 
 from src.providers.base import Thinking
 from src.models import adapter_for_record, display_names, release_date, served_by_api
+from src.puzzles import current_name
 from src.storage import is_complete_record
 
 __all__ = [
@@ -51,6 +52,7 @@ def find_response(
     Returns the full JSONL record or None if not found.
     """
     matches: list[tuple[str, dict[str, Any]]] = []
+    puzzle_name = current_name(puzzle_name)
 
     for response_path in responses_dir.glob("*/*/responses.jsonl"):
         with response_path.open(encoding="utf-8") as handle:
@@ -60,7 +62,7 @@ def find_response(
                     continue
                 record = json.loads(line)
                 record_model = record.get("model")
-                record_puzzle = record.get("puzzle_name")
+                record_puzzle = current_name(record.get("puzzle_name"))
                 if record_model == model and record_puzzle == puzzle_name:
                     created_at = record.get("created_at", "")
                     matches.append((created_at, record))

@@ -125,6 +125,11 @@ when one first appears, and add it here.
 3. That's it. No plots, README edits, or branch needed. Duds are fine: keep them at whatever
    version they reached (e.g. braggadocio at 0.2); the archive records what was asked.
 
+To rename a puzzle, rename the file, change `PUZZLE_NAME`, and add the old name to `PUZZLE_FORMER_NAMES = ["old"]`. Records
+keep the name they ran under; everything that matches records to puzzles goes through `current_name` (`src/puzzles.py`).
+`test_archived_puzzles_exist` fails if a name in the archive leads to no puzzle. Titles aren't stored in records, so they
+can change freely.
+
 Versions: existing puzzles were run broadly at 0.5. `catch_up` runs each puzzle at its current
 version for models that don't have that version yet.
 

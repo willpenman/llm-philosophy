@@ -13,6 +13,7 @@ import time
 from typing import Any, Callable
 
 from src.models import ModelSpec, unreachable_models
+from src.puzzles import current_name
 from src.runner import RunResult, run_puzzle
 from src.display import BatchDisplayManager, aggregate_costs
 from src.storage import is_complete_record
@@ -60,6 +61,7 @@ def find_existing_responses(
         Set of (provider, model) tuples that have existing responses
     """
     existing: set[tuple[str, str]] = set()
+    puzzle_name = current_name(puzzle_name)
 
     if not responses_dir.exists():
         return existing
@@ -81,7 +83,7 @@ def find_existing_responses(
                 for line in f:
                     try:
                         record = json.loads(line)
-                        if record.get("puzzle_name") != puzzle_name:
+                        if current_name(record.get("puzzle_name")) != puzzle_name:
                             continue
                         if puzzle_version is not None:
                             if record.get("puzzle_version") != puzzle_version:

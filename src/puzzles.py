@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import functools
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
@@ -18,6 +19,7 @@ class Puzzle:
     text: str
     metadata: dict
     path: Path
+    former_names: tuple[str, ...] = ()
 
 
 def _default_puzzle_dir() -> Path:
@@ -65,6 +67,10 @@ def _build_puzzle(module: ModuleType, path: Path) -> Puzzle:
 
     metadata = _coerce_metadata(getattr(module, "PUZZLE_METADATA", None))
 
+    former_names = getattr(module, "PUZZLE_FORMER_NAMES", [])
+    if not isinstance(former_names, list) or not all(isinstance(former, str) for former in former_names):
+        raise ValueError(f"PUZZLE_FORMER_NAMES must be a list of strings in {path.name}")
+
     return Puzzle(
         name=name,
         title=title,
@@ -72,6 +78,7 @@ def _build_puzzle(module: ModuleType, path: Path) -> Puzzle:
         text=text,
         metadata=metadata,
         path=path,
+        former_names=tuple(former_names),
     )
 
 
@@ -90,9 +97,30 @@ def list_puzzle_names(puzzle_dir: Path | None = None) -> list[str]:
     return [path.stem for path in list_puzzle_paths(puzzle_dir)]
 
 
+@functools.cache
+def _renames() -> dict[str, str]:
+    """Former puzzle name -> current name."""
+    renames = {}
+    for path in list_puzzle_paths():
+        try:
+            puzzle = _build_puzzle(_load_module(path), path)
+        except Exception:  # a half-written draft mustn't stop another puzzle's paid response from being stored
+            continue
+        renames.update(dict.fromkeys(puzzle.former_names, puzzle.name))
+    return renames
+
+
+def current_name(name: str) -> str:
+    """The puzzle's name today. Records keep the name they ran under, so compare them through this."""
+    return _renames().get(name, name)
+
+
 def load_puzzle(name: str, puzzle_dir: Path | None = None) -> Puzzle:
     root = puzzle_dir or _default_puzzle_dir()
     path = root / f"{name}.py"
+    if not path.exists():
+        name = current_name(name)
+        path = root / f"{name}.py"
     if not path.exists():
         raise FileNotFoundError(f"Puzzle not found: {name}")
     module = _load_module(path)
