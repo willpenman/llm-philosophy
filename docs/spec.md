@@ -40,7 +40,7 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   append-only. `<provider>` is the model's maker (`openai`, `anthropic`, `gemini`, `xai`,
   `deepseek`, `kimi`, `qwen`, `meta`, `thinkingmachines`); Fireworks-hosted models are stored under their maker using the short alias.
 - Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_name`, `puzzle_version`,
-  `special_settings`; then `request` (payload as sent), `response` (payload as received; responses file only),
+  `special_settings`, `k` (responses file only); then `request` (payload as sent), `response` (payload as received; responses file only),
   and `derived` (timing, price schedule, model alias, `served_by`, and adapter extras such as Tinker's `rendered_prompt`).
 - `derived.served_by` (response and baseline records, from 2026-12-10): `api` (the adapter that called it:
   openai, anthropic, gemini, xai, fireworks, openrouter, tinker) and `host` (who ran the model; for OpenRouter the host it
@@ -59,6 +59,14 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   complete; the three older cut-off ones (Fable 5 eunuch and sapir-whorf, Opus 4.6 braggadocio) were marked with an
   `amended` note.
 - `run_id` correlates the request and response records.
+- `k` (response records, top-level; added and backfilled 2026-12-22): which completion this is under identical input
+  conditions, from 1, in the order stored (backfilled ones: by `created_at`). Conditions are identical when the
+  model, puzzle, and `request` payload all match (`condition_key` in `src/storage.py`). So a version bump that didn't
+  change the puzzle's text keeps counting, and a changed prompt, setting, or host pin starts again at 1. The request's
+  own model id is ignored, because the record's `model` names who actually answered (Gemini 3 Pro ids routed to 3.1).
+  `null` for a cut-off response; refusals count. One model and puzzle can therefore have several `k: 1` records, one
+  per set of conditions. To capture another completion, run the puzzle again without `--resume`. If merging branches
+  duplicates a `k`, `test_archive_k_values_are_consecutive` fails; renumber the later one.
 - `amended` (rare, top-level): a record that was corrected after the fact, with `date`, `reason`, and
   `from_model` if it moved. The `request`/`response` payloads are never edited. Example: gemini-3-pro-preview runs that
   Google routed to 3.1 were moved to 3.1's directory; `request.model` still names the id that was sent.
