@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 from typing import Any
 
+from baselines.prompts import BASELINE_PROMPTS
 from src.costs import TokenBreakdown, compute_cost_breakdown
 from src.model_registry import load_registry
 from src.models import ModelSpec, adapter_for, adapter_for_record, all_models, served_by_api
@@ -55,6 +56,21 @@ STATUSES: dict[str | None, str] = {
 }
 
 
+def _status_kind(record: dict[str, Any], adapter: ProviderAdapter) -> tuple[str, str | None]:
+    """(status kind, finish reason as `STATUSES` spells it)."""
+    if not is_complete_record(record):
+        return "cut_off", None
+    payload = record["response"]
+    reason = adapter.finish_reason(payload)
+    key = reason.lower() if reason else None
+    if key == "incomplete":  # OpenAI says why in a separate field
+        key = (payload.get("incomplete_details") or {}).get("reason")
+        key = "length" if key == "max_output_tokens" else key
+    if key not in STATUSES:
+        raise ValueError(f"Unknown finish reason {reason!r} in run {record['run_id']}: add it to STATUSES")
+    return STATUSES[key], key
+
+
 def _status(
     record: dict[str, Any], adapter: ProviderAdapter, *, by_maker: bool, host: str, used: int | None
 ) -> dict[str, Any]:
@@ -62,18 +78,10 @@ def _status(
     payload = record["response"]
     reason = adapter.finish_reason(payload)
     status: dict[str, Any] = {"kind": "", "finish_reason": reason, "stopped_by": None, "detail": None}
-    if not is_complete_record(record):
+    status["kind"], key = _status_kind(record, adapter)
+    if status["kind"] == "cut_off":
         amended = record.get("amended") or {}
-        detail = record["derived"].get("error") or amended.get("reason")
-        return status | {"kind": "cut_off", "detail": detail}
-
-    key = reason.lower() if reason else None
-    if key == "incomplete":  # OpenAI says why in a separate field
-        key = (payload.get("incomplete_details") or {}).get("reason")
-        key = "length" if key == "max_output_tokens" else key
-    if key not in STATUSES:
-        raise ValueError(f"Unknown finish reason {reason!r} in run {record['run_id']}: add it to STATUSES")
-    status["kind"] = STATUSES[key]
+        return status | {"detail": record["derived"].get("error") or amended.get("reason")}
 
     if status["kind"] == "blocked":
         status["stopped_by"] = "maker" if by_maker else "host"
@@ -300,6 +308,38 @@ def export(responses_dir: Path, out_dir: Path, *, source: dict[str, Any]) -> dic
     }
     _write(out_dir / "index.json", index)
     return index
+
+
+def export_baselines(baselines_dir: Path, out_dir: Path) -> dict[str, Any]:
+    """Write baselines.json, the answers the similarity analysis compares puzzles against; returns it."""
+    registry = {row["id"] for row in load_registry()}
+    responses = []
+    for path in sorted(baselines_dir.glob("*/*/responses.jsonl")):
+        for line in path.read_text(encoding="utf-8").split("\n"):
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            adapter = adapter_for_record(record["provider"], served_by_api(record))
+            if adapter is None:
+                raise ValueError(f"No adapter reads baseline {record['run_id']} ({record['provider']}/{record['model']})")
+            if record["model"] not in registry:
+                raise ValueError(f"{record['model']} has baselines but isn't in docs/model_registry.json")
+            answer = adapter.output_text(record["response"]).strip()
+            responses.append(
+                {
+                    "run_id": record["run_id"],
+                    "prompt": record["prompt_name"],
+                    "model": record["model"],
+                    "created_at": record["created_at"],
+                    "status": {"kind": _status_kind(record, adapter)[0]},
+                    "answer": {"words": len(answer.split()), "text": answer},
+                }
+            )
+    responses.sort(key=lambda response: response["created_at"])
+    prompts = [{"name": p.name, "category": p.category, "text": p.text} for p in BASELINE_PROMPTS]
+    baselines = {"schema_version": SCHEMA_VERSION, "prompts": prompts, "responses": responses}
+    _write(out_dir / "baselines.json", baselines)
+    return baselines
 
 
 def _write(path: Path, value: dict[str, Any]) -> None:

@@ -1,4 +1,4 @@
-"""Export the archive for the viewer site: index.json plus responses/<run_id>.json (docs/viewer_export.md).
+"""Export the archive for the viewer site: index.json, responses/<run_id>.json, and baselines.json (docs/viewer_export.md).
 
     python -m scripts.export_viewer                 # writes tmp/viewer_export/
     python -m scripts.export_viewer --out ../viewer/data
@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
 
-from src.viewer_export import export
+from src.viewer_export import export, export_baselines
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,6 +33,7 @@ def main() -> None:
         "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     index = export(ROOT / "responses", args.out, source=source)
+    baselines = export_baselines(ROOT / "baselines" / "responses", args.out)
     responses = index["responses"]
     archived = sum(model["response_count"] > 0 for model in index["models"])
     print(f"Exported {len(responses)} responses from {archived} models ({len(index['models'])} listed) to {args.out}")
@@ -41,6 +42,7 @@ def main() -> None:
         ("thinking", (r["thinking"]["form"] for r in responses)),
     ):
         print(f"  {label}: " + ", ".join(f"{name} {count}" for name, count in Counter(values).most_common()))
+    print(f"  baselines: {len(baselines['responses'])}")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ import pytest
 from src.model_registry import load_registry
 from src.models import ADAPTERS
 from src.providers.base import split_summary
-from src.viewer_export import export, normalize
+from src.viewer_export import export, export_baselines, normalize
 
 RESPONSES_DIR = Path(__file__).resolve().parents[1] / "responses"
 
@@ -65,6 +65,13 @@ def test_run_in_a_condition_is_identified_by_k(exported) -> None:
 def test_puzzle_notes_stay_out(exported) -> None:
     for puzzle in exported[0]["puzzles"]:
         assert set(puzzle) == {"name", "title", "version", "text", "domain", "tags"}
+
+
+def test_baselines_are_exported_with_answers(tmp_path) -> None:
+    baselines = export_baselines(RESPONSES_DIR.parent / "baselines" / "responses", tmp_path)
+    prompts = {prompt["name"] for prompt in baselines["prompts"]}
+    assert {response["prompt"] for response in baselines["responses"]} <= prompts
+    assert all(response["answer"]["text"] for response in baselines["responses"] if response["status"]["kind"] == "complete")
 
 
 # Statuses

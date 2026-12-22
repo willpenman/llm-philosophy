@@ -6,6 +6,12 @@ only this repo and makes no API calls. The code is `src/viewer_export.py`; each 
 - `index.json`: `source` (archive commit, export time), `puzzles` (current text, version, domain, and tags; not the notes), `models` (every
   model in the registry, with or without responses), and `responses` (every run, without the prompt, thinking, and answer texts).
 - `responses/<run_id>.json`: one run in full.
+- `baselines.json`: `prompts` and every baseline answer (`run_id`, `prompt`, `model`, `status`, `answer`), which the
+  viewer's similarity analysis compares the puzzles against. `status` has only its `kind`. Baseline records don't store the
+  request, so there are no settings, tokens, or cost.
+
+The export needs no provider SDKs or keys, but it does need the `tokenizers` package (below 1.0, which removed `decode`): Inkling 2 Mini Base's prompts are
+stored as token IDs. The first run downloads that tokenizer (26 MB) into `tmp/tokenizers/`.
 
 Every stored run is exported, refusals and cut-off ones included. Commentary should refer to `run_id`, which never changes.
 `schema_version` goes up when a field changes meaning or is removed.
