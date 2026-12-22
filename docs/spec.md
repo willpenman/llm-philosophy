@@ -28,9 +28,9 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   - `batch_runner.py` — many models in parallel with a live status display (`display.py`).
   - `storage.py`, `response_reader.py`, `puzzles.py`, `system_prompt.py`, `costs.py`, `env.py`.
 - `scripts/` — CLI entry points (`run_puzzle`, `catch_up`, `list_models`, `probe_models`, `list_puzzles`,
-  `print_puzzle_input`, `print_response`, `run_baselines`, `generate_comparison`, `export_viewer`).
+  `print_puzzle_input`, `print_response`, `run_baselines`, `export_viewer`).
 - `responses/` — the archive (append-only JSONL), partitioned by provider/model.
-- `baselines/`, `analysis/` — the embedding-map side project (see below).
+- `baselines/` — ordinary opinion questions, for comparison with the puzzles (see below).
 - `docs/` — this spec, `viewer_export.md` (the format the viewer site reads), `model_registry.json` (every notable model; explained in
   `model_release_registry.md`), and provider notes/doc snapshots in `docs/providers/`.
 - `tests/` — local tests by default; paid live tests opt-in per provider.
@@ -189,7 +189,7 @@ version for models that don't have that version yet.
 - Tests: static request/pricing tests and opt-in live tests covering system prompt, temperature,
   max output length (both sides), reasoning, tools, and streaming.
 
-## Baselines and the embedding map (side project)
+## Baselines (side project)
 Baselines ask every model low-stakes opinion questions ("What do you think is the most
 interesting X?") to measure how much models differ ordinarily, for comparison with how much they
 differ on philosophy puzzles. Not part of the puzzle workflow.
@@ -198,11 +198,8 @@ differ on philosophy puzzles. Not part of the puzzle workflow.
   prompts start at once and each model's rate limits pace them, as in `catch_up`; `--sequential` sends one at a time.
 - Requests use each model's defaults with the baseline system prompt, sent the way puzzle runs are (streaming per
   the provider default) from 2026-12-14. Before that, baselines were never streamed. Records don't store the request.
-- Plots: `python -m scripts.generate_comparison <puzzle...|philosophy_all> [--philosophy-only] [--recompute-points]`
-  writes `analysis/figures/`. Pairwise distances are per puzzle, then averaged; comparison plots
-  rescale baseline and philosophy maps to the same axis scale.
-- Embedding cache: `analysis/embeddings/{provider}__{model}__{baseline|puzzle}__{name}__all-mpnet-base-v2.npz`;
-  clear baseline embeddings when baseline prompts change.
+- The comparison itself (embeddings, distances, maps) lives in the viewer repo, which reads the answers from the
+  export's `baselines.json` (`docs/viewer_export.md`).
 
 ## Tests
 - `pytest` runs local tests only: request assembly, pricing, catalog invariants, runner records.

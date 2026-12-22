@@ -219,10 +219,9 @@ Running new completions allows you to investigate consistency, explore alternati
 
 1. Clone the repo. 
 
-2. Install provider SDKs, and optionally the analysis packages behind the embedding plots:
+2. Install provider SDKs:
 ```
-pip install openai google-genai
-pip install numpy scikit-learn matplotlib sentence-transformers
+pip install openai google-genai "tokenizers<1"
 ```
 
 The Vercel AI SDK would have been a good choice if this project was in Typescript. In Python, I've made the choice to implement provider-specific adapters. These handle the quirks of each provider.

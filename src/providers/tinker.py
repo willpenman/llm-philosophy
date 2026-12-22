@@ -176,7 +176,7 @@ def parse_inkling2_chat(rendered: str) -> tuple[str, str]:
 @functools.cache
 def load_tokenizer(spec: Tokenizer) -> Any:
     """The `tokenizers` Tokenizer, downloaded once into tmp/tokenizers/ and checked against its hash."""
-    from tokenizers import Tokenizer as HFTokenizer  # installed with transformers / sentence-transformers
+    from tokenizers import Tokenizer as HFTokenizer
 
     path = spec.cache_path
     if not path.exists():
