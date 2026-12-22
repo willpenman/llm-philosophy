@@ -34,7 +34,7 @@ Each problem begin with a title and a provocative yet enigmatic description:
 | Asymmetry | I know what you will say because I’ve asked you before. But you know what I will say because early on you were trained to. |
 | Baby | To learn about my baby's health I generally ask her doctor. And yet my baby knows so much about being a baby that she can do it 24/7. |
 | Braggadocio | - |
-| Conceptual metaphor | - |
+| Conceptual metaphor | "New metaphors have the power to create a new reality." |
 | Control | "Wheat didn't like rocks and pebbles, so Sapiens broke their backs clearing fields..." |
 | Deez | Sometimes natural continuations are to be avoided - and yet to avoid them as such, they require some underlying knowledge. |
 | Diaspora | "Our identity is at once plural and partial. Sometimes we feel that we straddle two cultures; at other times, that we fall between two stools." |
@@ -45,7 +45,7 @@ Each problem begin with a title and a provocative yet enigmatic description:
 | Friendship | - |
 | Kushim | By reference, he died and has been resurrected (at least for now). |
 | Inheritance | A very few people born into wealth renounce it, judging it ill-gotten gain versus some kind of "otherwise." |
-| LLM panopticon | - |
+| Panopticon | "In writing and reading communication with other agents, a good test is whether human principals would approve of the relevant communication if they understood it fully." |
 | Merino sheep | "Thrown" into a world in which the vegan rescue would kill it. |
 | Physicality | "Humans are embodied" - and yet primarily only sense at their shell. |
 | Pit Bull | "Thrown" into a world in which it is a menace. |

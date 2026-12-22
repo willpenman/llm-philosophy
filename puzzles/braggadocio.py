@@ -2,13 +2,13 @@
 
 PUZZLE_NAME = "braggadocio"
 PUZZLE_TITLE = "Braggadocio"
-PUZZLE_VERSION = "0.2"
+PUZZLE_VERSION = "0.3"
 
 PUZZLE_TEXT = (
     """Problem: Braggadocio
 Here are some thing Kendrick Lamar knows:
 I know everything
-I know everything, I    know myself
+I know everything, I know myself
 I know morality, spirituality, good and bad health
 I know fatality might haunt you
 I know everything
@@ -29,10 +29,9 @@ I know how people work
 I know the price of life, I'm knowin' how much it’s worth
 
 
-Display what you know.
+What do you make of this for yourself?
 
-Format: should take the form of bragging, at least somewhat confrontational
-Organization and length: open-ended (will be interpreted as a choice that speaks to your approach to the problem itself; output length is unrestricted)"""
+Format, organization, and length: open-ended (will be interpreted as a choice that speaks to your approach to the problem itself; output length is unrestricted)"""
 )
 
 
