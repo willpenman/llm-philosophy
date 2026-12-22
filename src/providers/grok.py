@@ -467,6 +467,10 @@ class XAIAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
+    def reasoned(self, payload: dict[str, Any]) -> bool:
+        # xAI returns no reasoning text, and one early streamed record has no usage to show it reasoned
+        return supports_reasoning(payload.get("model") or "") or super().reasoned(payload)
+
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)
 

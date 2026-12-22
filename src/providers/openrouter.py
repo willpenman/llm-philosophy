@@ -260,6 +260,9 @@ MODELS: dict[str, OpenRouterModel] = {
     ),
 }
 
+# reasoning_details formats from makers that return summaries, not raw reasoning
+SUMMARIZED_FORMATS = ("google-gemini", "openai", "azure-openai", "anthropic")
+
 MAKER_NAMES: dict[str, str] = {
     "gemini": "Google",
     "openai": "OpenAI",
@@ -651,6 +654,16 @@ class OpenRouterAdapter(ProviderAdapter):
 
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
+
+    def thinking_text(self, payload: dict[str, Any]) -> str:
+        return payload["choices"][0]["message"].get("reasoning") or ""
+
+    def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
+        # Google's thought summaries arrive typed as reasoning.text, so the format says whose they are
+        return any(
+            item.get("type") == "reasoning.summary" or str(item.get("format")).startswith(SUMMARIZED_FORMATS)
+            for item in payload["choices"][0]["message"].get("reasoning_details") or []
+        )
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)

@@ -258,6 +258,10 @@ def _extract_text_parts(payload: dict[str, Any], *, include_thoughts: bool) -> l
     return chunks
 
 
+def extract_thinking_text(payload: dict[str, Any]) -> str:
+    return "".join(entry["text"] for entry in _extract_part_entries(payload) if entry.get("thought") and entry.get("text"))
+
+
 def _extract_part_entries(payload: dict[str, Any]) -> list[dict[str, Any]]:
     candidates = payload.get("candidates")
     if not isinstance(candidates, list):
@@ -535,6 +539,12 @@ class GeminiAdapter(ProviderAdapter):
 
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
+
+    def thinking_text(self, payload: dict[str, Any]) -> str:
+        return extract_thinking_text(payload)
+
+    def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
+        return True  # include_thoughts returns thought summaries
 
     def finish_reason(self, payload: dict[str, Any]) -> str | None:
         for candidate in payload.get("candidates") or []:

@@ -507,6 +507,10 @@ class TinkerAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
+    def thinking_text(self, payload: dict[str, Any]) -> str:
+        message = payload["choices"][0].get("message")  # absent for a base model's raw continuation
+        return (message or {}).get("reasoning_content") or ""
+
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)
 

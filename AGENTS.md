@@ -34,6 +34,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 
 ## Pointers
 - Layout, storage schema, puzzle/model workflows, and availability handling live in `docs/spec.md`.
+- `python -m scripts.export_viewer` normalizes the archive for the viewer site (separate repo); the format and its status/thinking labels are in `docs/viewer_export.md`. Check it after adding a provider or model.
 - `python -m scripts.list_models` shows what's reachable, retiring (with shutdown dates), and unreachable.
 - `python -m scripts.probe_models` sends one tiny real request per supported model and reports ok / gone / redirected / couldn't tell. Run it before a big run.
 - `docs/providers/other-labs.md`: how to reach labs we don't have adapters for yet. `docs/providers/openrouter.md`: the OpenRouter adapter (one key for most labs; Gemini 4 Argon, Kimi, Inkling, and Inkling-Small run through it). `docs/providers/tinker.md`: Thinking Machines' Tinker, for Inkling 2 Mini Base and the Inkling 2 chat models.

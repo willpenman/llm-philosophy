@@ -797,6 +797,18 @@ class OpenAIAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
+    def thinking_text(self, payload: dict[str, Any]) -> str:
+        return "\n\n\n".join(
+            part["text"]
+            for item in payload.get("output") or []
+            if item.get("type") == "reasoning"
+            for part in item.get("summary") or []
+            if part.get("text")
+        )
+
+    def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
+        return True  # OpenAI never returns raw reasoning
+
     def finish_reason(self, payload: dict[str, Any]) -> str | None:
         status = payload.get("status")  # "incomplete" is a finished answer that hit a limit or filter
         return status if status in {"completed", "incomplete"} else None

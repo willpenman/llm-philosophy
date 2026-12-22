@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from src.costs import CostBreakdown, TokenBreakdown, compute_cost_breakdown
+from src.providers import openai
 from src.providers.base import READ_TIMEOUT_S, ProviderAdapter, RunOptions, SendResult, chat_messages_input_text
 
 
@@ -313,6 +314,8 @@ def extract_output_text(payload: dict[str, Any]) -> str:
     For Qwen models that use </think> tags, exclude thinking content
     and return only the main response after the tag.
     """
+    if "output" in payload:  # one early record used Fireworks' Responses API (deepseek-v3p2, 2026-01-24)
+        return openai.extract_output_text(payload)
     choices = payload.get("choices")
     if not isinstance(choices, list):
         return ""
@@ -622,10 +625,26 @@ class FireworksAdapter(ProviderAdapter):
         return SendResult(payload=payload, output_text=text)
 
     def input_text(self, request: dict[str, Any]) -> tuple[str, str]:
+        if "input" in request:
+            return openai.ADAPTER.input_text(request)
         return chat_messages_input_text(request)
 
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
+
+    def finish_reason(self, payload: dict[str, Any]) -> str | None:
+        return openai.ADAPTER.finish_reason(payload) if "output" in payload else super().finish_reason(payload)
+
+    def thinking_text(self, payload: dict[str, Any]) -> str:
+        reasoning = extract_reasoning_content(payload)
+        if reasoning:
+            return reasoning
+        # Qwen puts its reasoning in the content, ended by </think>
+        for choice in payload.get("choices") or []:
+            before, tag, _ = (choice["message"].get("content") or "").partition("</think>")
+            if tag:
+                return before.removeprefix("<think>")
+        return ""
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)

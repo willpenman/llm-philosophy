@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from src.providers.base import Thinking
 from src.models import adapter_for_record, display_names, release_date, served_by_api
 from src.storage import is_complete_record
 
@@ -15,6 +16,7 @@ __all__ = [
     "release_date",
     "extract_input_text",
     "extract_output_text",
+    "extract_thinking",
     "find_response",
     "format_response_plaintext",
 ]
@@ -30,6 +32,12 @@ def extract_output_text(provider: str, response_payload: dict[str, Any], api: st
     """Final output text (no reasoning) from a stored response payload; `api` is the record's derived.served_by.api."""
     adapter = adapter_for_record(provider, api)
     return adapter.output_text(response_payload) if adapter is not None else ""
+
+
+def extract_thinking(provider: str, response_payload: dict[str, Any], api: str | None = None) -> Thinking:
+    """Reasoning text from a stored response payload, labeled raw / summary / hidden / none."""
+    adapter = adapter_for_record(provider, api)
+    return adapter.thinking(response_payload) if adapter is not None else Thinking("none")
 
 
 def find_response(

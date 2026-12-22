@@ -184,6 +184,8 @@ def extract_usage_breakdown(payload: dict[str, Any]) -> TokenBreakdown | None:
     cache_creation_tokens = usage.get("cache_creation_input_tokens")
     cache_read_tokens = usage.get("cache_read_input_tokens")
     output_tokens = usage.get("output_tokens")
+    details = usage.get("output_tokens_details")  # reported since late 2026; part of output_tokens
+    thinking_tokens = details.get("thinking_tokens") if isinstance(details, dict) else None
     input_total = None
     if isinstance(input_tokens, int):
         input_total = input_tokens
@@ -193,7 +195,7 @@ def extract_usage_breakdown(payload: dict[str, Any]) -> TokenBreakdown | None:
             input_total += cache_read_tokens
     return TokenBreakdown(
         input_tokens=input_total,
-        reasoning_tokens=None,
+        reasoning_tokens=thinking_tokens if isinstance(thinking_tokens, int) else None,
         output_tokens=output_tokens if isinstance(output_tokens, int) else None,
     )
 
@@ -601,6 +603,16 @@ class AnthropicAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
+    def thinking_text(self, payload: dict[str, Any]) -> str:
+        return extract_thinking_text(payload)
+
+    def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
+        return True  # every archived Claude that thinks is Claude 4 or later, which returns summaries
+
+    def reasoned(self, payload: dict[str, Any]) -> bool:
+        # A thinking block can be empty (Opus 4.7's default display is "omitted")
+        return any(block.get("type") == "thinking" for block in payload.get("content") or [])
+
     def finish_reason(self, payload: dict[str, Any]) -> str | None:
         return payload.get("stop_reason")
 
@@ -614,7 +626,7 @@ class AnthropicAdapter(ProviderAdapter):
         return price_schedule_for_model(model)
 
     def reports_reasoning_tokens(self, model: str) -> bool:
-        # Anthropic bills thinking as output tokens and doesn't report it separately.
+        # Anthropic bills thinking as output tokens; only recent responses report it separately.
         return False
 
 

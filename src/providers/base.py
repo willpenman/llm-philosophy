@@ -72,6 +72,16 @@ class SendResult:
     output_text: str
 
 
+@dataclass(frozen=True)
+class Thinking:
+    """The reasoning stored with a response, and what kind of text it is."""
+
+    #: "raw": the model's own reasoning. "summary": the maker's summary of it. "hidden": the model reasoned but no
+    #: text came back. "none": it didn't reason (or, for a base model, any reasoning is part of the answer).
+    form: str
+    text: str = ""
+
+
 def text_from_blocks(blocks: Any) -> str:
     """Plain text from a string or a list of provider content blocks."""
     if isinstance(blocks, str):
@@ -218,6 +228,25 @@ class ProviderAdapter:
 
     def output_text(self, payload: dict[str, Any]) -> str:
         raise NotImplementedError
+
+    def thinking_text(self, payload: dict[str, Any]) -> str:
+        """Readable reasoning in the payload; "" if there is none."""
+        return ""
+
+    def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
+        """Whether `thinking_text` is the maker's summary rather than the model's own reasoning."""
+        return False
+
+    def reasoned(self, payload: dict[str, Any]) -> bool:
+        """Whether the payload shows the model reasoned, readable or not."""
+        usage = self.usage(payload)
+        return usage is not None and bool(usage.reasoning_tokens)
+
+    def thinking(self, payload: dict[str, Any]) -> Thinking:
+        text = self.thinking_text(payload).strip()
+        if text:
+            return Thinking("summary" if self.thinking_is_summary(payload) else "raw", text)
+        return Thinking("hidden" if self.reasoned(payload) else "none")
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return None

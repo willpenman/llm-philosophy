@@ -28,10 +28,10 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   - `batch_runner.py` — many models in parallel with a live status display (`display.py`).
   - `storage.py`, `response_reader.py`, `puzzles.py`, `system_prompt.py`, `costs.py`, `env.py`.
 - `scripts/` — CLI entry points (`run_puzzle`, `catch_up`, `list_models`, `probe_models`, `list_puzzles`,
-  `print_puzzle_input`, `print_response`, `run_baselines`, `generate_comparison`).
+  `print_puzzle_input`, `print_response`, `run_baselines`, `generate_comparison`, `export_viewer`).
 - `responses/` — the archive (append-only JSONL), partitioned by provider/model.
 - `baselines/`, `analysis/` — the embedding-map side project (see below).
-- `docs/` — this spec, `model_release_registry.md`, and provider notes/doc snapshots in `docs/providers/`.
+- `docs/` — this spec, `viewer_export.md` (the format the viewer site reads), `model_release_registry.md`, and provider notes/doc snapshots in `docs/providers/`.
 - `tests/` — local tests by default; paid live tests opt-in per provider.
 - `tmp/` (gitignored) — SSE debug dumps and scratch output.
 
