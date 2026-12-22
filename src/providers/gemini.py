@@ -17,6 +17,7 @@ from src.providers.base import (
     SendResult,
     text_from_blocks,
     raise_with_partial,
+    split_summary,
 )
 
 
@@ -540,8 +541,8 @@ class GeminiAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
-    def thinking_text(self, payload: dict[str, Any]) -> str:
-        return extract_thinking_text(payload)
+    def thinking_blocks(self, payload: dict[str, Any]) -> list[str]:
+        return split_summary(extract_thinking_text(payload))
 
     def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
         return True  # include_thoughts returns thought summaries

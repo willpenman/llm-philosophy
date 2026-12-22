@@ -34,7 +34,8 @@ def main() -> None:
     }
     index = export(ROOT / "responses", args.out, source=source)
     responses = index["responses"]
-    print(f"Exported {len(responses)} responses from {len(index['models'])} models to {args.out}")
+    archived = sum(model["response_count"] > 0 for model in index["models"])
+    print(f"Exported {len(responses)} responses from {archived} models ({len(index['models'])} listed) to {args.out}")
     for label, values in (
         ("status", (r["status"]["kind"] for r in responses)),
         ("thinking", (r["thinking"]["form"] for r in responses)),

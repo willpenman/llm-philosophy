@@ -35,7 +35,7 @@ def extract_output_text(provider: str, response_payload: dict[str, Any], api: st
 
 
 def extract_thinking(provider: str, response_payload: dict[str, Any], api: str | None = None) -> Thinking:
-    """Reasoning text from a stored response payload, labeled raw / summary / hidden / none."""
+    """Reasoning blocks from a stored response payload, labeled raw / summary / hidden / none."""
     adapter = adapter_for_record(provider, api)
     return adapter.thinking(response_payload) if adapter is not None else Thinking("none")
 

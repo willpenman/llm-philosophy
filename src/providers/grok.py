@@ -138,7 +138,8 @@ def calculate_cost_breakdown(payload: dict[str, Any], *, model: str) -> CostBrea
     tokens = extract_usage_breakdown(payload)
     if tokens is None:
         return None
-    return compute_cost_breakdown(tokens, schedule, output_includes_reasoning=True)
+    # xAI counts reasoning outside completion_tokens (prompt + completion + reasoning = total)
+    return compute_cost_breakdown(tokens, schedule, output_includes_reasoning=False)
 
 
 def build_chat_completion_request(

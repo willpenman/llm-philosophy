@@ -9,7 +9,9 @@ from typing import Any
 
 import pytest
 
+from src.model_registry import load_registry
 from src.models import ADAPTERS
+from src.providers.base import split_summary
 from src.viewer_export import export, normalize
 
 RESPONSES_DIR = Path(__file__).resolve().parents[1] / "responses"
@@ -60,7 +62,17 @@ def test_run_in_a_condition_is_identified_by_k(exported) -> None:
         assert sorted(runs) == [(k, len(runs)) for k in range(1, len(runs) + 1)]
 
 
+def test_puzzle_notes_stay_out(exported) -> None:
+    for puzzle in exported[0]["puzzles"]:
+        assert set(puzzle) == {"name", "title", "version", "text", "domain", "tags"}
+
+
 # Statuses
+
+
+def test_every_response_has_a_status(exported) -> None:
+    kinds = {response["status"]["kind"] for response in exported[1].values()}
+    assert kinds <= {"complete", "length_limit", "blocked", "cut_off"}
 
 
 def test_host_that_stops_early_is_named(exported) -> None:
@@ -86,32 +98,65 @@ def test_unknown_finish_reason_stops_the_export() -> None:
     record = json.loads(path.read_text(encoding="utf-8").split("\n")[0])
     record["response"]["stop_reason"] = "something_new"
     with pytest.raises(ValueError, match="something_new"):
-        normalize(record, puzzle_titles={})
+        normalize(record, puzzle_titles={}, registry={row["id"]: row for row in load_registry()})
 
 
 # Thinking
 
 
 @pytest.mark.parametrize(
-    ("api", "payload", "form", "text"),
+    ("api", "payload", "form", "blocks"),
     [
-        ("openai", {"output": [{"type": "reasoning", "summary": [{"text": "a"}, {"text": "b"}]}]}, "summary", "a\n\n\nb"),
-        ("openai", {"output": [], "usage": {"output_tokens_details": {"reasoning_tokens": 9}}}, "hidden", ""),
-        ("anthropic", {"content": [{"type": "thinking", "thinking": "a"}]}, "summary", "a"),
-        ("anthropic", {"content": [{"type": "thinking", "thinking": ""}]}, "hidden", ""),
-        ("anthropic", {"content": [{"type": "text", "text": "a"}]}, "none", ""),
-        ("gemini", {"candidates": [{"content": {"parts": [{"text": "a", "thought": True}, {"text": "b"}]}}]}, "summary", "a"),
-        ("fireworks", {"choices": [{"message": {"content": "<think>a</think>b"}}]}, "raw", "a"),
-        ("fireworks", {"choices": [{"message": {"content": "b", "reasoning_content": "a"}}]}, "raw", "a"),
+        ("openai", {"output": [{"type": "reasoning", "summary": [{"text": "a"}, {"text": "b"}]},
+            {"type": "reasoning", "summary": []}, {"type": "reasoning", "summary": [{"text": "**C**\n\nc"}]}]},
+            "summary", ["a", "b", "", "**C**\n\nc"]),
+        ("openai", {"output": [], "usage": {"output_tokens_details": {"reasoning_tokens": 9}}}, "hidden", []),
+        ("anthropic", {"content": [{"type": "thinking", "thinking": "a"}]}, "summary", ["a"]),
+        ("anthropic", {"content": [{"type": "thinking", "thinking": ""}]}, "hidden", [""]),
+        ("anthropic", {"content": [{"type": "text", "text": "a"}]}, "none", []),
+        ("gemini", {"candidates": [{"content": {"parts": [{"text": "a", "thought": True}, {"text": "b"}]}}]}, "summary", ["a"]),
+        ("fireworks", {"choices": [{"message": {"content": "<think>a</think>b"}}]}, "raw", ["a"]),
+        ("fireworks", {"choices": [{"message": {"content": "b", "reasoning_content": "a"}}]}, "raw", ["a"]),
         ("openrouter", {"choices": [{"message": {"reasoning": "a", "reasoning_details": [
-            {"type": "reasoning.text", "format": "unknown"}]}}]}, "raw", "a"),
+            {"type": "reasoning.text", "format": "unknown"}]}}]}, "raw", ["a"]),
         ("openrouter", {"choices": [{"message": {"reasoning": "a", "reasoning_details": [
-            {"type": "reasoning.text", "format": "google-gemini-v1"}]}}]}, "summary", "a"),
-        ("tinker", {"choices": [{"message": {"content": "b", "reasoning_content": "a"}}]}, "raw", "a"),
-        ("tinker", {"choices": [{"text": "b"}]}, "none", ""),
-        ("xai", {"model": "grok-4-1-fast-reasoning", "choices": [{"message": {"content": "b"}}]}, "hidden", ""),
+            {"type": "reasoning.text", "format": "google-gemini-v1"}]}}]}, "summary", ["a"]),
+        ("tinker", {"choices": [{"message": {"content": "b", "reasoning_content": "a"}}]}, "raw", ["a"]),
+        ("tinker", {"choices": [{"text": "b"}]}, "none", []),
+        ("xai", {"model": "grok-4-1-fast-reasoning", "choices": [{"message": {"content": "b"}}]}, "hidden", []),
     ],
 )
-def test_thinking_text_and_form(api: str, payload: dict[str, Any], form: str, text: str) -> None:
+def test_thinking_blocks_and_form(api: str, payload: dict[str, Any], form: str, blocks: list[str]) -> None:
     thinking = ADAPTERS[api].thinking(payload)
-    assert (thinking.form, thinking.text) == (form, text)
+    assert (thinking.form, list(thinking.blocks)) == (form, blocks)
+
+
+def test_summary_splits_at_headings_even_when_run_together() -> None:
+    assert split_summary("**A**\n\none **bold** word.**B b**\n\ntwo") == ["**A**\n\none **bold** word.", "**B b**\n\ntwo"]
+
+
+# Tokens, cost, text
+
+
+def test_tokens_and_cost_add_up(exported) -> None:
+    for run_id, response in exported[1].items():
+        tokens, cost = response["tokens"], response["cost_usd"]
+        if tokens["thinking"] is not None and tokens["output"] is not None:
+            assert tokens["thinking"] + tokens["answer"] == tokens["output"], run_id
+            assert tokens["answer"] >= 0, run_id
+            if cost is not None:
+                assert cost["input"] + cost["thinking"] + cost["answer"] == pytest.approx(cost["total"], abs=1e-5), run_id
+
+
+def test_no_answer_is_doubled(exported) -> None:
+    for run_id, response in exported[1].items():
+        text = response["answer"]["text"]
+        half = len(text) // 2
+        assert not (len(text) > 1000 and text[:half] == text[half:]), run_id
+
+
+def test_models_without_responses_are_listed(exported) -> None:
+    models = {model["id"]: model for model in exported[0]["models"]}
+    assert models["o1-mini"]["response_count"] == 0 and not models["o1-mini"]["supported"]
+    assert models["claude-opus-5-6"]["callable"]
+    assert sum(model["response_count"] for model in models.values()) == len(exported[1])

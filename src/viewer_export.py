@@ -15,39 +15,35 @@ import re
 from typing import Any
 
 from src.costs import TokenBreakdown, compute_cost_breakdown
-from src.models import adapter_for_record, all_models, display_names, release_date, served_by_api
-from src.providers import tinker
+from src.model_registry import load_registry
+from src.models import ModelSpec, adapter_for, adapter_for_record, all_models, served_by_api
 from src.providers.base import ProviderAdapter
 from src.puzzles import load_all_puzzles
 from src.storage import condition_key, is_complete_record
 
 SCHEMA_VERSION = 1
 
-MAKERS: dict[str, str] = {
+# Hosts recorded as adapter names; OpenRouter and Tinker record a display name already.
+HOST_NAMES = {
     "anthropic": "Anthropic",
-    "deepseek": "DeepSeek AI",
+    "fireworks": "Fireworks",
     "gemini": "Google",
-    "kimi": "Moonshot AI",
-    "meta": "Meta",
     "openai": "OpenAI",
-    "qwen": "Qwen",
-    "thinkingmachines": "Thinking Machines",
     "xai": "xAI",
 }
 
-# Every archived model from these makers has public weights (checked on Hugging Face 2026-12-22). Some make closed
-# models too (e.g. Qwen's Max line), so check before archiving a new one and make this per-model if needed.
-OPEN_WEIGHTS_MAKERS = {"deepseek", "kimi", "meta", "qwen", "thinkingmachines"}
-
-# Hosts recorded as adapter names; OpenRouter and Tinker record a display name already.
-HOST_NAMES = {**MAKERS, "fireworks": "Fireworks"}
+# Stored twice in a row by an early Gemini bug (gemini-3-pro-preview, panopticon 0.3, 2026-01-16): 1,726 output
+# tokens for 15,882 characters, in two identical halves. The archive keeps the payload as stored.
+DOUBLED_ANSWERS = {"8ea84dc050d54858ae58a2debb88a5fa"}
 
 # Finish reason (lowercased) -> status. An unlisted one stops the export, so that someone decides what it means.
 STATUSES: dict[str | None, str] = {
     "stop": "complete",
     "end_turn": "complete",
     "completed": "complete",
-    None: "complete",  # the first Gemini records, stored before the finish reason was kept
+    # 31 early Gemini records don't have one; each was checked and ends normally (2026-12-22). A newer record without one
+    # is marked derived.completed = false, so it never gets here.
+    None: "complete",
     "length": "length_limit",
     "max_tokens": "length_limit",
     "refusal": "blocked",
@@ -59,7 +55,9 @@ STATUSES: dict[str | None, str] = {
 }
 
 
-def _status(record: dict[str, Any], adapter: ProviderAdapter, *, by_maker: bool, host: str) -> dict[str, Any]:
+def _status(
+    record: dict[str, Any], adapter: ProviderAdapter, *, by_maker: bool, host: str, used: int | None
+) -> dict[str, Any]:
     """How the response ended. A model that declines in its own words is "complete": only the text shows that."""
     payload = record["response"]
     reason = adapter.finish_reason(payload)
@@ -83,7 +81,6 @@ def _status(record: dict[str, Any], adapter: ProviderAdapter, *, by_maker: bool,
         status["detail"] = details.get("category") or key
     elif status["kind"] == "length_limit":
         limit = adapter.request_max_tokens(record["request"])
-        used = _tokens(adapter, payload)["output"]
         # A host can stop short of the limit it accepted (DeepInfra: 65,536 of 943,718 for Inkling 2 Mini)
         early = limit is not None and used is not None and used < 0.95 * limit
         status["stopped_by"] = "host" if early else "request_limit"
@@ -92,27 +89,43 @@ def _status(record: dict[str, Any], adapter: ProviderAdapter, *, by_maker: bool,
     return status
 
 
-def _tokens(adapter: ProviderAdapter, payload: dict[str, Any]) -> dict[str, int | None]:
-    """Token counts on one footing: `output` includes thinking, whoever the provider is."""
+def _tokens(adapter: ProviderAdapter, payload: dict[str, Any], *, thinking_form: str) -> dict[str, int | None]:
+    """Token counts on one footing: output = thinking + answer, whoever the provider is."""
     usage = adapter.usage(payload) or TokenBreakdown(None, None, None)
     output = usage.output_tokens
-    if adapter.name == "gemini" and output is not None:  # Google counts thinking separately
+    if adapter.name in ("gemini", "xai") and output is not None:  # Google and xAI count thinking separately
         output += usage.reasoning_tokens or 0
-    return {"input": usage.input_tokens, "output": output, "thinking": usage.reasoning_tokens}
+    thinking = usage.reasoning_tokens
+    if thinking is None and output is not None and thinking_form == "none":
+        thinking = 0
+    answer = output - thinking if output is not None and thinking is not None else None
+    return {"input": usage.input_tokens, "thinking": thinking, "answer": answer, "output": output}
 
 
-def _cost(record: dict[str, Any], adapter: ProviderAdapter, tokens: dict[str, int | None]) -> float | None:
-    """USD at the list price stored with the run."""
+def _cost(
+    record: dict[str, Any], adapter: ProviderAdapter, tokens: dict[str, int | None]
+) -> dict[str, float | None] | None:
+    """USD at the list price stored with the run, split like the tokens."""
     schedule = record["derived"].get("price_schedule") or adapter.price_schedule(record["model"])
     if schedule is None:
         return None
     breakdown = compute_cost_breakdown(
         TokenBreakdown(tokens["input"], tokens["thinking"], tokens["output"]), schedule, output_includes_reasoning=True
     )
-    return round(breakdown.total_cost, 6) if breakdown is not None else None
+    if breakdown is None:
+        return None
+    split = tokens["thinking"] is not None
+    return {
+        "input": round(breakdown.input_cost, 6),
+        "thinking": round(breakdown.reasoning_cost, 6) if split else None,
+        "answer": round(breakdown.output_cost, 6) if split else None,
+        "total": round(breakdown.total_cost, 6),
+        "input_per_million": schedule["input"],
+        "output_per_million": schedule["output"],
+    }
 
 
-def _inference(record: dict[str, Any], adapter: ProviderAdapter) -> dict[str, Any]:
+def _inference(record: dict[str, Any], adapter: ProviderAdapter, *, maker: str) -> dict[str, Any]:
     served = record["derived"].get("served_by") or {}
     raw_host = served.get("host") or adapter.name
     host = HOST_NAMES.get(raw_host, raw_host)
@@ -121,7 +134,7 @@ def _inference(record: dict[str, Any], adapter: ProviderAdapter) -> dict[str, An
     precision = re.search(r"/((?:nv|mx)?(?:fp|int)\d+)$", endpoint or "")
     return {
         "host": host,
-        "by_maker": host == MAKERS[record["provider"]],
+        "by_maker": host == maker,
         "via": {"openrouter": "OpenRouter", "tinker": "Tinker"}.get(adapter.name),
         "endpoint": endpoint,
         "precision": precision.group(1) if precision else None,
@@ -150,18 +163,24 @@ def _settings(record: dict[str, Any], adapter: ProviderAdapter) -> dict[str, Any
     }
 
 
-def _is_base_model(model: str) -> bool:
-    spec = tinker.MODELS.get(model)
-    return spec is not None and not spec.is_chat
+def _thinking_block(text: str) -> dict[str, Any]:
+    heading = re.match(r"\*\*([^*\n]+)\*\*\s*(?:\n\n|$)", text)
+    if heading is None:
+        return {"title": None, "text": text}
+    return {"title": heading[1].strip(), "text": text[heading.end() :].strip()}
 
 
-def normalize(record: dict[str, Any], *, puzzle_titles: dict[str, str]) -> dict[str, Any]:
+def normalize(
+    record: dict[str, Any], *, puzzle_titles: dict[str, str], registry: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
     """One stored response record -> the viewer's format."""
     provider, model, payload = record["provider"], record["model"], record["response"]
     api = served_by_api(record)
     adapter = adapter_for_record(provider, api)
     if adapter is None:
         raise ValueError(f"No adapter reads run {record['run_id']} ({provider}/{model})")
+    if model not in registry:
+        raise ValueError(f"{model} has responses but isn't in docs/model_registry.json")
     timing = record["derived"].get("timing") or {}
     started, ended = timing.get("request_started_at"), timing.get("request_completed_at")
     seconds = (
@@ -171,9 +190,12 @@ def normalize(record: dict[str, Any], *, puzzle_titles: dict[str, str]) -> dict[
     )
     system, user = adapter.input_text(record["request"])
     thinking = adapter.thinking(payload)
+    blocks = [_thinking_block(block) for block in thinking.blocks]
     answer = adapter.output_text(payload).strip()
-    tokens = _tokens(adapter, payload)
-    inference = _inference(record, adapter)
+    if record["run_id"] in DOUBLED_ANSWERS:
+        answer = answer[: len(answer) // 2]
+    tokens = _tokens(adapter, payload, thinking_form=thinking.form)
+    inference = _inference(record, adapter, maker=registry[model]["maker"])
     return {
         "run_id": record["run_id"],
         "puzzle": {
@@ -182,29 +204,32 @@ def normalize(record: dict[str, Any], *, puzzle_titles: dict[str, str]) -> dict[
             "version": record["puzzle_version"],
         },
         "model": {
-            "id": model,
-            "name": display_names(provider, model, api)[0],
-            "maker": MAKERS[provider],
-            "release_date": release_date(provider, model),
-            "open_weights": provider in OPEN_WEIGHTS_MAKERS,
-            "kind": "base" if _is_base_model(model) else "chat",
+            key: registry[model][key] for key in ("id", "name", "maker", "release_date", "open_weights", "kind")
         },
         "inference": inference,
         "condition_id": hashlib.sha256(condition_key(record).encode()).hexdigest()[:12],
         "k": record["k"],
-        "status": _status(record, adapter, by_maker=inference["by_maker"], host=inference["host"]),
+        "status": _status(
+            record, adapter, by_maker=inference["by_maker"], host=inference["host"], used=tokens["output"]
+        ),
         "settings": _settings(record, adapter),
         "created_at": record["created_at"],
         "seconds": seconds,
         "tokens": tokens,
-        "list_cost_usd": _cost(record, adapter, tokens),
+        "cost_usd": _cost(record, adapter, tokens),
         "amended": record.get("amended"),
         "input": {
             "system": system,
             "user": user,
             "rendered": record["derived"].get("rendered_prompt"),
         },
-        "thinking": {"form": thinking.form, "words": len(thinking.text.split()), "text": thinking.text},
+        "thinking": {
+            "form": thinking.form,
+            "words": sum(len(block["text"].split()) for block in blocks),
+            "block_count": len(blocks),
+            "empty_block_count": sum(not block["title"] and not block["text"] for block in blocks),
+            "blocks": blocks,
+        },
         "answer": {"words": len(answer.split()), "text": answer},
     }
 
@@ -215,16 +240,30 @@ def _index_entry(response: dict[str, Any]) -> dict[str, Any]:
     entry["puzzle"] = {key: response["puzzle"][key] for key in ("name", "version")}
     entry["model"] = response["model"]["id"]
     for part in ("thinking", "answer"):
-        entry[part] = {key: value for key, value in response[part].items() if key != "text"}
+        entry[part] = {key: value for key, value in response[part].items() if key not in ("text", "blocks")}
     return entry
+
+
+def _model_entry(row: dict[str, Any], spec: ModelSpec | None, response_count: int) -> dict[str, Any]:
+    """A registry row plus what our runner knows about the model."""
+    schedule = adapter_for(spec.model).price_schedule(spec.model) if spec is not None else None
+    return row | {
+        "response_count": response_count,
+        "supported": spec is not None,
+        "callable": spec is not None and not spec.unreachable,
+        "max_output_tokens": adapter_for(spec.model).max_output_tokens(spec.model) if spec is not None else None,
+        "input_usd_per_million": schedule["input"] if schedule else None,
+        "output_usd_per_million": schedule["output"] if schedule else None,
+    }
 
 
 def export(responses_dir: Path, out_dir: Path, *, source: dict[str, Any]) -> dict[str, Any]:
     """Write index.json and responses/<run_id>.json under `out_dir`; returns the index."""
     puzzles = list(load_all_puzzles())
     titles = {puzzle.name: puzzle.title or puzzle.name for puzzle in puzzles}
+    registry = {row["id"]: row for row in load_registry()}
     responses = [
-        normalize(json.loads(line), puzzle_titles=titles)
+        normalize(json.loads(line), puzzle_titles=titles, registry=registry)
         for path in sorted(responses_dir.glob("*/*/responses.jsonl"))
         for line in path.read_text(encoding="utf-8").split("\n")
         if line.strip()
@@ -240,23 +279,23 @@ def export(responses_dir: Path, out_dir: Path, *, source: dict[str, Any]) -> dic
         response["k_total"] = totals[response["condition_id"]]
         _write(files_dir / f"{response['run_id']}.json", response)
 
-    models: dict[str, dict[str, Any]] = {}
     catalog = {spec.model: spec for spec in all_models(include_unreachable=True)}
-    for response in responses:
-        model = response["model"]
-        spec = catalog.get(model["id"])
-        models[model["id"]] = model | {
-            "reachable": spec is not None and not spec.unreachable,
-            "shutdown_date": spec.shutdown_date if spec is not None else None,
-        }
+    counts = Counter(response["model"]["id"] for response in responses)
     index = {
         "schema_version": SCHEMA_VERSION,
         "source": source,
         "puzzles": [
-            {"name": p.name, "title": titles[p.name], "version": p.version, "text": p.text, "metadata": p.metadata}
+            {
+                "name": p.name,
+                "title": titles[p.name],
+                "version": p.version,
+                "text": p.text,
+                "domain": p.metadata.get("domain"),
+                "tags": [tag for tag in p.metadata.get("tags", []) if tag],
+            }  # not the notes: they're Will's working notes, including answers he's withholding
             for p in puzzles
         ],
-        "models": sorted(models.values(), key=lambda model: (model["maker"], model["release_date"] or "", model["id"])),
+        "models": [_model_entry(row, catalog.get(model_id), counts[model_id]) for model_id, row in registry.items()],
         "responses": [_index_entry(response) for response in responses],
     }
     _write(out_dir / "index.json", index)

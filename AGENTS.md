@@ -12,8 +12,8 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - Task wrap-up: 
   - Document any long-term insights about agent abilities and directions here
   - Document model-specific parameter availability in the provider-specific file.
-  - Keep the README "Model landscape" table current (bold = supported, struck = no longer reachable). The marking rules are in `docs/model_release_registry.md`.
-- The README is public-facing (it's the repo's face on GitHub), and Will writes its prose. Agents update the landscape table's marks and add entries for newly released or newly supported models, and nothing else there. Put explanations, caveats, and status notes in `docs/`.
+  - Keep `docs/model_registry.json` current (every notable model; fields in `docs/model_release_registry.md`), then run `python -m scripts.update_landscape` to rewrite the README "Model landscape" table from it. Rerun that after archiving a model's first response, which makes it bold.
+- The README is public-facing (it's the repo's face on GitHub), and Will writes its prose. Agents update the landscape table (through the registry, never by hand) and nothing else there unless Will asks. Put explanations, caveats, and status notes in `docs/`.
 
 ## Puzzle focus
 - Puzzles are meant to be specific to LLM ontology and contemporary model behavior, not restating classic philosophical puzzles.

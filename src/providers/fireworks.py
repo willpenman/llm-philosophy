@@ -635,16 +635,16 @@ class FireworksAdapter(ProviderAdapter):
     def finish_reason(self, payload: dict[str, Any]) -> str | None:
         return openai.ADAPTER.finish_reason(payload) if "output" in payload else super().finish_reason(payload)
 
-    def thinking_text(self, payload: dict[str, Any]) -> str:
+    def thinking_blocks(self, payload: dict[str, Any]) -> list[str]:
         reasoning = extract_reasoning_content(payload)
         if reasoning:
-            return reasoning
+            return [reasoning]
         # Qwen puts its reasoning in the content, ended by </think>
         for choice in payload.get("choices") or []:
             before, tag, _ = (choice["message"].get("content") or "").partition("</think>")
             if tag:
-                return before.removeprefix("<think>")
-        return ""
+                return [before.removeprefix("<think>")]
+        return []
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return extract_usage_breakdown(payload)

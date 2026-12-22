@@ -69,3 +69,7 @@
 - grok-4-1-fast-reasoning: input $0.20 / output $0.50 per million tokens.
 - grok-3: input $3.00 / output $15.00 per million tokens.
 - grok-2-vision-1212: input $2.00 / output $10.00 per million tokens.
+
+## Usage counts
+- `completion_tokens` leaves out reasoning; `completion_tokens_details.reasoning_tokens` is on top of it (prompt + completion +
+  reasoning = `total_tokens`, all five archived Grok 4.1 Fast records with usage). Cost math before 2026-12-22 undercounted it.

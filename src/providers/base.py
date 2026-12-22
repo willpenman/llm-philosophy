@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import http.client
 import json
 from pathlib import Path
+import re
 import socket
 from typing import Any, Callable, NoReturn
 import urllib.request
@@ -79,7 +80,17 @@ class Thinking:
     #: "raw": the model's own reasoning. "summary": the maker's summary of it. "hidden": the model reasoned but no
     #: text came back. "none": it didn't reason (or, for a base model, any reasoning is part of the answer).
     form: str
-    text: str = ""
+    #: In order. "" is a stretch of reasoning the maker returned without any text.
+    blocks: tuple[str, ...] = ()
+
+
+# A summary heading: "**Weighing the metaphor**" and a blank line. Some hosts run it onto the previous sentence.
+SUMMARY_HEADING = re.compile(r"(?:^|(?<=[\s.!?:;)\]\"'”’…]))(?=\*\*[^*\n]+\*\*[ \t]*\n\n)")
+
+
+def split_summary(text: str) -> list[str]:
+    """OpenAI and Google summarize reasoning in titled sections; one block per section."""
+    return [section.strip() for section in SUMMARY_HEADING.split(text) if section.strip()]
 
 
 def text_from_blocks(blocks: Any) -> str:
@@ -229,12 +240,12 @@ class ProviderAdapter:
     def output_text(self, payload: dict[str, Any]) -> str:
         raise NotImplementedError
 
-    def thinking_text(self, payload: dict[str, Any]) -> str:
-        """Readable reasoning in the payload; "" if there is none."""
-        return ""
+    def thinking_blocks(self, payload: dict[str, Any]) -> list[str]:
+        """Reasoning in the payload, in order, with "" for a block that came back without text."""
+        return []
 
     def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
-        """Whether `thinking_text` is the maker's summary rather than the model's own reasoning."""
+        """Whether `thinking_blocks` are the maker's summary rather than the model's own reasoning."""
         return False
 
     def reasoned(self, payload: dict[str, Any]) -> bool:
@@ -243,10 +254,10 @@ class ProviderAdapter:
         return usage is not None and bool(usage.reasoning_tokens)
 
     def thinking(self, payload: dict[str, Any]) -> Thinking:
-        text = self.thinking_text(payload).strip()
-        if text:
-            return Thinking("summary" if self.thinking_is_summary(payload) else "raw", text)
-        return Thinking("hidden" if self.reasoned(payload) else "none")
+        blocks = tuple(block.strip() for block in self.thinking_blocks(payload))
+        if any(blocks):
+            return Thinking("summary" if self.thinking_is_summary(payload) else "raw", blocks)
+        return Thinking("hidden" if self.reasoned(payload) else "none", blocks)
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:
         return None

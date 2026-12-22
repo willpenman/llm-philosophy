@@ -603,8 +603,8 @@ class AnthropicAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
-    def thinking_text(self, payload: dict[str, Any]) -> str:
-        return extract_thinking_text(payload)
+    def thinking_blocks(self, payload: dict[str, Any]) -> list[str]:
+        return _extract_thinking_blocks(payload)
 
     def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
         return True  # every archived Claude that thinks is Claude 4 or later, which returns summaries

@@ -31,7 +31,8 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   `print_puzzle_input`, `print_response`, `run_baselines`, `generate_comparison`, `export_viewer`).
 - `responses/` — the archive (append-only JSONL), partitioned by provider/model.
 - `baselines/`, `analysis/` — the embedding-map side project (see below).
-- `docs/` — this spec, `viewer_export.md` (the format the viewer site reads), `model_release_registry.md`, and provider notes/doc snapshots in `docs/providers/`.
+- `docs/` — this spec, `viewer_export.md` (the format the viewer site reads), `model_registry.json` (every notable model; explained in
+  `model_release_registry.md`), and provider notes/doc snapshots in `docs/providers/`.
 - `tests/` — local tests by default; paid live tests opt-in per provider.
 - `tmp/` (gitignored) — SSE debug dumps and scratch output.
 
@@ -147,8 +148,9 @@ version for models that don't have that version yet.
    accepted, and max + 1 should be rejected; if the API accepts it anyway, move the model to the
    "accepts" list (OpenAI doesn't enforce its documented max). Same for reasoning effort values.
    Live results win over docs; record surprises in the provider doc.
-4. Update `docs/providers/<provider>.md` (parameter support) and `docs/model_release_registry.md`.
-5. Bold the model in the README "Model landscape" table.
+4. Update `docs/providers/<provider>.md` (parameter support) and the model's line in
+   `docs/model_registry.json`.
+5. After archiving (step 6), run `python -m scripts.update_landscape` to rewrite the README table.
 6. Archive: `python -m scripts.catch_up --model <id>` (add `--skip-baselines` if short on time).
 
 ## Model availability
@@ -159,8 +161,8 @@ version for models that don't have that version yet.
   `--model RETIRING` and the "Retiring" section of `list_models`. Archive those first.
 - When a model stops answering, add `(storage_provider, model)` to `UNREACHABLE_MODELS` in
   `src/models.py` with the date and the error seen. Its metadata stays (the archive still reads it),
-  `ALL`/`RETIRING` skip it, and its live tests skip automatically. In the README table, strike it
-  through (keep bold if we have responses: `<strong><del>…</del></strong>`).
+  `ALL`/`RETIRING` skip it, and its live tests skip automatically. Update its `status` in
+  `docs/model_registry.json` and run `python -m scripts.update_landscape`.
 - Long runs: every adapter waits up to 2 hours between bytes (`READ_TIMEOUT_S` in `src/providers/base.py`; the Gemini SDK
   has no limit), with no cap on total time. TCP keepalive ends a dead connection in about 5 minutes. Our longest run so far
   took 113 minutes (Kimi K3).
@@ -168,7 +170,7 @@ version for models that don't have that version yet.
 - A model past its `shutdown_date` counts as unreachable automatically (`ModelSpec.unreachable`): a host may keep
   answering under the retired id with another model (OpenRouter reports the slug, not the upstream model).
 - The README chart strikes a model only when nothing we could use still serves it (maker API, OpenRouter incl.
-  Azure/Bedrock/Vertex, Fireworks). The registry's `available` column says which route works.
+  Azure/Bedrock/Vertex, Fireworks). The registry's `availability` field says which route works.
 - Check reachability with `python -m scripts.probe_models` (tiny real request per model; nothing stored).
   It reports models that answered but are listed unreachable, ids that are gone or redirected, and errors
   that don't settle it (billing, quota).

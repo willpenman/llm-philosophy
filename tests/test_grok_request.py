@@ -125,5 +125,5 @@ def test_calculate_cost_breakdown_uses_grok_rates() -> None:
     assert breakdown is not None
     assert breakdown.input_cost == pytest.approx(0.000002)
     assert breakdown.reasoning_cost == pytest.approx(0.0000025)
-    assert breakdown.output_cost == pytest.approx(0.0000125)
-    assert breakdown.total_cost == pytest.approx(0.000017)
+    assert breakdown.output_cost == pytest.approx(0.000015)  # reasoning is billed on top of completion_tokens
+    assert breakdown.total_cost == pytest.approx(0.0000195)

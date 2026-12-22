@@ -31,6 +31,7 @@ from src.providers.base import (
     SendResult,
     chat_messages_input_text,
     raise_with_partial,
+    split_summary,
 )
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -655,8 +656,11 @@ class OpenRouterAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
-    def thinking_text(self, payload: dict[str, Any]) -> str:
-        return payload["choices"][0]["message"].get("reasoning") or ""
+    def thinking_blocks(self, payload: dict[str, Any]) -> list[str]:
+        reasoning = payload["choices"][0]["message"].get("reasoning") or ""
+        if self.thinking_is_summary(payload):
+            return split_summary(reasoning)
+        return [reasoning] if reasoning else []
 
     def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
         # Google's thought summaries arrive typed as reasoning.text, so the format says whose they are

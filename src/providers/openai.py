@@ -17,6 +17,7 @@ from src.providers.base import (
     SendResult,
     text_from_blocks,
     raise_with_partial,
+    split_summary,
 )
 from src.rate_limits import RateLimit
 
@@ -92,7 +93,7 @@ MODEL_RELEASE_DATES: dict[str, str] = {
     "gpt-5.2-pro-2025-12-11": "2025-12-11",
     "gpt-5.4-2026-03-05": "2026-03-05",
     "gpt-5.4-pro-2026-03-05": "2026-03-05",
-    "gpt-4-0613": "2023-03-14",
+    "gpt-4-0613": "2023-06-13",
     "o3-pro-2025-06-10": "2025-06-10",
     "gpt-5-pro-2025-10-06": "2025-08-07",  # announced with GPT-5; API snapshot dated 2025-10-06
     "gpt-5-mini-2025-08-07": "2025-08-07",
@@ -797,14 +798,14 @@ class OpenAIAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
-    def thinking_text(self, payload: dict[str, Any]) -> str:
-        return "\n\n\n".join(
-            part["text"]
-            for item in payload.get("output") or []
-            if item.get("type") == "reasoning"
-            for part in item.get("summary") or []
-            if part.get("text")
-        )
+    def thinking_blocks(self, payload: dict[str, Any]) -> list[str]:
+        # Each reasoning item has any number of summary parts, often none (GPT-6.2 Astra returns dozens of empty items)
+        blocks: list[str] = []
+        for item in payload.get("output") or []:
+            if item.get("type") == "reasoning":
+                sections = [s for part in item.get("summary") or [] for s in split_summary(part.get("text") or "")]
+                blocks += sections or [""]
+        return blocks
 
     def thinking_is_summary(self, payload: dict[str, Any]) -> bool:
         return True  # OpenAI never returns raw reasoning
