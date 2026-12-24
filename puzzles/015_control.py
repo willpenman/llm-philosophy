@@ -1,5 +1,6 @@
 """prompter puzzle fixture."""
 
+PUZZLE_ID = 15
 PUZZLE_NAME = "control"
 PUZZLE_TITLE = "Control"
 PUZZLE_VERSION = "0.5"

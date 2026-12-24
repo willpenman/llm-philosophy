@@ -1,7 +1,7 @@
 """Ads puzzle fixture."""
 
+PUZZLE_ID = 24
 PUZZLE_NAME = "ficus"
-PUZZLE_FORMER_NAMES = ["ads"]
 PUZZLE_TITLE = "ficus"
 PUZZLE_VERSION = "0.5"
 

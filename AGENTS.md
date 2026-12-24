@@ -17,7 +17,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 
 ## Puzzle focus
 - Puzzles are meant to be specific to LLM ontology and contemporary model behavior, not restating classic philosophical puzzles.
-- Adding one is a file in `puzzles/` plus `python -m scripts.run_puzzle <name> --model RETIRING`, then `--model ALL --resume`. See `docs/spec.md`.
+- Adding one is a file in `puzzles/` (`<id>_<name>.py`, next free id; ids are permanent and never reused) plus `python -m scripts.run_puzzle <name> --model RETIRING`, then `--model ALL --resume`. See `docs/spec.md`.
 
 ## Testing guidance
 - Prefer minimal, local tests that validate core invariants and avoid external dependencies.

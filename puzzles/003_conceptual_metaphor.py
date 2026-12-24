@@ -1,5 +1,6 @@
 """Conceptual Metaphor puzzle fixture."""
 
+PUZZLE_ID = 3
 PUZZLE_NAME = "conceptual_metaphor"
 PUZZLE_TITLE = "Conceptual Metaphor"
 PUZZLE_VERSION = "0.6"

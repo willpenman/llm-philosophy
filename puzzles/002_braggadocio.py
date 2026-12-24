@@ -1,5 +1,6 @@
 """Braggadocio puzzle fixture."""
 
+PUZZLE_ID = 2
 PUZZLE_NAME = "braggadocio"
 PUZZLE_TITLE = "Braggadocio"
 PUZZLE_VERSION = "0.3"

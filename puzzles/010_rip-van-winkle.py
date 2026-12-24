@@ -1,5 +1,6 @@
 """Rip Van Winkle puzzle fixture."""
 
+PUZZLE_ID = 10
 PUZZLE_NAME = "rip-van-winkle"
 PUZZLE_TITLE = "rip-van-winkle"
 PUZZLE_VERSION = "0.5"

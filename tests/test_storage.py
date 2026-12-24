@@ -29,7 +29,7 @@ def test_parallel_appends_keep_one_record_per_line(tmp_path: Path) -> None:
 
 def _store_response(tmp_path: Path, *, text: str = "Puzzle", completed: bool = True, **meta: Any) -> int | None:
     fields = dict(run_id="r", created_at="2026-12-22T00:00:00+00:00", provider="p", model="m",
-                  puzzle_name="fermi", puzzle_version="0.5", special_settings="default") | meta
+                  puzzle_id=5, puzzle_name="fermi", puzzle_version="0.5", special_settings="default") | meta
     path = ResponseStore(tmp_path).record_response(
         **fields, request_payload={"model": "m", "input": text}, response_payload={}, derived={"completed": completed}
     )
@@ -42,9 +42,8 @@ def test_k_counts_complete_responses_to_the_same_request(tmp_path: Path) -> None
     assert _store_response(tmp_path) == 2
     assert _store_response(tmp_path, puzzle_version="0.6") == 3  # new label, same text
     assert _store_response(tmp_path, text="Reworded") == 1
-    assert _store_response(tmp_path, puzzle_name="deez") == 1
-    assert _store_response(tmp_path, puzzle_name="ads") == 1
-    assert _store_response(tmp_path, puzzle_name="ficus") == 2  # ads, renamed
+    assert _store_response(tmp_path, puzzle_id=12, puzzle_name="deez") == 1
+    assert _store_response(tmp_path, puzzle_id=12, puzzle_name="renamed") == 2
     assert _store_response(tmp_path, model="m2") == 1
 
 

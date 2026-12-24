@@ -3,7 +3,7 @@
 `python -m scripts.export_viewer [--out DIR]` turns `responses/` into the files the viewer site is built from. It reads
 only this repo and makes no API calls. The code is `src/viewer_export.py`; each provider's adapter reads its own payloads.
 
-- `index.json`: `source` (archive commit, export time), `puzzles` (current text, version, domain, and tags; not the notes), `models` (every
+- `index.json`: `source` (archive commit, export time), `puzzles` (id, current name, text, version, domain, and tags; not the notes), `models` (every
   model in the registry, with or without responses), and `responses` (every run, without the prompt, thinking, and answer texts).
 - `responses/<run_id>.json`: one run in full.
 - `baselines.json`: `prompts` and every baseline answer (`run_id`, `prompt`, `model`, `status`, `answer`), which the
@@ -26,7 +26,7 @@ Each entry is its line in `docs/model_registry.json` (fields in `docs/model_rele
 `unreachable_at` lists each place we looked, with the date and result.
 
 ## Response fields
-- `puzzle`: `name` and `title` are the puzzle's current ones, even if it was renamed after the run; `version` is the one that ran.
+- `puzzle`: `id` never changes, so group and address puzzles by it. `name` and `title` are the puzzle's current ones, even if it was renamed after the run; `version` is the one that ran.
 - `condition_id`, `k`, `k_total`: runs with the same model, puzzle, and request share a `condition_id`; `k` numbers them
   and `k_total` counts them. A cut-off run has `k: null` and isn't counted.
 - `model`: `open_weights`; `kind` is `chat` or `base`. A base model's answer is a raw continuation, which can include

@@ -95,8 +95,9 @@ def get_missing_puzzles(spec: ModelSpec, puzzle_names: list[str]) -> list[tuple[
     """(puzzle_name, version) pairs with no response at the puzzle's current version."""
     missing = []
     for name in puzzle_names:
-        version = load_puzzle(name).version
-        if (spec.provider, spec.model) not in find_existing_responses(name, version, RESPONSES_DIR):
+        puzzle = load_puzzle(name)
+        version = puzzle.version
+        if (spec.provider, spec.model) not in find_existing_responses(puzzle.id, version, RESPONSES_DIR):
             missing.append((name, version or "unknown"))
     return missing
 

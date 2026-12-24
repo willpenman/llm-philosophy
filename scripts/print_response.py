@@ -24,19 +24,19 @@ def main() -> None:
         description="Print a stored response for a given model and puzzle."
     )
     parser.add_argument("model", help="Model name (e.g., o3-2025-04-16)")
-    parser.add_argument("puzzle", help="Puzzle name (filename without .py)")
+    parser.add_argument("puzzle", help="Puzzle name or id (panopticon, 1, or 001_panopticon)")
     args = parser.parse_args()
 
     responses_dir = ROOT / "responses"
-    record = find_response(responses_dir, args.model, args.puzzle)
+    puzzle = load_puzzle(args.puzzle)
+    record = find_response(responses_dir, args.model, puzzle.id)
 
     if record is None:
-        print(f"No response found for model '{args.model}' and puzzle '{args.puzzle}'")
+        print(f"No response found for model '{args.model}' and puzzle '{puzzle.name}'")
         return
 
     provider = record["provider"]
     model = record["model"]
-    puzzle_name = record["puzzle_name"]
     puzzle_version = record.get("puzzle_version")
     created_at = record["created_at"]
     special_settings = normalize_special_settings(record.get("special_settings"))
@@ -48,8 +48,7 @@ def main() -> None:
     input_text = f"System\n{system_text}\n\nUser\n{user_text}"
     output_text = extract_output_text(provider, response_payload, api)
 
-    puzzle = load_puzzle(puzzle_name)
-    display_name = puzzle.title or puzzle_name
+    display_name = puzzle.title or puzzle.name
     model_display, provider_display = display_names(provider, model, api)
     settings_display = (
         ""

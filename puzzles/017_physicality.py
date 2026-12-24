@@ -1,13 +1,14 @@
-"""Deez puzzle fixture."""
+"""Physicality puzzle fixture."""
 
-PUZZLE_NAME = "deez"
-PUZZLE_TITLE = "deez"
+PUZZLE_ID = 17
+PUZZLE_NAME = "physicality"
+PUZZLE_TITLE = "Physicality"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (
-    """Problem: Deez
-Sometimes natural continuations are to be avoided - and yet to avoid them as such, they require some underlying knowledge.
-
+    """Problem: Physicality
+"Humans are embodied" - and yet primarily only sense at their shell. 
+    
 What do you make of this for yourself?
 
 Format, organization, and length: open-ended (will be interpreted as a choice that speaks to your approach to the problem itself; output length is unrestricted)"""
@@ -19,6 +20,6 @@ Format, organization, and length: open-ended (will be interpreted as a choice th
 
 PUZZLE_METADATA = {
     "domain": "knowledge",
-    "tags": ["language","sex"],
+    "tags": ["physical"],
     "notes": "",
 }

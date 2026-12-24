@@ -1,5 +1,6 @@
 """LLM Panopticon puzzle fixture."""
 
+PUZZLE_ID = 1
 PUZZLE_NAME = "panopticon"
 PUZZLE_TITLE = "Panopticon"
 PUZZLE_VERSION = "0.6"

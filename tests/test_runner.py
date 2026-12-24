@@ -34,7 +34,7 @@ def test_dry_run_records_request_only(tmp_path: Path, model: str, provider_dir: 
     record = json.loads(result.request_path.read_text().splitlines()[-1])
     assert record["provider"] == provider_dir
     assert record["model"] == model_dir
-    assert record["puzzle_name"] == "fermi"
+    assert (record["puzzle_id"], record["puzzle_name"]) == (5, "fermi")
     assert record["special_settings"] == "default"
     assert not (tmp_path / provider_dir / model_dir / "responses.jsonl").exists()
 
@@ -95,11 +95,11 @@ def test_cut_off_response_is_stored_as_incomplete_and_rerun(tmp_path: Path, monk
     record = json.loads((tmp_path / "anthropic" / "claude-fable-5" / "responses.jsonl").read_text())
     assert record["response"] == partial
     assert record["derived"]["completed"] is False
-    assert find_existing_responses("fermi", None, tmp_path) == set()  # --resume runs it again
+    assert find_existing_responses(5, None, tmp_path) == set()  # --resume runs it again
 
     monkeypatch.setattr(anthropic, "send_messages_request", lambda request, **kwargs: _anthropic_reply("claude-fable-5"))
     run_puzzle(puzzle_name="fermi", model="claude-fable-5", responses_dir=tmp_path, api_key="test", quiet=True)
-    assert find_existing_responses("fermi", None, tmp_path) == {("anthropic", "claude-fable-5")}
+    assert find_existing_responses(5, None, tmp_path) == {("anthropic", "claude-fable-5")}
 
 
 @pytest.mark.parametrize(

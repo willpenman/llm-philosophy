@@ -24,7 +24,7 @@ PROVIDERS = sorted(ADAPTERS)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("name", help="Puzzle name (filename without .py)")
+    parser.add_argument("name", help="Puzzle name or id (panopticon, 1, or 001_panopticon)")
     parser.add_argument(
         "--model",
         nargs="+",
@@ -71,8 +71,7 @@ def main() -> None:
             print("No models match the specified filters.")
             return
         run_batch(
-            puzzle_name=args.name,
-            puzzle_version=load_puzzle(args.name).version,
+            puzzle=load_puzzle(args.name),
             specs=specs,
             mode=ExecutionMode(args.mode),
             responses_dir=ROOT / "responses",

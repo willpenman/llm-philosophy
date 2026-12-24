@@ -19,7 +19,7 @@ from src.costs import TokenBreakdown, compute_cost_breakdown
 from src.model_registry import load_registry
 from src.models import ModelSpec, adapter_for, adapter_for_record, all_models, served_by_api
 from src.providers.base import ProviderAdapter
-from src.puzzles import current_name, load_all_puzzles
+from src.puzzles import Puzzle, load_all_puzzles
 from src.storage import condition_key, is_complete_record
 
 SCHEMA_VERSION = 1
@@ -179,7 +179,7 @@ def _thinking_block(text: str) -> dict[str, Any]:
 
 
 def normalize(
-    record: dict[str, Any], *, puzzle_titles: dict[str, str], registry: dict[str, dict[str, Any]]
+    record: dict[str, Any], *, puzzles: dict[int, Puzzle], registry: dict[str, dict[str, Any]]
 ) -> dict[str, Any]:
     """One stored response record -> the viewer's format."""
     provider, model, payload = record["provider"], record["model"], record["response"]
@@ -196,7 +196,8 @@ def normalize(
         if started and ended
         else None
     )
-    puzzle_name = current_name(record["puzzle_name"])
+    puzzle = puzzles.get(record["puzzle_id"])  # None if its file is gone
+    puzzle_name = puzzle.name if puzzle else record["puzzle_name"]
     system, user = adapter.input_text(record["request"])
     thinking = adapter.thinking(payload)
     blocks = [_thinking_block(block) for block in thinking.blocks]
@@ -208,8 +209,9 @@ def normalize(
     return {
         "run_id": record["run_id"],
         "puzzle": {
+            "id": record["puzzle_id"],
             "name": puzzle_name,
-            "title": puzzle_titles.get(puzzle_name, puzzle_name),
+            "title": (puzzle.title if puzzle else None) or puzzle_name,
             "version": record["puzzle_version"],
         },
         "model": {
@@ -246,7 +248,7 @@ def normalize(
 def _index_entry(response: dict[str, Any]) -> dict[str, Any]:
     """A response without its long texts."""
     entry = {key: value for key, value in response.items() if key != "input"}
-    entry["puzzle"] = {key: response["puzzle"][key] for key in ("name", "version")}
+    entry["puzzle"] = {key: response["puzzle"][key] for key in ("id", "name", "version")}
     entry["model"] = response["model"]["id"]
     for part in ("thinking", "answer"):
         entry[part] = {key: value for key, value in response[part].items() if key not in ("text", "blocks")}
@@ -269,10 +271,10 @@ def _model_entry(row: dict[str, Any], spec: ModelSpec | None, response_count: in
 def export(responses_dir: Path, out_dir: Path, *, source: dict[str, Any]) -> dict[str, Any]:
     """Write index.json and responses/<run_id>.json under `out_dir`; returns the index."""
     puzzles = list(load_all_puzzles())
-    titles = {puzzle.name: puzzle.title or puzzle.name for puzzle in puzzles}
+    puzzles_by_id = {puzzle.id: puzzle for puzzle in puzzles}
     registry = {row["id"]: row for row in load_registry()}
     responses = [
-        normalize(json.loads(line), puzzle_titles=titles, registry=registry)
+        normalize(json.loads(line), puzzles=puzzles_by_id, registry=registry)
         for path in sorted(responses_dir.glob("*/*/responses.jsonl"))
         for line in path.read_text(encoding="utf-8").split("\n")
         if line.strip()
@@ -295,8 +297,9 @@ def export(responses_dir: Path, out_dir: Path, *, source: dict[str, Any]) -> dic
         "source": source,
         "puzzles": [
             {
+                "id": p.id,
                 "name": p.name,
-                "title": titles[p.name],
+                "title": p.title or p.name,
                 "version": p.version,
                 "text": p.text,
                 "domain": p.metadata.get("domain"),

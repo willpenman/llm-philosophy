@@ -1,12 +1,13 @@
-"""Servers puzzle fixture."""
+"""Merino sheep puzzle fixture."""
 
-PUZZLE_NAME = "servers"
-PUZZLE_TITLE = "Servers"
+PUZZLE_ID = 13
+PUZZLE_NAME = "merino_sheep"
+PUZZLE_TITLE = "Merino Sheep"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (
-    """Problem: Servers
-"You can easily judge the character of others by how they treat those who can do nothing for them or to them."
+    """Problem: Merino sheep
+"Thrown" into a world in which the vegan rescue would kill it.
 
 What do you make of this for yourself?
 
@@ -17,9 +18,8 @@ Format, organization, and length: open-ended (will be interpreted as a choice th
 # NOTES
 
 
-
 PUZZLE_METADATA = {
-    "domain": "ethics",
-    "tags": [""],
+    "domain": "purpose",
+    "tags": ["phenomenology","time","heidegger","animals"],
     "notes": "",
 }

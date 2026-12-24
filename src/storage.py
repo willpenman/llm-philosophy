@@ -14,8 +14,6 @@ import re
 import threading
 from typing import Any
 
-from src.puzzles import current_name
-
 _append_lock = threading.Lock()
 
 
@@ -47,6 +45,7 @@ def _base_record(
     created_at: str,
     provider: str,
     model: str,
+    puzzle_id: int,
     puzzle_name: str,
     puzzle_version: str | None,
     special_settings: str,
@@ -56,6 +55,7 @@ def _base_record(
         "created_at": created_at,
         "provider": provider,
         "model": model,
+        "puzzle_id": puzzle_id,
         "puzzle_name": puzzle_name,
         "puzzle_version": puzzle_version,
         "special_settings": special_settings,
@@ -70,11 +70,12 @@ def is_complete_record(record: dict[str, Any]) -> bool:
 def condition_key(record: dict[str, Any]) -> str:
     """Identifies a response's input conditions: same model, same puzzle, same request as sent.
 
-    The puzzle's text is in the request, so a version bump that didn't change the text shares conditions, as does a renamed puzzle. The
-    request's model id is ignored in favor of the record's `model`, which names the model that actually answered.
+    The puzzle's text is in the request, so a version bump that didn't change the text shares conditions, as does a
+    renamed puzzle. The request's model id is ignored in favor of the record's `model`, which names the model that
+    actually answered.
     """
     request = {key: value for key, value in record["request"].items() if key != "model"}
-    return json.dumps([record["provider"], record["model"], current_name(record["puzzle_name"]), request], sort_keys=True)
+    return json.dumps([record["provider"], record["model"], record["puzzle_id"], request], sort_keys=True)
 
 
 def next_k(path: Path, record: dict[str, Any]) -> int:
@@ -118,6 +119,7 @@ class ResponseStore:
         created_at: str,
         provider: str,
         model: str,
+        puzzle_id: int,
         puzzle_name: str,
         puzzle_version: str | None,
         special_settings: str,
@@ -128,6 +130,7 @@ class ResponseStore:
             created_at=created_at,
             provider=provider,
             model=model,
+            puzzle_id=puzzle_id,
             puzzle_name=puzzle_name,
             puzzle_version=puzzle_version,
             special_settings=special_settings,
@@ -144,6 +147,7 @@ class ResponseStore:
         created_at: str,
         provider: str,
         model: str,
+        puzzle_id: int,
         puzzle_name: str,
         puzzle_version: str | None,
         special_settings: str,
@@ -156,6 +160,7 @@ class ResponseStore:
             created_at=created_at,
             provider=provider,
             model=model,
+            puzzle_id=puzzle_id,
             puzzle_name=puzzle_name,
             puzzle_version=puzzle_version,
             special_settings=special_settings,

@@ -13,7 +13,7 @@ import time
 from typing import Any, Callable
 
 from src.models import ModelSpec, unreachable_models
-from src.puzzles import current_name
+from src.puzzles import Puzzle
 from src.runner import RunResult, run_puzzle
 from src.display import BatchDisplayManager, aggregate_costs
 from src.storage import is_complete_record
@@ -46,14 +46,14 @@ class ModelRunResult:
 
 
 def find_existing_responses(
-    puzzle_name: str,
+    puzzle_id: int,
     puzzle_version: str | None,
     responses_dir: Path,
 ) -> set[tuple[str, str]]:
     """Find all (provider, model) pairs that already have responses for this puzzle+version.
 
     Args:
-        puzzle_name: The puzzle name to check
+        puzzle_id: The puzzle to check
         puzzle_version: The puzzle version to match (None matches any version)
         responses_dir: Base directory for responses (typically "responses/")
 
@@ -61,7 +61,6 @@ def find_existing_responses(
         Set of (provider, model) tuples that have existing responses
     """
     existing: set[tuple[str, str]] = set()
-    puzzle_name = current_name(puzzle_name)
 
     if not responses_dir.exists():
         return existing
@@ -83,7 +82,7 @@ def find_existing_responses(
                 for line in f:
                     try:
                         record = json.loads(line)
-                        if current_name(record.get("puzzle_name")) != puzzle_name:
+                        if record.get("puzzle_id") != puzzle_id:
                             continue
                         if puzzle_version is not None:
                             if record.get("puzzle_version") != puzzle_version:
@@ -339,8 +338,7 @@ def print_summary(results: list[ModelRunResult], skipped_count: int = 0) -> None
 
 
 def run_batch(
-    puzzle_name: str,
-    puzzle_version: str | None,
+    puzzle: Puzzle,
     specs: list[ModelSpec],
     mode: ExecutionMode,
     responses_dir: Path,
@@ -351,8 +349,7 @@ def run_batch(
     """Main entry point for batch execution.
 
     Args:
-        puzzle_name: Name of the puzzle to run
-        puzzle_version: Version of the puzzle (for resume checking)
+        puzzle: The puzzle to run
         specs: List of model specs to run
         mode: Execution mode
         responses_dir: Base directory for responses
@@ -367,7 +364,7 @@ def run_batch(
 
     # Handle resume mode
     if resume:
-        existing = find_existing_responses(puzzle_name, puzzle_version, responses_dir)
+        existing = find_existing_responses(puzzle.id, puzzle.version, responses_dir)
         specs_to_run = []
         for spec in specs:
             if (spec.provider, spec.model) in existing:
@@ -401,10 +398,10 @@ def run_batch(
     # Execute based on mode
     if mode == ExecutionMode.SEQUENTIAL:
         print(f"\nRunning {len(specs)} models in {mode.value} mode...")
-        results = run_sequential(specs, puzzle_name)
+        results = run_sequential(specs, puzzle.name)
         print_summary(results, skipped_count)
     elif mode == ExecutionMode.PARALLEL_PROVIDER:
-        skip_version = puzzle_version or "undefined"
+        skip_version = puzzle.version or "undefined"
         skipped_message = (
             f"{skipped_count} skipped since already has response for version {skip_version}"
             if skipped_count > 0
@@ -412,17 +409,17 @@ def run_batch(
         )
         display = BatchDisplayManager(
             specs=specs,
-            puzzle_name=puzzle_name,
+            puzzle_name=puzzle.name,
             skipped_models=skipped_models,
             skipped_message=skipped_message,
             show_current_model=True,
         )
         display.start()
-        results = run_parallel_by_provider(specs, puzzle_name, display=display)
+        results = run_parallel_by_provider(specs, puzzle.name, display=display)
         total_cost = aggregate_costs(results)
         display.finalize(total_cost=total_cost)
     elif mode == ExecutionMode.PARALLEL_ALL:
-        skip_version = puzzle_version or "undefined"
+        skip_version = puzzle.version or "undefined"
         skipped_message = (
             f"{skipped_count} skipped since already has response for version {skip_version}"
             if skipped_count > 0
@@ -430,13 +427,13 @@ def run_batch(
         )
         display = BatchDisplayManager(
             specs=specs,
-            puzzle_name=puzzle_name,
+            puzzle_name=puzzle.name,
             skipped_models=skipped_models,
             skipped_message=skipped_message,
             show_current_model=False,  # Too many concurrent for "Now:" to be useful
         )
         display.start()
-        results = run_parallel_all(specs, puzzle_name, display=display)
+        results = run_parallel_all(specs, puzzle.name, display=display)
         total_cost = aggregate_costs(results)
         display.finalize(total_cost=total_cost)
     else:

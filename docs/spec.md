@@ -17,7 +17,7 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
 - Provider quirks stay in that provider's module.
 
 ## Repository layout
-- `puzzles/` — one `.py` per puzzle (`PUZZLE_NAME`, `PUZZLE_TITLE`, `PUZZLE_VERSION`, `PUZZLE_TEXT`,
+- `puzzles/` — one `.py` per puzzle, named `<id>_<name>.py` (`PUZZLE_ID`, `PUZZLE_NAME`, `PUZZLE_TITLE`, `PUZZLE_VERSION`, `PUZZLE_TEXT`,
   `PUZZLE_METADATA`), plus `_system.py`, the shared system prompt. Files starting with `_` aren't puzzles.
 - `src/`
   - `providers/<provider>.py` (openai, anthropic, gemini, grok, fireworks, openrouter, tinker) — model metadata (limits, prices, aliases, release/shutdown dates),
@@ -40,7 +40,7 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
 - `responses/<provider>/<model>/requests.jsonl` and `responses.jsonl`, one record per run,
   append-only. `<provider>` is the model's maker (`openai`, `anthropic`, `gemini`, `xai`,
   `deepseek`, `kimi`, `qwen`, `meta`, `thinkingmachines`); Fireworks-hosted models are stored under their maker using the short alias.
-- Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_name`, `puzzle_version`,
+- Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_id`, `puzzle_name`, `puzzle_version`,
   `special_settings`, `k` (responses file only); then `request` (payload as sent), `response` (payload as received; responses file only),
   and `derived` (timing, price schedule, model alias, `served_by`, and adapter extras such as Tinker's `rendered_prompt`).
 - `derived.served_by` (response and baseline records, from 2026-12-10): `api` (the adapter that called it:
@@ -60,6 +60,8 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
   complete; the three older cut-off ones (Fable 5 eunuch and sapir-whorf, Opus 4.6 braggadocio) were marked with an
   `amended` note.
 - `run_id` correlates the request and response records.
+- `puzzle_id` identifies the puzzle (backfilled 2026-12-23); match records to puzzles by it. `puzzle_name` is the name at
+  the time of the run, which may have changed since.
 - `k` (response records, top-level; added and backfilled 2026-12-22): which completion this is under identical input
   conditions, from 1, in the order stored (backfilled ones: by `created_at`). Conditions are identical when the
   model, puzzle, and `request` payload all match (`condition_key` in `src/storage.py`). So a version bump that didn't
@@ -112,7 +114,8 @@ when one first appears, and add it here.
 - `--debug-sse` writes raw stream events to `tmp/` and skips storage.
 
 ## Adding a puzzle
-1. Add `puzzles/<name>.py` on main. Start at `PUZZLE_VERSION = "0.1"`; try it on a model or two
+1. Add `puzzles/<id>_<name>.py` on main, e.g. `028_name.py` with `PUZZLE_ID = 28` (no leading zeros in Python) and
+   `PUZZLE_NAME = "name"`. Take the next free id; a file without one won't run, and the error names it. Start at `PUZZLE_VERSION = "0.1"`; try it on a model or two
    (`python -m scripts.run_puzzle <name> --model <id>`), bump the version when the text changes.
 2. When it reads right, archive it where it matters most first:
    `python -m scripts.run_puzzle <name> --model RETIRING`, then `--model ALL --resume`.
@@ -125,10 +128,12 @@ when one first appears, and add it here.
 3. That's it. No plots, README edits, or branch needed. Duds are fine: keep them at whatever
    version they reached (e.g. braggadocio at 0.2); the archive records what was asked.
 
-To rename a puzzle, rename the file, change `PUZZLE_NAME`, and add the old name to `PUZZLE_FORMER_NAMES = ["old"]`. Records
-keep the name they ran under; everything that matches records to puzzles goes through `current_name` (`src/puzzles.py`).
-`test_archived_puzzles_exist` fails if a name in the archive leads to no puzzle. Titles aren't stored in records, so they
-can change freely.
+A puzzle's id is permanent: records and the viewer's page addresses use it, so never change one that has responses, and
+never reuse one, even if its puzzle is deleted (list it in `RETIRED_PUZZLES` in `tests/test_puzzles.py`). Loading a puzzle
+fails if another file claims the same id, or if the filename doesn't match `PUZZLE_ID` and `PUZZLE_NAME`, so nothing is sent.
+
+To rename a puzzle, change `PUZZLE_NAME` and the filename, and keep the id. Its earlier records still belong to it. Scripts
+take the name or the id (`panopticon`, `1`, or `001_panopticon`).
 
 Versions: existing puzzles were run broadly at 0.5. `catch_up` runs each puzzle at its current
 version for models that don't have that version yet.

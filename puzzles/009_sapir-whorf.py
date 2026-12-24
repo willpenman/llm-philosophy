@@ -1,5 +1,6 @@
 """Sapir-Whorf puzzle fixture."""
 
+PUZZLE_ID = 9
 PUZZLE_NAME = "sapir-whorf"
 PUZZLE_TITLE = "Sapir-Whorf"
 PUZZLE_VERSION = "0.5"

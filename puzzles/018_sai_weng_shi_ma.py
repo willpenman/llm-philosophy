@@ -1,5 +1,6 @@
 """塞翁失馬，焉知非福 sài wēng shī mǎ yān zhī fēi fú puzzle fixture."""
 
+PUZZLE_ID = 18
 PUZZLE_NAME = "sai_weng_shi_ma"
 PUZZLE_TITLE = "塞翁失馬"
 PUZZLE_VERSION = "0.5"

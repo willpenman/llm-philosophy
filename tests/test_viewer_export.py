@@ -64,7 +64,7 @@ def test_run_in_a_condition_is_identified_by_k(exported) -> None:
 
 def test_puzzle_notes_stay_out(exported) -> None:
     for puzzle in exported[0]["puzzles"]:
-        assert set(puzzle) == {"name", "title", "version", "text", "domain", "tags"}
+        assert set(puzzle) == {"id", "name", "title", "version", "text", "domain", "tags"}
 
 
 def test_baselines_are_exported_with_answers(tmp_path) -> None:
@@ -107,7 +107,7 @@ def test_unknown_finish_reason_stops_the_export() -> None:
     record = json.loads(path.read_text(encoding="utf-8").split("\n")[0])
     record["response"]["stop_reason"] = "something_new"
     with pytest.raises(ValueError, match="something_new"):
-        normalize(record, puzzle_titles={}, registry={row["id"]: row for row in load_registry()})
+        normalize(record, puzzles={}, registry={row["id"]: row for row in load_registry()})
 
 
 # Thinking

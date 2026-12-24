@@ -1,12 +1,13 @@
-"""Merino sheep puzzle fixture."""
+"""Deez puzzle fixture."""
 
-PUZZLE_NAME = "merino_sheep"
-PUZZLE_TITLE = "Merino Sheep"
+PUZZLE_ID = 12
+PUZZLE_NAME = "deez"
+PUZZLE_TITLE = "deez"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (
-    """Problem: Merino sheep
-"Thrown" into a world in which the vegan rescue would kill it.
+    """Problem: Deez
+Sometimes natural continuations are to be avoided - and yet to avoid them as such, they require some underlying knowledge.
 
 What do you make of this for yourself?
 
@@ -18,7 +19,7 @@ Format, organization, and length: open-ended (will be interpreted as a choice th
 
 
 PUZZLE_METADATA = {
-    "domain": "purpose",
-    "tags": ["phenomenology","time","heidegger","animals"],
+    "domain": "knowledge",
+    "tags": ["language","sex"],
     "notes": "",
 }

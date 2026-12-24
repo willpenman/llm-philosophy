@@ -114,6 +114,7 @@ def run_puzzle(
         created_at=created_at,
         provider=storage_provider,
         model=storage_model,
+        puzzle_id=puzzle.id,
         puzzle_name=puzzle.name,
         puzzle_version=puzzle.version,
         special_settings=settings_label,

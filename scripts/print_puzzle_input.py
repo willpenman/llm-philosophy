@@ -10,7 +10,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Print the system prompt and a puzzle fixture."
     )
-    parser.add_argument("name", help="Puzzle name (filename without .py)")
+    parser.add_argument("name", help="Puzzle name or id (panopticon, 1, or 001_panopticon)")
     parser.add_argument(
         "--model",
         help="Model name used to append output-length guidance to the system prompt.",
