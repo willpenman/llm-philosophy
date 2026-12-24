@@ -34,7 +34,10 @@ release timing, availability, and references. The README's landscape table and t
   enough to call a model gone. `Hugging Face hosts` means every inference provider Hugging Face lists for the weights
   (`GET https://huggingface.co/api/models/<repo>?expand[]=inferenceProviderMapping`).
 - `chart_name`: its name in the README table; null keeps it out.
-- `source`, `notes`: reference URL for the release, and anything else worth knowing.
+- `source`: the release announcement, which the viewer links from the release date. Prefer a first-party one about that model: the
+  maker's post, or else its model card. That isn't always possible; then use the maker's changelog, and a third party only as
+  a last resort.
+- `notes`: anything else worth knowing.
 
 Whether we support a model, and whether it has responses, isn't stored here: that comes from the code and the archive.
 
