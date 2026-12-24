@@ -118,22 +118,20 @@ def run_and_save_baseline(
     return output_text, payload
 
 
-def has_baseline_response(provider: str, model: str, prompt_name: str) -> bool:
-    """Check if a baseline response already exists."""
-    responses_file = BASELINES_DIR / provider / model / "responses.jsonl"
-    if not responses_file.exists():
-        return False
-
-    with responses_file.open() as f:
-        for line in f:
-            try:
-                record = json.loads(line)
-                if record.get("prompt_name") == prompt_name and is_complete_record(record):
-                    return True
-            except json.JSONDecodeError:
-                continue
-
-    return False
+def completed_baselines() -> set[tuple[str, str, str]]:
+    """(provider, model, prompt name) of every complete baseline answer."""
+    done = set()
+    for path in BASELINES_DIR.glob("*/*/responses.jsonl"):
+        provider, model = path.parts[-3:-1]
+        with path.open(encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if is_complete_record(record):
+                    done.add((provider, model, record["prompt_name"]))
+    return done
 
 
 def _log(model: str, message: str) -> None:
@@ -171,6 +169,7 @@ def run_baselines(
     Like catch-up, all requests start at once and each model's rate limits pace them
     (src/rate_limits.py, via run_baseline); `sequential` sends one at a time.
     """
+    done = completed_baselines() if resume else set()
     tasks = []
     for model, storage_provider, runner_provider in targets:
         adapter = adapter_for(model, runner_provider)
@@ -178,7 +177,7 @@ def run_baselines(
         storage_provider = storage_provider or adapter.storage(model)[0]
         print(f"\nBaselines for {model} ({storage_provider})")
         for prompt in BASELINE_PROMPTS:
-            if resume and has_baseline_response(storage_provider, model, prompt.name):
+            if (storage_provider, model, prompt.name) in done:
                 print(f"  [skip] {prompt.name} (already exists)")
             elif dry_run:
                 print(f"  [dry-run] {prompt.name}")

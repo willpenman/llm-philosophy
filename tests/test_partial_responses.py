@@ -76,7 +76,7 @@ def test_mid_stream_failure_stores_what_arrived(
     assert adapter_for(model).output_text(record["response"]) == "Half an"
     assert record["derived"]["completed"] is False
     assert message in record["derived"]["error"]
-    assert find_existing_responses("fermi", None, tmp_path) == set()
+    assert find_existing_responses(5, None, tmp_path) == set()
 
 
 def test_failure_before_any_output_stores_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -95,7 +95,7 @@ def test_mid_stream_failure_stores_partial_baseline(tmp_path: Path, monkeypatch:
         run_baselines_script.run_and_save_baseline(prompt, "claude-opus-5-6", storage_provider="anthropic")
     record = json.loads((tmp_path / "anthropic" / "claude-opus-5-6" / "responses.jsonl").read_text())
     assert record["derived"]["completed"] is False
-    assert not run_baselines_script.has_baseline_response("anthropic", "claude-opus-5-6", prompt.name)
+    assert run_baselines_script.completed_baselines() == set()
 
 
 OPENAI_EVENTS = [

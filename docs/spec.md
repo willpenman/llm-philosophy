@@ -129,7 +129,8 @@ when one first appears, and add it here.
    version they reached (e.g. braggadocio at 0.2); the archive records what was asked.
 
 A puzzle's id is permanent: records and the viewer's page addresses use it, so never change one that has responses, and
-never reuse one, even if its puzzle is deleted (list it in `RETIRED_PUZZLES` in `tests/test_puzzles.py`). Loading a puzzle
+never reuse one. Don't delete a puzzle's file either, because its id would look free (if one must go, list its id in
+`RETIRED_PUZZLES` in `tests/test_puzzles.py`). Loading a puzzle
 fails if another file claims the same id, or if the filename doesn't match `PUZZLE_ID` and `PUZZLE_NAME`, so nothing is sent.
 
 To rename a puzzle, change `PUZZLE_NAME` and the filename, and keep the id. Its earlier records still belong to it. Scripts

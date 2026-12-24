@@ -45,59 +45,32 @@ class ModelRunResult:
     duration_seconds: float = 0.0
 
 
-def find_existing_responses(
-    puzzle_id: int,
-    puzzle_version: str | None,
-    responses_dir: Path,
-) -> set[tuple[str, str]]:
-    """Find all (provider, model) pairs that already have responses for this puzzle+version.
+def completed_runs(responses_dir: Path) -> set[tuple[str, str, int, str | None]]:
+    """(provider, model, puzzle id, puzzle version) of every complete response, from one pass over the archive.
 
-    Args:
-        puzzle_id: The puzzle to check
-        puzzle_version: The puzzle version to match (None matches any version)
-        responses_dir: Base directory for responses (typically "responses/")
-
-    Returns:
-        Set of (provider, model) tuples that have existing responses
+    Under a second, so callers with many questions should call this once instead of `find_existing_responses` for each.
     """
-    existing: set[tuple[str, str]] = set()
+    done = set()
+    for path in responses_dir.glob("*/*/responses.jsonl"):
+        provider, model = path.parts[-3:-1]
+        with path.open(encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if is_complete_record(record):
+                    done.add((provider, model, record["puzzle_id"], record["puzzle_version"]))
+    return done
 
-    if not responses_dir.exists():
-        return existing
 
-    # Iterate through all responses.jsonl files
-    for jsonl_path in responses_dir.rglob("responses.jsonl"):
-        # Extract provider and model from path: responses/{provider}/{model}/responses.jsonl
-        try:
-            rel_parts = jsonl_path.relative_to(responses_dir).parts
-        except ValueError:
-            continue
-        if len(rel_parts) < 3:
-            continue
-        provider, model = rel_parts[0], rel_parts[1]
-
-        # Scan the JSONL file for matching puzzle+version
-        try:
-            with jsonl_path.open("r", encoding="utf-8") as f:
-                for line in f:
-                    try:
-                        record = json.loads(line)
-                        if record.get("puzzle_id") != puzzle_id:
-                            continue
-                        if puzzle_version is not None:
-                            if record.get("puzzle_version") != puzzle_version:
-                                continue
-                        if not is_complete_record(record):
-                            continue
-                        # Found a match!
-                        existing.add((provider, model))
-                        break  # Only need one match per file
-                    except json.JSONDecodeError:
-                        continue
-        except OSError:
-            continue
-
-    return existing
+def find_existing_responses(puzzle_id: int, puzzle_version: str | None, responses_dir: Path) -> set[tuple[str, str]]:
+    """(provider, model) pairs with a complete response to this puzzle at this version (None: any version)."""
+    return {
+        (provider, model)
+        for provider, model, done_id, version in completed_runs(responses_dir)
+        if done_id == puzzle_id and puzzle_version in (None, version)
+    }
 
 
 def run_single_model(

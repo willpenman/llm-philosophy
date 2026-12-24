@@ -28,12 +28,12 @@ import threading
 import time
 
 from baselines.prompts import BASELINE_PROMPTS, BaselinePrompt
-from scripts.run_baselines import has_baseline_response, run_and_save_baseline
-from src.batch_runner import find_existing_responses
+from scripts.run_baselines import completed_baselines, run_and_save_baseline
+from src.batch_runner import completed_runs
 from src.costs import format_cost
 from src.env import load_dotenv
 from src.models import ModelSpec, adapter_for, select_models
-from src.puzzles import list_puzzle_names, load_puzzle
+from src.puzzles import Puzzle, load_all_puzzles
 from src.rate_limits import limiter_for_model, spend_limiter_for_model
 from src.runner import run_puzzle
 
@@ -91,29 +91,24 @@ def _pacing_note(spec: ModelSpec, requests: int) -> str:
     return ""
 
 
-def get_missing_puzzles(spec: ModelSpec, puzzle_names: list[str]) -> list[tuple[str, str]]:
-    """(puzzle_name, version) pairs with no response at the puzzle's current version."""
-    missing = []
-    for name in puzzle_names:
-        puzzle = load_puzzle(name)
-        version = puzzle.version
-        if (spec.provider, spec.model) not in find_existing_responses(puzzle.id, version, RESPONSES_DIR):
-            missing.append((name, version or "unknown"))
-    return missing
-
-
-def get_missing_baselines(spec: ModelSpec) -> list[BaselinePrompt]:
-    return [p for p in BASELINE_PROMPTS if not has_baseline_response(spec.provider, spec.model, p.name)]
-
-
-def make_plan(
-    spec: ModelSpec, puzzle_names: list[str], *, skip_puzzles: bool, skip_baselines: bool
-) -> Plan:
-    return Plan(
-        spec=spec,
-        puzzles=[] if skip_puzzles else get_missing_puzzles(spec, puzzle_names),
-        baselines=[] if skip_baselines else get_missing_baselines(spec),
-    )
+def make_plans(specs: list[ModelSpec], *, skip_puzzles: bool, skip_baselines: bool) -> list[Plan]:
+    """What each model is missing. Reads the archive once, however many models there are."""
+    puzzles: list[Puzzle] = [] if skip_puzzles else list(load_all_puzzles())
+    prompts = [] if skip_baselines else BASELINE_PROMPTS
+    runs = completed_runs(RESPONSES_DIR) if puzzles else set()
+    baselines = completed_baselines() if prompts else set()
+    return [
+        Plan(
+            spec=spec,
+            puzzles=[
+                (p.name, p.version or "unknown")
+                for p in puzzles
+                if (spec.provider, spec.model, p.id, p.version) not in runs
+            ],
+            baselines=[p for p in prompts if (spec.provider, spec.model, p.name) not in baselines],
+        )
+        for spec in specs
+    ]
 
 
 def run_puzzle_task(spec: ModelSpec, name: str, version: str) -> tuple[bool, float, str]:
@@ -171,11 +166,7 @@ def main() -> None:
         print(f"No matching models for {args.model}; see `python -m scripts.list_models`.")
         return
 
-    puzzle_names = list_puzzle_names()
-    plans = [
-        make_plan(spec, puzzle_names, skip_puzzles=args.skip_puzzles, skip_baselines=args.skip_baselines)
-        for spec in specs
-    ]
+    plans = make_plans(specs, skip_puzzles=args.skip_puzzles, skip_baselines=args.skip_baselines)
     work = [plan for plan in plans if plan.size]
 
     print(f"Catch-up plan ({len(work)} of {len(plans)} models have missing work):")
