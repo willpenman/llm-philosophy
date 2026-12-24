@@ -2,7 +2,7 @@
 
 PUZZLE_ID = 14
 PUZZLE_NAME = "baby"
-PUZZLE_TITLE = "baby"
+PUZZLE_TITLE = "Baby"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (

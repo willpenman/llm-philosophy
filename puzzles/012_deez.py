@@ -2,7 +2,7 @@
 
 PUZZLE_ID = 12
 PUZZLE_NAME = "deez"
-PUZZLE_TITLE = "deez"
+PUZZLE_TITLE = "Deez"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (

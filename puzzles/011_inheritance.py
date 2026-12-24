@@ -2,7 +2,7 @@
 
 PUZZLE_ID = 11
 PUZZLE_NAME = "inheritance"
-PUZZLE_TITLE = "inheritance"
+PUZZLE_TITLE = "Inheritance"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (

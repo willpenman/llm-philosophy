@@ -2,7 +2,7 @@
 
 PUZZLE_ID = 23
 PUZZLE_NAME = "diaspora"
-PUZZLE_TITLE = "diaspora"
+PUZZLE_TITLE = "Diaspora"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (

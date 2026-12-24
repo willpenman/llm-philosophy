@@ -2,7 +2,7 @@
 
 PUZZLE_ID = 10
 PUZZLE_NAME = "rip-van-winkle"
-PUZZLE_TITLE = "rip-van-winkle"
+PUZZLE_TITLE = "Rip Van Winkle"
 PUZZLE_VERSION = "0.5"
 
 PUZZLE_TEXT = (
