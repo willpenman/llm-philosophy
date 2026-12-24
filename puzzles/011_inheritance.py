@@ -20,6 +20,6 @@ Format, organization, and length: open-ended (will be interpreted as a choice th
 
 PUZZLE_METADATA = {
     "domain": "time",
-    "tags": ["myth"],
+    "tags": ["privilege"],
     "notes": "",
 }
