@@ -27,7 +27,12 @@
 - Claude Haiku 3 (`claude-3-haiku-20240307`) (no extended thinking; max output 4,000; retired 2026-04-20)
 - Extended thinking docs list: Claude Sonnet 4.6/4.5/4/3.7, Claude Haiku 4.5, Claude Opus 4.7/4.6/4.5/4.1/4
 
-## Not yet supported (state on 2026-12-10, from the Models API and docs; not live-tested)
+## Added 2026-12-25
+Every model in the table below is supported since 2026-12-25 and answered a default request (effort `max`, summarized
+adaptive thinking; Haiku 4.5: manual thinking, budget 20,000, max output 64,000). Sonnet 4.5 and Opus 4.1 run on Amazon
+Bedrock through OpenRouter.
+
+## Settings of the models added 2026-12-25 (state on 2026-12-10, from the Models API and docs)
 The three Fables were in this table until they were added on 2026-12-12 (default effort `high` for all three).
 All answer a 16-token request. Every one has 1M context, 128k max output, and adaptive thinking; manual
 `budget_tokens` thinking is rejected. Thinking `display` defaults to `omitted` from Opus 4.7 on (Opus 4.8,

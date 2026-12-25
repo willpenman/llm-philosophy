@@ -38,7 +38,7 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - `python -m scripts.export_viewer` normalizes the archive for the viewer site (separate repo); the format and its status/thinking labels are in `docs/viewer_export.md`. Check it after adding a provider or model.
 - `python -m scripts.list_models` shows what's reachable, retiring (with shutdown dates), and unreachable.
 - `python -m scripts.probe_models` sends one tiny real request per supported model and reports ok / gone / redirected / couldn't tell. Run it before a big run.
-- `docs/providers/other-labs.md`: how to reach labs we don't have adapters for yet. `docs/providers/openrouter.md`: the OpenRouter adapter (one key for most labs; Gemini 4 Argon, Kimi, Inkling, and Inkling-Small run through it). `docs/providers/tinker.md`: Thinking Machines' Tinker, for Inkling 2 Mini Base and the Inkling 2 chat models.
+- `docs/providers/other-labs.md`: how to reach labs we don't have adapters for yet. `docs/providers/openrouter.md`: the OpenRouter adapter (one key for most labs outside OpenAI, Anthropic, Google, and xAI). `docs/providers/tinker.md`: Thinking Machines' Tinker, for Inkling 2 Mini Base, the Inkling 2 chat models, and Inkling-Small.
 
 ## Long-term insights
 - Cost modeling needs to support multi-tier pricing (modality, service tier, long-output tiers like Gemini) beyond simple input/output rates.
@@ -59,6 +59,11 @@ Archive how LLMs answer philosophy puzzles about their own kind of being, across
 - Finish archiving before a model's shutdown date, not on it: the six OpenAI models due 2026-12-11 already returned 404 by that evening, Pacific time (already 2026-12-12 in UTC), and missed all 12 new puzzles. The fix in progress went to the wrong venv (next note).
 - Refusals are archived as-is, never dropped or retried away; see "Refusals and filtered responses" in `docs/spec.md`. They come from the model, the maker's classifier (Anthropic's `stop_reason: "refusal"` with a `stop_details.category`; expect some from Fable and other Claude models on these LLM-ontology puzzles), or the host (Azure's filter blocked sapir-whorf for all three GPT-5 models with a 200 and a canned reply).
 - Run scripts from this repo's `.venv`. The OpenAI adapter imports its SDK only at send time, so another venv fails after each request is logged ("No module named 'httpx'"). The other adapters use urllib, so they still work and the cause isn't obvious.
+- Finish a new model's live tests before its first archive run: results sometimes change what we send (Will, 2026-12-25).
+- OpenRouter's maker endpoints can be blocked by account settings (DeepSeek's trains on prompts, MiniMax's is "provisional"): a
+  404 naming "data policy" or "provisional providers" means pick another host, not that the model is gone.
+- Some hosts report more reasoning tokens than output tokens (DeepInfra's gpt-oss-120b); output is what's billed, so the export
+  leaves that split null.
 - Refactors of the runner can be checked offline: snapshot dry-run request payloads for every model × puzzle, plus full runs with the provider send mocked to return stored payloads, then diff before/after.
 - On a third-party host, check that the effort setting does anything: send one prompt at the lowest and highest effort and compare reasoning tokens (cheap). Every Kimi/Inkling host honored it (2026-12-11). Docs also overstate restrictions: Moonshot's "fixed" temperature and "always reasons" K3 both gave way through OpenRouter.
 - Billed tokens don't show rate-limit use. GPT-5.4 Pro bills ~1.2k output tokens/min but its hidden internal turns take ~50-60k of TPM each, and requests started together hit their turns together. A catch-up of 13 at once lost 6 to rate-limit errors that arrived mid-stream, not as 429s. To size a model's in-flight cap, poll `x-ratelimit-remaining-tokens` with tiny requests while one real request runs (`docs/providers/openai.md`). OpenAI sometimes leaves those headers out, so check they're present.

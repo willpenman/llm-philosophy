@@ -18,8 +18,10 @@ release timing, availability, and references. The README's landscape table and t
 - `open_weights`: the weights can be downloaded, whatever the license (compared with Hugging Face 2026-12-22 for most makers).
 - `status`:
   - `available`: something we could use still serves it, even if our runner doesn't support it.
-  - `limited`: still served, but only somewhere we can't or won't use (another cloud, or hosts that drop reasoning or
-    quantize to 4 bits).
+  - `degraded`: still served somewhere we could use, but only at 4 bits, below the precision it was released in. We don't
+    run these. A model released in a 4-bit format (gpt-oss, Kimi K2.x) isn't degraded by being served in it.
+  - `limited`: still served, but only somewhere we can't or won't use (another cloud, a provisional host, or a host that
+    drops reasoning).
   - `restricted`: never generally available through an API.
   - `gone`: verified unreachable. The maker retired it (its page, a 404, or a redirect to a newer model), and no other host we
     could use serves it. Check each API separately: Vertex often keeps a Gemini model that the Gemini API already redirects.

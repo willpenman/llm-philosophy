@@ -1,5 +1,8 @@
 # Labs Without an Adapter (checked 2026-12-10)
 
+Since 2026-12-25 every lab in the table runs through OpenRouter (`docs/providers/openrouter.md`). The table is kept for its
+first-party API notes.
+
 Since 2026-12-11, Moonshot AI (Kimi K2.6, K2.7 Code, K3, K3.1 Pro) and Thinking Machines (Inkling, Inkling-Small)
 run through OpenRouter, and Thinking Machines' Inkling 2 Mini Base, Inkling 2 Mini, and Inkling 2 Small through Tinker
 (`docs/providers/openrouter.md`, `docs/providers/tinker.md`). Their rows below are kept for reference.
@@ -38,12 +41,7 @@ intuition for API syntax).
   lab here, but it routes across hosts: pin the host and check reasoning visibility before archiving through it.
 
 ## Labs considered but not added to the README chart
-Seen on OpenRouter with recent releases. Add a row if any becomes important:
-- Amazon: Ergo 1.0 (OpenRouter 2026-12-01), open-weight 1.1T MoE.
-- Reflection AI: Beam 1.0 501B-A23B (2026-10-16), open weights.
-- Cohere: Command A+ (2026-09-22).
-- StepFun: Step 5 (2026-11-30).
-- Baidu: ERNIE 5.5 Flash preview (2026-11-10).
-- ByteDance Seed: Seed 2.1 Turbo (2026-08-12).
+Amazon, StepFun, Reflection AI, Cohere, Baidu, ByteDance, and Prime Intellect got rows on 2026-12-25 (in the registry, not yet
+supported by the runner; each has a working OpenRouter host). Still without one:
 - Inclusion AI (Ant Group): Ling 3.x.
 - Sakana (Fugu), Upstage (Solar Pro 4), Liquid (LFM 3), IBM (Granite 4.2).

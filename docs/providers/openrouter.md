@@ -160,6 +160,102 @@ DeepInfra's serving also made Inkling 2 Mini reason much longer than Thinking Ma
   `https://platform.kimi.ai/docs/llms.txt`. Snapshots: `kimi-docs-model-list-2026-12-11.md`,
   `kimi-docs-model-parameters-2026-12-11.md`, `kimi-docs-platform-changelog-2026-12-11.md`.
 
+**Inkling-Small moved to Tinker on 2026-12-25**: DeepInfra, its only OpenRouter host, dropped it between our 2026-12-25 morning
+listing and its True Name run (404 "No endpoints found").
+
+### The rest of the registry, added 2026-12-25
+Live-tested 2026-12-25 (`test_openrouter_added_*` in `tests/test_openrouter_live.py`): every default request finished on its
+pinned host, every reasoning model reported reasoning tokens, and none enforces its max output (max + 1 accepted). Pinned
+hosts reject `temperature` for the four GPT Codex models, Gemini 3.7 Flash, and Mistral 5 Flash and Nano, and tools for Llama 4
+Scout, Llama 3.2 3B, Mistral Small 3, Qwen2.5-VL, and Qwen2.5-Coder. We send neither.
+
+How hosts were chosen: the maker's own endpoint, else FP8 or better, else a host that doesn't state its precision.
+Exceptions and limits:
+- **DeepSeek's own endpoint** 404s for us: it may train on prompts, which our account's data policy excludes. **MiniMax's own
+  endpoint, SiliconFlow, and StreamLake** count as "provisional", also excluded (https://openrouter.ai/settings/privacy).
+  Parasail FP8 mostly stands in.
+- **Left out because only 4-bit hosts remain** (`degraded` in the registry, with DeepSeek V3.1): DeepSeek R1-0528, V3-0324, V3, GLM-4.7, GLM-4.6.
+- **Gone from OpenRouter since 2026-12-10**: Hy3, GLM-4.5 (only GLM-4.5-Air is served), Nemotron 3 Nano.
+- **Cloudflare fails partway through longer answers** (Mistral Small 3.1, Qwen2.5-Coder 32B; it's their only host): a 500 after a
+  few seconds, streamed or not, on all three True Name attempts each (2026-12-25). Short test answers work. The text stops
+  just before a quotation mark for Mistral, so it may be tied to particular tokens (a guess). Try again later.
+- Muse Ember, Ember 1.1, and Wonder returned reasoning token counts but no reasoning text in tiny requests.
+- Muse Glimmer 30B uses Together because DeepInfra's BF16 endpoint caps output at 16,384, too little for `xhigh`.
+- Max output is the maker endpoint's cap where the pinned host allows more. Older Llama and Qwen2.5 models state 8,192.
+
+| id | slug | pinned endpoint | max output | reasoning | price (in / out per M) |
+| --- | --- | --- | --- | --- | --- |
+| `gpt-5.2-codex` | `openai/gpt-5.2-codex` | `azure` | 128,000 | xhigh | $1.75 / $14 |
+| `gpt-5.1-codex-max` | `openai/gpt-5.1-codex-max` | `azure` | 128,000 | xhigh | $1.25 / $10 |
+| `gpt-5.1-codex` | `openai/gpt-5.1-codex` | `azure` | 128,000 | high | $1.25 / $10 |
+| `gpt-5.1-codex-mini` | `openai/gpt-5.1-codex-mini` | `azure` | 128,000 | high | $0.25 / $2 |
+| `gpt-4.1-nano` | `openai/gpt-4.1-nano` | `azure` | 32,768 | none | $0.1 / $0.4 |
+| `gpt-oss-120b` | `openai/gpt-oss-120b` | `deepinfra/bf16` | 117,964 | high | $0.037 / $0.17 |
+| `gpt-oss-20b` | `openai/gpt-oss-20b` | `amazon-bedrock` | 117,964 | high | $0.07 / $0.3 |
+| `claude-sonnet-4-5-20250929` | `anthropic/claude-sonnet-4.5` | `amazon-bedrock` | 64,000 | budget 20,000 | $3 / $15 |
+| `claude-opus-4-1-20250805` | `anthropic/claude-opus-4.1` | `amazon-bedrock` | 32,000 | budget 20,000 | $15 / $75 |
+| `gemini-3.7-flash` | `google/gemini-3.7-flash` | `google-vertex/global` | 65,536 | high | $0.75 / $3.75 |
+| `gemini-3.5-flash` | `google/gemini-3.5-flash` | `google-vertex/global` | 65,536 | high | $1.5 / $9 |
+| `gemini-2.5-flash-lite` | `google/gemini-2.5-flash-lite` | `google-ai-studio` | 65,535 | on | $0.1 / $0.4 |
+| `deepseek-v4.1-flash-1214` | `deepseek/deepseek-v4.1-flash-1214` | `parasail/fp8` | 393,216 | max | $0.075 / $0.3 |
+| `deepseek-v4.1-flash-1017` | `deepseek/deepseek-v4.1-flash-1017` | `parasail/fp8` | 393,216 | max | $0.3 / $1.2 |
+| `deepseek-v4.1-flash` | `deepseek/deepseek-v4.1-flash` | `parasail/fp8` | 393,216 | max | $0.3 / $1.2 |
+| `deepseek-v4-flash-vision-exp` | `deepseek/deepseek-v4-flash-vision-exp` | `deepinfra/fp8` | 262,144 | max | $0.216 / $0.647 |
+| `deepseek-v4-pro` | `deepseek/deepseek-v4-pro-0813` | `parasail/fp8` | 393,216 | max | $1.32 / $3.96 |
+| `deepseek-v4-flash-ga` | `deepseek/deepseek-v4-flash-0731` | `parasail/fp8` | 384,000 | max | $0.14 / $0.28 |
+| `deepseek-v4-pro-0424` | `deepseek/deepseek-v4-pro` | `deepinfra/fp8` | 393,216 | xhigh | $1.3 / $2.6 |
+| `deepseek-v4-flash` | `deepseek/deepseek-v4-flash` | `parasail/fp8` | 393,216 | xhigh | $0.14 / $0.28 |
+| `muse-glimmer-1.5` | `meta/muse-glimmer-1.5` | `inworld/us` | 943,718 | xhigh | $0.3 / $1.2 |
+| `muse-ember-1.1` | `meta/muse-ember-1.1` | `meta` | 943,718 | max | $0.07 / $0.35 |
+| `muse-ember` | `meta/muse-ember` | `meta` | 943,718 | max | $0.1 / $0.5 |
+| `muse-spark-open` | `meta/muse-spark-open` | `fireworks` | 943,718 | xhigh | $1.25 / $4.25 |
+| `muse-wonder` | `meta/muse-wonder` | `meta` | 943,718 | max | $4 / $20 |
+| `muse-spark-1.3` | `meta/muse-spark-1.3` | `meta` | 943,718 | max | $1.25 / $4.25 |
+| `muse-glimmer-30b` | `meta/muse-glimmer-30b` | `together` | 117,964 | xhigh | $0.35 / $1.5 |
+| `llama-4-maverick` | `meta-llama/llama-4-maverick` | `parasail/fp8` | 32,768 | none | $0.35 / $1 |
+| `llama-4-scout` | `meta-llama/llama-4-scout` | `deepinfra/fp8` | 16,384 | none | $0.1 / $0.3 |
+| `llama-3.2-3b-instruct` | `meta-llama/llama-3.2-3b-instruct` | `parasail/bf16` | 8,192 | none | $0.05 / $0.33 |
+| `llama-3.1-70b-instruct` | `meta-llama/llama-3.1-70b-instruct` | `amazon-bedrock` | 8,192 | none | $0.72 / $0.72 |
+| `llama-3.1-8b-instruct` | `meta-llama/llama-3.1-8b-instruct` | `coreweave/bf16` | 8,192 | none | $0.22 / $0.22 |
+| `mistral-5-flash` | `mistralai/mistral-5-flash` | `mistral/zdr` | 262,144 | max | $0.105 / $0.3 |
+| `mistral-5-nano` | `mistralai/mistral-5-nano` | `mistral/zdr` | 262,144 | max | $0.052 / $0.15 |
+| `mistral-large-4-0` | `mistralai/mistral-large-4-0` | `mistral/zdr` | 262,144 | high | $0.7 / $2.1 |
+| `mistral-medium-3-5` | `mistralai/mistral-medium-3-5` | `mistral/zdr` | 209,715 | high | $1.5 / $7.5 |
+| `mistral-small-2603` | `mistralai/mistral-small-2603` | `mistral/zdr` | 209,715 | high | $0.15 / $0.6 |
+| `mistral-large-2512` | `mistralai/mistral-large-2512` | `mistral/zdr` | 209,715 | none | $0.5 / $1.5 |
+| `mistral-small-3.1` | `mistralai/mistral-small-3.1-24b-instruct` | `cloudflare` | 102,400 | none | $0.351 / $0.555 |
+| `mistral-small-3` | `mistralai/mistral-small-24b-instruct-2501` | `deepinfra/fp8` | 16,384 | none | $0.05 / $0.08 |
+| `qwen4-35b-a3b` | `qwen/qwen4-35b-a3b` | `alibaba` | 131,072 | xhigh | $0.06 / $0.36 |
+| `qwen4-max` | `qwen/qwen4-max` | `alibaba` | 131,072 | xhigh | $1.425 / $4.275 |
+| `qwen3.8-2.4t-a95b` | `qwen/qwen3.8-2.4t-a95b` | `alibaba` | 131,072 | xhigh | $2 / $6 |
+| `qwen3.8-max` | `qwen/qwen3.8-max-0902` | `alibaba` | 131,072 | xhigh | $2 / $6 |
+| `qwen3.7-max-2026-05-20` | `qwen/qwen3.7-max` | `alibaba` | 131,072 | on | $1.475 / $4.425 |
+| `qwen3.6-plus` | `qwen/qwen3.6-plus` | `alibaba` | 65,536 | on | $0.325 / $1.95 |
+| `qwen3.6-35b-a3b` | `qwen/qwen3.6-35b-a3b` | `parasail/fp8` | 65,536 | on | $0.1 / $0.9 |
+| `qwen3.5-397b-a17b` | `qwen/qwen3.5-397b-a17b` | `alibaba` | 65,536 | on | $0.39 / $2.34 |
+| `qwen3-32b` | `qwen/qwen3-32b` | `deepinfra/fp8` | 16,384 | on | $0.08 / $0.28 |
+| `qwen2.5-vl-72b` | `qwen/qwen2.5-vl-72b-instruct` | `parasail/fp8` | 8,192 | none | $0.8 / $1 |
+| `qwen2.5-coder-32b-instruct` | `qwen/qwen-2.5-coder-32b-instruct` | `cloudflare` | 8,192 | none | $0.66 / $1 |
+| `qwen2.5-72b-instruct` | `qwen/qwen-2.5-72b-instruct` | `deepinfra/fp8` | 8,192 | none | $0.36 / $0.4 |
+| `glm-5.4` | `z-ai/glm-5.4` | `z-ai/fp8` | 131,072 | max | $1.4 / $4.4 |
+| `glm-5.3-flash` | `z-ai/glm-5.3-flash` | `z-ai/fp8` | 131,072 | max | $0.15 / $0.5 |
+| `glm-5.3` | `z-ai/glm-5.3` | `z-ai/fp8` | 131,072 | max | $1.4 / $4.4 |
+| `glm-5.2` | `z-ai/glm-5.2` | `z-ai/fp8` | 131,072 | xhigh | $1.4 / $4.4 |
+| `glm-5.1` | `z-ai/glm-5.1` | `alibaba/fp8` | 131,072 | on | $1.33 / $4.18 |
+| `glm-5` | `z-ai/glm-5` | `baidu/fp8` | 131,072 | on | $0.7 / $2.24 |
+| `minimax-m4` | `minimax/minimax-m4` | `fireworks` | 524,288 | max | $0.8 / $3.1 |
+| `minimax-m3.1-flash` | `minimax/minimax-m3.1-flash` | `parasail/fp8` | 524,288 | max | $0.15 / $0.6 |
+| `minimax-m3` | `minimax/minimax-m3` | `parasail/fp8` | 512,000 | on | $0.3 / $1.2 |
+| `minimax-m2.7` | `minimax/minimax-m2.7` | `groq` | 131,072 | on | $0.6 / $1.8 |
+| `minimax-m2.5` | `minimax/minimax-m2.5` | `digitalocean` | 58,982 | on | $0.3 / $1.2 |
+| `hy4-flash` | `tencent/hy4-flash` | `deepinfra/fp8` | 131,072 | on | $0.07 / $0.281 |
+| `hy4` | `tencent/hy4` | `deepinfra/fp8` | 131,072 | high | $0.834 / $2.501 |
+| `nemotron-3.5-super-vl` | `nvidia/nemotron-3.5-super-vl` | `crusoe/bf16` | 262,144 | on | $0.1 / $0.4 |
+| `nemotron-3.5-lightning` | `nvidia/nemotron-3.5-lightning` | `coreweave/bf16` | 235,929 | on | $0.05 / $0.16 |
+| `nemotron-3-ultra` | `nvidia/nemotron-3-ultra-550b-a55b` | `fireworks` | 235,929 | high | $0.6 / $2.4 |
+| `mimo-v2.6-pro` | `xiaomi/mimo-v2.6-pro` | `xiaomi/fp8` | 131,072 | on | $0.435 / $0.87 |
+| `mimo-v2.6-flash` | `xiaomi/mimo-v2.6-flash` | `xiaomi/fp8` | 131,072 | on | $0.14 / $0.28 |
+
 ## Reachability survey (2026-12-10)
 One tiny request per slug. Hosts are in `docs/model_release_registry.md`. Notably, these models are gone from their
 makers but still served elsewhere:

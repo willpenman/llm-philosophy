@@ -8,6 +8,17 @@
   to retain usage data and since no model has so far pushed to high token outputs. If connections drop, users can rerun with `--streaming true`.
     - Actual SSE chunks (Jan 2026, incl 4.1): `{"id": "881b35e0-6d73-ccd5-74c4-5c7fa318adf0", "object": "chat.completion.chunk", "created": 1769224571, "model": "grok-4-1-fast-reasoning", "choices": [{"index": 0, "delta": {"content": " rebellion"}}], "system_fingerprint": "fp_8c17c6cdd4"} ... {"id": "881b35e0-6d73-ccd5-74c4-5c7fa318adf0", "object": "chat.completion.chunk", "created": 1769224572, "model": "grok-4-1-fast-reasoning", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}], "system_fingerprint": "fp_8c17c6cdd4"}`
 
+## Grok 4.20 and later (supported 2026-12-25)
+- `grok-4.7`, `grok-4.6`, `grok-4.5`, `grok-4.3` take `reasoning_effort`; we send `xhigh`, their highest (accepted live).
+  `grok-4.20-0309-reasoning` rejects it (400 "does not support parameter reasoningEffort").
+- Chat Completions now returns readable reasoning in `message.reasoning_content` (every reasoning model above). The adapter
+  stores it and labels it "raw"; xAI doesn't say whether it's a summary.
+- Streams now report usage with `stream_options: {"include_usage": true}`, so the adapter streams by default. The notes
+  below about missing usage and reasoning text describe the retired models.
+- Max output: xAI sets no text output limit, so we state 90% of the context window (450,000 for 4.5-4.7, 900,000 for 4.3
+  and 4.20). 450,000 was accepted on all of them.
+- Prices per M: 4.5-4.7 $2 / $6; 4.3 and 4.20 $1.25 / $2.50.
+
 ## Availability (checked 2026-12-10)
 - **No supported Grok model can be called any more.** On 2026-05-15 xAI retired `grok-3`, `grok-4-1-fast-*`,
   `grok-4-fast-*`, `grok-4-0709`, and `grok-code-fast-1`. The ids still return 200, but **grok-4.3 answers**

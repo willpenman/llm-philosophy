@@ -133,7 +133,7 @@ def _xai_reply(model: str) -> dict:
     ("model", "module", "send_name", "key_env", "reply", "streams"),
     [
         ("claude-fable-5", anthropic, "send_messages_request", "ANTHROPIC_API_KEY", _anthropic_reply, True),
-        ("grok-4-1-fast-reasoning", grok, "send_chat_completion_request", "XAI_API_KEY", _xai_reply, False),
+        ("grok-4-1-fast-reasoning", grok, "send_chat_completion_request", "XAI_API_KEY", _xai_reply, True),
     ],
 )
 def test_baseline_streams_like_puzzle_runs(
@@ -174,4 +174,4 @@ def test_baselines_run_in_parallel(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 def test_debug_sse_requires_streaming() -> None:
     with pytest.raises(ValueError, match="streaming"):
-        run_puzzle(puzzle_name="fermi", model="grok-3", debug_sse=True, quiet=True)
+        run_puzzle(puzzle_name="fermi", model="grok-3", debug_sse=True, stream=False, quiet=True)

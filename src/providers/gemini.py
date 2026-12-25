@@ -22,6 +22,13 @@ from src.providers.base import (
 
 
 MODEL_ALIASES: dict[str, str] = {
+    "gemini-helium": "Gemini Helium",
+    "gemini-3.6-flash": "Gemini 3.6 Flash",
+    "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+    "gemma-4-31b-it": "Gemma 4 31B",
+    "gemma-4-26b-a4b-it": "Gemma 4 26B A4B",
+    "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite",
+    "gemini-3-flash-preview": "Gemini 3 Flash Preview",
     "gemini-2.0-flash-lite-001": "Gemini 2.0 Flash Lite",
     "gemini-2.5-pro": "Gemini 2.5 Pro",
     "gemini-3-pro-preview": "Gemini 3 Pro Preview",
@@ -33,6 +40,13 @@ MODEL_ALIASES: dict[str, str] = {
 }
 
 SUPPORTED_MODELS: set[str] = {
+    "gemini-helium",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it",
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
     "gemini-2.0-flash-lite-001",
     "gemini-2.5-pro",
     "gemini-3-pro-preview",
@@ -44,6 +58,13 @@ SUPPORTED_MODELS: set[str] = {
 }
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
+    "gemini-helium": {"max_output_tokens": 65536},
+    "gemini-3.6-flash": {"max_output_tokens": 65536},
+    "gemini-3.5-flash-lite": {"max_output_tokens": 65536},
+    "gemma-4-31b-it": {"max_output_tokens": 32768},
+    "gemma-4-26b-a4b-it": {"max_output_tokens": 32768},
+    "gemini-3.1-flash-lite": {"max_output_tokens": 65536},
+    "gemini-3-flash-preview": {"max_output_tokens": 65536},
     "gemini-2.0-flash-lite-001": {"max_output_tokens": 8192},
     "gemini-2.5-pro": {"max_output_tokens": 65536},
     "gemini-3-pro-preview": {"max_output_tokens": 65536},
@@ -60,6 +81,13 @@ MODEL_DEFAULT_TEMPERATURES: dict[str, float] = {
 }
 
 PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
+    "gemini-helium": {"input": 1.5, "output": 7.5},
+    "gemini-3.6-flash": {"input": 0.75, "output": 3.75},  # introductory through 2026-12-31; then 1.50 / 7.50
+    "gemini-3.5-flash-lite": {"input": 0.3, "output": 2.5},
+    "gemma-4-31b-it": {"input": 0.0, "output": 0.0},  # free on the Gemini API (no paid tier)
+    "gemma-4-26b-a4b-it": {"input": 0.0, "output": 0.0},
+    "gemini-3.1-flash-lite": {"input": 0.25, "output": 1.5},
+    "gemini-3-flash-preview": {"input": 0.5, "output": 3.0},
     "gemini-2.0-flash-lite-001": {"input": 0.075, "output": 0.30},
     "gemini-2.5-pro": {"input": 1.25, "output": 10.0},
     "gemini-3-pro-preview": {"input": 2.0, "output": 12.0},
@@ -71,6 +99,13 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
+    "gemini-helium": "2026-12-18",
+    "gemini-3.6-flash": "2026-07-21",
+    "gemini-3.5-flash-lite": "2026-07-21",
+    "gemma-4-31b-it": "2026-04-02",
+    "gemma-4-26b-a4b-it": "2026-04-02",
+    "gemini-3.1-flash-lite": "2026-03-03",
+    "gemini-3-flash-preview": "2025-12-17",
     "gemini-2.0-flash-lite-001": "2025-02-25",
     "gemini-2.5-pro": "2025-06-17",
     "gemini-3-pro-preview": "2025-11-18",
@@ -81,6 +116,11 @@ MODEL_RELEASE_DATES: dict[str, str] = {
     "gemini-4-neon": "2026-11-18",
 }
 
+# Announced shutdown dates (ai.google.dev/gemini-api/docs/deprecations). Used by --model RETIRING.
+MODEL_SHUTDOWN_DATES: dict[str, str] = {
+    "gemini-3.1-flash-lite": "2027-05-07",
+}
+
 PROVIDER_ALIASES: dict[str, str] = {
     "gemini": "Gemini",
 }
@@ -88,6 +128,13 @@ PROVIDER_ALIASES: dict[str, str] = {
 # Models that use thinking_level (Gemini 3+) vs thinking_budget (Gemini 2.5)
 # Gemini 2.5 Pro: omitting thinking_budget uses dynamic thinking (128-32768 tokens)
 THINKING_LEVEL_MODELS: set[str] = {
+    "gemini-helium",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it",
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
     "gemini-3-pro-preview",
     "gemini-3.1-pro-preview",
     "gemini-3.8-flash",
@@ -98,7 +145,7 @@ THINKING_LEVEL_MODELS: set[str] = {
 THINKING_BUDGET_MODELS: set[str] = {"gemini-2.5-pro"}
 REASONING_MODELS: set[str] = THINKING_LEVEL_MODELS | THINKING_BUDGET_MODELS
 # Highest thinking_level per model when it isn't HIGH (docs: ai.google.dev/gemini-api/docs/thinking).
-MAX_THINKING_LEVELS: dict[str, str] = {"gemini-4-hydrogen": "XHIGH", "gemini-4-neon": "XHIGH"}
+MAX_THINKING_LEVELS: dict[str, str] = {"gemini-helium": "XHIGH", "gemini-4-hydrogen": "XHIGH", "gemini-4-neon": "XHIGH"}
 
 # google-genai 1.59's ThinkingLevel enum predates XHIGH; it passes the value through with a warning.
 warnings.filterwarnings("ignore", message="XHIGH is not a valid ThinkingLevel")
@@ -456,6 +503,9 @@ class GeminiAdapter(ProviderAdapter):
 
     def release_date(self, model: str) -> str | None:
         return MODEL_RELEASE_DATES.get(model)
+
+    def shutdown_date(self, model: str) -> str | None:
+        return MODEL_SHUTDOWN_DATES.get(model)
 
     def max_output_tokens(self, model: str) -> int | None:
         return MODEL_DEFAULTS.get(model, {}).get("max_output_tokens")

@@ -88,7 +88,7 @@ def test_tinker_accepts_temperature_live(model: str) -> None:
 
 
 # CHAT MODELS: default request (documented max, highest effort), reasoning, limits, temperature, tools
-CHAT_MODELS = ["inkling-2-mini", "inkling-2-small"]
+CHAT_MODELS = ["inkling-2-mini", "inkling-2-small", "inkling-small"]
 
 
 def _chat(model: str, **overrides: object) -> dict:
@@ -109,7 +109,7 @@ def test_tinker_chat_default_request_streams_reasoning_and_usage_live(model: str
 @pytest.mark.parametrize("model", CHAT_MODELS)
 def test_tinker_chat_accepts_over_max_output_live(model: str) -> None:
     """943,719 is accepted (we send 943,718, as stated in the earlier OpenRouter runs); Tinker samples up to 1M."""
-    assert _first_event(_chat(model, max_output_tokens=943719))["choices"]
+    assert _first_event(_chat(model, max_output_tokens=tinker.MODELS[model].max_output_tokens + 1))["choices"]
 
 
 @pytest.mark.live

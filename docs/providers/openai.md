@@ -87,6 +87,13 @@ Release dates, sources, and status for every model are in `docs/model_release_re
   gpt-5-mini, gpt-5-nano. Their notes above are historical. OpenRouter's Azure endpoint still serves `openai/gpt-5`,
   `openai/gpt-5-mini`, `openai/gpt-5-nano` (2026-12-11); `openai/gpt-5-pro`, `openai/o3`, `openai/o3-pro` have no host.
   gpt-5, gpt-5-mini, gpt-5-nano now run there (docs/providers/openrouter.md).
+- Added and live-verified 2026-12-25: gpt-6.2-sol, 6.1-terra, 6.1-sol, 6-sol,
+  6-luna, 5.6-sol, 5.6-terra, 5.6-luna (effort `max`); gpt-5.5, 5.5-pro, 5.4-mini, 5.4-nano, 5.3-codex (`xhigh`); gpt-5.1
+  (`high`). Max output 128,000 for all, not enforced (1,000,001 accepted). All reject `temperature` and `top_p` at these
+  efforts. Accepted and rejected efforts are in `REASONING_EFFORTS` in `tests/test_openai_live.py`; 5.3 Codex accepts `none`
+  although its model page doesn't list it.
+  GPT-5.5 Pro is paced like 5.4 Pro (60k TPM per request), unmeasured. Codex models OpenAI dropped, and GPT-4.1 nano, run
+  on Azure through OpenRouter.
 - gpt-6.3-astra, gpt-6.2-astra, gpt-6-astra (added and live-verified 2026-12-12; model pages, reasoning guide, migration guides):
   - No dated snapshot ids (`GET /v1/models` lists only the plain ids and `-healthcare` configs), so we archive under the
     plain id. Responses report the same id in `model`, so `check_served_model` passes; it will catch a silent redirect.

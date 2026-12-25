@@ -106,6 +106,8 @@ def _tokens(adapter: ProviderAdapter, payload: dict[str, Any], *, thinking_form:
     thinking = usage.reasoning_tokens
     if thinking is None and output is not None and thinking_form == "none":
         thinking = 0
+    if thinking is not None and output is not None and thinking > output:
+        thinking = None  # some hosts estimate the reasoning count (DeepInfra's gpt-oss-120b); the billed output is right
     answer = output - thinking if output is not None and thinking is not None else None
     return {"input": usage.input_tokens, "thinking": thinking, "answer": answer, "output": output}
 

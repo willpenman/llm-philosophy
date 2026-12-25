@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 from src.providers.grok import (
+    ADAPTER,
+    _reconstruct_stream_payload,
     build_chat_completion_request,
     calculate_cost_breakdown,
     display_model_name,
@@ -127,3 +129,34 @@ def test_calculate_cost_breakdown_uses_grok_rates() -> None:
     assert breakdown.reasoning_cost == pytest.approx(0.0000025)
     assert breakdown.output_cost == pytest.approx(0.000015)  # reasoning is billed on top of completion_tokens
     assert breakdown.total_cost == pytest.approx(0.0000195)
+
+
+# GROK 4.3+ (added 2026-12-25): effort, streamed usage, readable reasoning
+def test_effort_models_send_their_highest_effort_and_others_send_none() -> None:
+    def request(model: str) -> dict:
+        return build_chat_completion_request(system_prompt="S", user_prompt="U", model=model, stream=True)
+
+    assert request("grok-4.7")["reasoning_effort"] == "xhigh"
+    assert "reasoning_effort" not in request("grok-4.20-0309-reasoning")  # the API rejects it
+    assert request("grok-4.7")["stream_options"] == {"include_usage": True}
+
+
+def test_streamed_reasoning_and_usage_are_kept() -> None:
+    def chunk(delta: dict, finish: str | None = None) -> dict:
+        return {"model": "grok-4.7", "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+    usage = {"prompt_tokens": 5, "completion_tokens": 2, "completion_tokens_details": {"reasoning_tokens": 9}}
+    payload = _reconstruct_stream_payload(
+        [
+            chunk({"role": "assistant", "reasoning_content": "Hmm, "}),
+            chunk({"reasoning_content": "17 x 23."}),
+            chunk({"content": "No."}, "stop"),
+            {"model": "grok-4.7", "choices": [], "usage": usage},
+        ],
+        model="grok-4.7",
+    )
+    thinking = ADAPTER.thinking(payload)
+    assert (thinking.form, thinking.blocks) == ("raw", ("Hmm, 17 x 23.",))
+    assert ADAPTER.output_text(payload) == "No."
+    assert ADAPTER.usage(payload).reasoning_tokens == 9
+    assert ADAPTER.finish_reason(payload) == "stop"

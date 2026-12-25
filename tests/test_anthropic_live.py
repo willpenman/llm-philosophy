@@ -37,11 +37,28 @@ def _skip_if_live_disabled() -> None:
         pytest.skip("Missing ANTHROPIC_API_KEY for live Anthropic tests.")
 
 
+ADAPTIVE_2026_12_25 = [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5",
+    "claude-opus-4-8",
+]
+
+
 # ACCEPTS SYSTEM
 @pytest.mark.live
 @pytest.mark.parametrize(
     "model",
     [
+        "claude-haiku-4-5-20251001",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5",
+        "claude-opus-5-5",
+        "claude-opus-5",
+        "claude-sonnet-5",
+        "claude-opus-4-8",
         "claude-opus-5-6",
         "claude-sonnet-5-6",
         "claude-fable-5-2",
@@ -114,7 +131,7 @@ def test_anthropic_accepts_temperature_without_thinking_live(model: str) -> None
 @pytest.mark.live
 @pytest.mark.parametrize(
     "model",
-    ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5", "claude-opus-4-7"],
+    [*ADAPTIVE_2026_12_25, "claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5", "claude-opus-4-7"],
 )
 def test_anthropic_rejects_temperature_live(model: str) -> None:
     """Opus 4.7 deprecates temperature entirely; Fable and the 5.6 models reject any non-default value."""
@@ -138,6 +155,8 @@ def test_anthropic_rejects_temperature_live(model: str) -> None:
 @pytest.mark.parametrize(
     ("model", "thinking"),
     [
+        ("claude-haiku-4-5-20251001", {"type": "enabled", "budget_tokens": 1024}),
+        *((m, {"type": "adaptive", "display": "summarized"}) for m in ADAPTIVE_2026_12_25),
         ("claude-opus-5-6", {"type": "adaptive", "display": "summarized"}),
         ("claude-sonnet-5-6", {"type": "adaptive", "display": "summarized"}),
         ("claude-fable-5-2", {"type": "adaptive", "display": "summarized"}),
@@ -171,6 +190,7 @@ def test_anthropic_accepts_thinking_live(model: str, thinking: dict[str, object]
     "model",
     [
         "claude-3-haiku-20240307",
+        *ADAPTIVE_2026_12_25,
         "claude-opus-5-6",
         "claude-sonnet-5-6",
         "claude-fable-5-2",
@@ -199,6 +219,7 @@ def test_anthropic_rejects_thinking_live(model: str) -> None:
 @pytest.mark.parametrize(
     ("model", "max_output_tokens"), [
         ("claude-sonnet-4-6", 128000),
+        *((m, 128000) for m in ADAPTIVE_2026_12_25),
         ("claude-opus-5-6", 128000),
         ("claude-sonnet-5-6", 128000),
         ("claude-fable-5-2", 128000),
@@ -230,6 +251,8 @@ def test_anthropic_accepts_documented_max_output_tokens_live(model: str, max_out
 @pytest.mark.parametrize(
     ("model", "max_output_tokens"),
     [
+        ("claude-haiku-4-5-20251001", 64001),
+        *((m, 128001) for m in ADAPTIVE_2026_12_25),
         ("claude-opus-5-6", 128001),
         ("claude-sonnet-5-6", 128001),
         ("claude-fable-5-2", 128001),

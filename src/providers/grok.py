@@ -24,6 +24,14 @@ from src.providers.base import (
 DEFAULT_BASE_URL = "https://api.x.ai/v1/chat/completions"
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
+    # xAI sets "no text output limit" from Grok 4.3 on, so the context window is the bound; we state 90% of it, as
+    # OpenRouter lists for the same models.
+    "grok-4.7": {"max_output_tokens": 450000},
+    "grok-4.6": {"max_output_tokens": 450000},
+    "grok-4.5": {"max_output_tokens": 450000},
+    "grok-4.3": {"max_output_tokens": 900000},
+    "grok-4.20-0309-reasoning": {"max_output_tokens": 900000},
+    "grok-4.20-0309-non-reasoning": {"max_output_tokens": 900000},
     "grok-4-1-fast-reasoning": {"max_output_tokens": 256000},
     "grok-3": {"max_output_tokens": 16384},
     "grok-2-vision-1212": {"max_output_tokens": 131072},
@@ -32,6 +40,12 @@ MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
 SUPPORTED_MODELS: set[str] = set(MODEL_DEFAULTS.keys())
 
 MODEL_ALIASES: dict[str, str] = {
+    "grok-4.7": "Grok 4.7",
+    "grok-4.6": "Grok 4.6",
+    "grok-4.5": "Grok 4.5",
+    "grok-4.3": "Grok 4.3",
+    "grok-4.20-0309-reasoning": "Grok 4.20 Reasoning",
+    "grok-4.20-0309-non-reasoning": "Grok 4.20 Non-Reasoning",
     "grok-4-1-fast-reasoning": "Grok 4.1 Fast Reasoning",
     "grok-3": "Grok 3",
     "grok-2-vision-1212": "Grok 2",
@@ -41,15 +55,29 @@ PROVIDER_ALIASES: dict[str, str] = {
     "xai": "xAI",
 }
 
-REASONING_MODELS: set[str] = {"grok-4-1-fast-reasoning"}
+# Models that take `reasoning_effort` (low to xhigh; 4.3 also none). Grok 4.20 and 4.1 Fast reject it.
+EFFORT_MODELS: set[str] = {"grok-4.7", "grok-4.6", "grok-4.5", "grok-4.3"}
+REASONING_MODELS: set[str] = EFFORT_MODELS | {"grok-4.20-0309-reasoning", "grok-4-1-fast-reasoning"}
 
 PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
+    "grok-4.7": {"input": 2.0, "output": 6.0},
+    "grok-4.6": {"input": 2.0, "output": 6.0},
+    "grok-4.5": {"input": 2.0, "output": 6.0},
+    "grok-4.3": {"input": 1.25, "output": 2.5},
+    "grok-4.20-0309-reasoning": {"input": 1.25, "output": 2.5},
+    "grok-4.20-0309-non-reasoning": {"input": 1.25, "output": 2.5},
     "grok-4-1-fast-reasoning": {"input": 0.20, "output": 0.50},
     "grok-3": {"input": 3.0, "output": 15.0},
     "grok-2-vision-1212": {"input": 2.0, "output": 10.0},
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
+    "grok-4.7": "2026-09-21",
+    "grok-4.6": "2026-08-12",
+    "grok-4.5": "2026-07-16",
+    "grok-4.3": "2026-04-30",
+    "grok-4.20-0309-reasoning": "2026-02-17",
+    "grok-4.20-0309-non-reasoning": "2026-02-17",
     "grok-4-1-fast-reasoning": "2025-11-17",
     "grok-3": "2025-02-19",
     "grok-2-vision-1212": "2024-12-12",
@@ -94,10 +122,8 @@ def supports_reasoning(model: str) -> bool:
 
 
 def default_reasoning_effort_for_model(model: str) -> str | None:
-    """Return default reasoning effort for reasoning models, or None."""
-    if model in REASONING_MODELS:
-        return "high"
-    return None
+    """The highest effort for models that take one, or None."""
+    return "xhigh" if model in EFFORT_MODELS else None
 
 
 def supports_model(model: str) -> bool:
@@ -151,6 +177,7 @@ def build_chat_completion_request(
     temperature: float | None = None,
     top_p: float | None = None,
     stream: bool | None = None,
+    reasoning_effort: str | None = None,
 ) -> dict[str, Any]:
     if max_output_tokens is None:
         defaults = MODEL_DEFAULTS.get(model, {})
@@ -169,8 +196,14 @@ def build_chat_completion_request(
         payload["temperature"] = temperature
     if top_p is not None:
         payload["top_p"] = top_p
+    if reasoning_effort is None:
+        reasoning_effort = default_reasoning_effort_for_model(model)
+    if reasoning_effort is not None:
+        payload["reasoning_effort"] = reasoning_effort
     if stream is not None:
         payload["stream"] = stream
+    if stream:
+        payload["stream_options"] = {"include_usage": True}
     return payload
 
 
@@ -216,6 +249,7 @@ def _reconstruct_stream_payload(
 ) -> dict[str, Any]:
     response_payload: dict[str, Any] = {}
     chunks: list[str] = []
+    reasoning: list[str] = []
     finish_reason: str | None = None
     choice_index: int | None = None
     role = "assistant"
@@ -245,6 +279,8 @@ def _reconstruct_stream_payload(
                 content = delta.get("content")
                 if isinstance(content, str):
                     chunks.append(content)
+                if isinstance(delta.get("reasoning_content"), str):
+                    reasoning.append(delta["reasoning_content"])
                 if isinstance(delta.get("role"), str):
                     role = delta.get("role")
             if choice.get("finish_reason") is not None:
@@ -254,10 +290,13 @@ def _reconstruct_stream_payload(
     if not isinstance(payload_model, str) and isinstance(model, str):
         response_payload["model"] = model
     response_payload["object"] = "chat.completion"
+    message: dict[str, Any] = {"role": role, "content": "".join(chunks)}
+    if reasoning:
+        message["reasoning_content"] = "".join(reasoning)
     response_payload["choices"] = [
         {
             "index": choice_index if isinstance(choice_index, int) else 0,
-            "message": {"role": role, "content": "".join(chunks)},
+            "message": message,
             "finish_reason": finish_reason,
         }
     ]
@@ -394,8 +433,8 @@ def create_chat_completion(
 
 class XAIAdapter(ProviderAdapter):
     name = "xai"
-    # Non-streaming by default: xAI streaming responses omit usage stats.
-    default_stream = False
+    # Streams report usage since late 2026 (`stream_options.include_usage`); earlier records were not streamed.
+    default_stream = True
 
     def models(self) -> list[str]:
         return sorted(SUPPORTED_MODELS)
@@ -438,6 +477,7 @@ class XAIAdapter(ProviderAdapter):
             temperature=options.temperature,
             top_p=options.top_p,
             stream=stream,
+            reasoning_effort=options.reasoning,
         )
 
     def send(
@@ -468,8 +508,13 @@ class XAIAdapter(ProviderAdapter):
     def output_text(self, payload: dict[str, Any]) -> str:
         return extract_output_text(payload)
 
+    def thinking_blocks(self, payload: dict[str, Any]) -> list[str]:
+        # Readable since late 2026 (Grok 4.1 Fast and earlier returned none)
+        text = payload["choices"][0]["message"].get("reasoning_content")
+        return [text] if text else []
+
     def reasoned(self, payload: dict[str, Any]) -> bool:
-        # xAI returns no reasoning text, and one early streamed record has no usage to show it reasoned
+        # One early streamed Grok 4.1 Fast record has no usage to show it reasoned
         return supports_reasoning(payload.get("model") or "") or super().reasoned(payload)
 
     def usage(self, payload: dict[str, Any]) -> TokenBreakdown | None:

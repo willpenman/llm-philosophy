@@ -57,6 +57,12 @@ thinking guide (`docs/thinking.md.txt`). Google's docs now lead with the Interac
 - Streamed payloads now keep the final candidate's fields (`finish_reason`, `index`, role). Before 2026-12-10 the
   reconstruction dropped them, so older streamed Gemini records have no `finish_reason`.
 
+## Added 2026-12-25
+`gemini-helium` (XHIGH), `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` (shuts down 2027-05-07),
+`gemini-3-flash-preview`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it` (all HIGH). Each returned thoughts at that level, and
+XHIGH was rejected on all but Helium (not tried on Gemma 26B). `gemini-4-helium` is another name for `gemini-helium`.
+Max output is 65,536 (Gemma 32,768, from the model list). Gemma is free on the Gemini API.
+
 ## Models
 - gemini-2.0-flash-lite-001 (stable)
 - gemini-2.5-pro (stable; reasoning/thinking enabled; no snapshot name available)

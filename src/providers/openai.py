@@ -25,6 +25,20 @@ from src.rate_limits import RateLimit
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
+    "gpt-6.2-sol": {"max_output_tokens": 128000},
+    "gpt-6.1-terra": {"max_output_tokens": 128000},
+    "gpt-6.1-sol": {"max_output_tokens": 128000},
+    "gpt-6-sol": {"max_output_tokens": 128000},
+    "gpt-6-luna": {"max_output_tokens": 128000},
+    "gpt-5.6-sol": {"max_output_tokens": 128000},
+    "gpt-5.6-terra": {"max_output_tokens": 128000},
+    "gpt-5.6-luna": {"max_output_tokens": 128000},
+    "gpt-5.5-2026-04-23": {"max_output_tokens": 128000},
+    "gpt-5.5-pro-2026-04-23": {"max_output_tokens": 128000},
+    "gpt-5.4-mini-2026-03-17": {"max_output_tokens": 128000},
+    "gpt-5.4-nano-2026-03-17": {"max_output_tokens": 128000},
+    "gpt-5.3-codex": {"max_output_tokens": 128000},
+    "gpt-5.1-2025-11-13": {"max_output_tokens": 128000},
     "gpt-6.3-astra": {"max_output_tokens": 128000},
     "gpt-6.2-astra": {"max_output_tokens": 128000},
     "gpt-6.2-astra-pro": {"max_output_tokens": 128000},
@@ -51,6 +65,20 @@ MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
 SUPPORTED_MODELS: set[str] = set(MODEL_DEFAULTS.keys())
 
 PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
+    "gpt-6.2-sol": {"input": 2.0, "output": 10.0},
+    "gpt-6.1-terra": {"input": 1.0, "output": 5.0},
+    "gpt-6.1-sol": {"input": 2.0, "output": 10.0},
+    "gpt-6-sol": {"input": 2.0, "output": 10.0},
+    "gpt-6-luna": {"input": 0.1, "output": 0.5},
+    "gpt-5.6-sol": {"input": 5.0, "output": 30.0},
+    "gpt-5.6-terra": {"input": 2.0, "output": 12.0},
+    "gpt-5.6-luna": {"input": 0.2, "output": 1.2},
+    "gpt-5.5-2026-04-23": {"input": 5.0, "output": 30.0},
+    "gpt-5.5-pro-2026-04-23": {"input": 30.0, "output": 180.0},
+    "gpt-5.4-mini-2026-03-17": {"input": 0.75, "output": 4.5},
+    "gpt-5.4-nano-2026-03-17": {"input": 0.2, "output": 1.25},
+    "gpt-5.3-codex": {"input": 1.75, "output": 14.0},
+    "gpt-5.1-2025-11-13": {"input": 1.25, "output": 10.0},
     "gpt-6.3-astra": {"input": 8.0, "output": 40.0},
     # List price. Will's org gets 50% off GPT-6.2 Astra until 2027-01-15 (billed as half the usage);
     # we keep list prices, so costs shown for runs in that window are double the charge.
@@ -77,6 +105,20 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
+    "gpt-6.2-sol": "2026-11-17",
+    "gpt-6.1-terra": "2026-10-26",
+    "gpt-6.1-sol": "2026-09-29",
+    "gpt-6-sol": "2026-09-22",
+    "gpt-6-luna": "2026-09-22",
+    "gpt-5.6-sol": "2026-07-09",
+    "gpt-5.6-terra": "2026-07-09",
+    "gpt-5.6-luna": "2026-07-09",
+    "gpt-5.5-2026-04-23": "2026-04-23",
+    "gpt-5.5-pro-2026-04-23": "2026-04-23",
+    "gpt-5.4-mini-2026-03-17": "2026-03-17",
+    "gpt-5.4-nano-2026-03-17": "2026-03-17",
+    "gpt-5.3-codex": "2026-02-05",
+    "gpt-5.1-2025-11-13": "2025-11-13",
     "gpt-6.3-astra": "2026-12-11",
     "gpt-6.2-astra": "2026-11-17",
     "gpt-6.2-astra-pro": "2026-11-17",
@@ -103,6 +145,9 @@ MODEL_RELEASE_DATES: dict[str, str] = {
 # Provider-announced shutdown dates (source: GET /v1/models/{id} -> shutdown_date,
 # cross-checked against developers.openai.com/api/docs/deprecations). Used by --model RETIRING.
 MODEL_SHUTDOWN_DATES: dict[str, str] = {
+    "gpt-5.4-nano-2026-03-17": "2027-04-01",
+    "gpt-5.3-codex": "2027-04-01",
+    "gpt-5.1-2025-11-13": "2027-04-01",
     "gpt-4-0613": "2026-10-23",
     "gpt-4o-2024-05-13": "2026-10-23",
     "o3-2025-04-16": "2026-12-11",
@@ -121,6 +166,20 @@ MODEL_SHUTDOWN_DATES: dict[str, str] = {
 # Will's org rate limits (OpenAI limits page, 2026-12-04): model -> (shared-limit group, TPM, RPM).
 # Runners pace each group to TARGET_FRACTION of these (src/rate_limits.py); see docs/providers/openai.md.
 RATE_LIMITS: dict[str, tuple[str, int, int]] = {
+    "gpt-6.2-sol": ("gpt-6.2-sol", 4_000_000, 10_000),
+    "gpt-6.1-terra": ("gpt-6.1-terra", 4_000_000, 10_000),
+    "gpt-6.1-sol": ("gpt-6.1-sol", 4_000_000, 10_000),
+    "gpt-6-sol": ("gpt-6-sol", 4_000_000, 10_000),
+    "gpt-6-luna": ("gpt-6-luna", 10_000_000, 10_000),
+    "gpt-5.6-sol": ("gpt-5.6-sol", 4_000_000, 10_000),
+    "gpt-5.6-terra": ("gpt-5.6-terra", 4_000_000, 10_000),
+    "gpt-5.6-luna": ("gpt-5.6-luna", 10_000_000, 10_000),
+    "gpt-5.5-2026-04-23": ("gpt-5.5", 4_000_000, 10_000),
+    "gpt-5.5-pro-2026-04-23": ("gpt-5.5-pro", 1_000_000, 1_000),
+    "gpt-5.4-mini-2026-03-17": ("gpt-5.4-mini", 10_000_000, 10_000),
+    "gpt-5.4-nano-2026-03-17": ("gpt-5.4-nano", 10_000_000, 10_000),
+    "gpt-5.3-codex": ("gpt-5.3-codex", 4_000_000, 10_000),
+    "gpt-5.1-2025-11-13": ("gpt-5.1", 4_000_000, 10_000),
     "gpt-6.3-astra": ("gpt-6.3-astra", 4_000_000, 10_000),
     "gpt-6.2-astra": ("gpt-6.2-astra", 4_000_000, 10_000),
     "gpt-6.2-astra-pro": ("gpt-6.2-astra", 4_000_000, 10_000),  # same API model, so same limit
@@ -157,10 +216,25 @@ REASONING_MODE_VARIANTS: dict[str, tuple[str, str]] = {
 }
 
 REQUEST_TPM: dict[str, int] = {
+    "gpt-5.5-pro-2026-04-23": 60_000,  # not measured; assumed to match GPT-5.4 Pro
     "gpt-5.4-pro-2026-03-05": 60_000,
 }
 
 MODEL_ALIASES: dict[str, str] = {
+    "gpt-6.2-sol": "GPT 6.2 Sol",
+    "gpt-6.1-terra": "GPT 6.1 Terra",
+    "gpt-6.1-sol": "GPT 6.1 Sol",
+    "gpt-6-sol": "GPT 6 Sol",
+    "gpt-6-luna": "GPT 6 Luna",
+    "gpt-5.6-sol": "GPT 5.6 Sol",
+    "gpt-5.6-terra": "GPT 5.6 Terra",
+    "gpt-5.6-luna": "GPT 5.6 Luna",
+    "gpt-5.5-2026-04-23": "GPT 5.5",
+    "gpt-5.5-pro-2026-04-23": "GPT 5.5 Pro",
+    "gpt-5.4-mini-2026-03-17": "GPT 5.4 mini",
+    "gpt-5.4-nano-2026-03-17": "GPT 5.4 nano",
+    "gpt-5.3-codex": "GPT 5.3 Codex",
+    "gpt-5.1-2025-11-13": "GPT 5.1",
     "gpt-6.3-astra": "GPT 6.3 Astra",
     "gpt-6.2-astra": "GPT 6.2 Astra",
     "gpt-6.2-astra-pro": "GPT 6.2 Astra Pro",
@@ -189,6 +263,20 @@ PROVIDER_ALIASES: dict[str, str] = {
 }
 
 REASONING_MODELS: set[str] = {
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
+    "gpt-6.1-sol",
+    "gpt-6-sol",
+    "gpt-6-luna",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.6-luna",
+    "gpt-5.5-2026-04-23",
+    "gpt-5.5-pro-2026-04-23",
+    "gpt-5.4-mini-2026-03-17",
+    "gpt-5.4-nano-2026-03-17",
+    "gpt-5.3-codex",
+    "gpt-5.1-2025-11-13",
     "gpt-6.3-astra",
     "gpt-6.2-astra",
     "gpt-6.2-astra-pro",
@@ -250,9 +338,14 @@ def supports_reasoning(model: str) -> bool:
 
 def default_reasoning_effort_for_model(model: str) -> str | None:
     """Return default reasoning effort for the model, or None if not a reasoning model."""
-    if model in {"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-astra-pro", "gpt-6-astra"}:
+    if model.startswith(("gpt-6", "gpt-5.6")):
         return "max"
     if model in {
+        "gpt-5.3-codex",
+        "gpt-5.4-mini-2026-03-17",
+        "gpt-5.4-nano-2026-03-17",
+        "gpt-5.5-2026-04-23",
+        "gpt-5.5-pro-2026-04-23",
         "gpt-5.2-pro-2025-12-11",
         "gpt-5.4-2026-03-05",
         "gpt-5.4-pro-2026-03-05",

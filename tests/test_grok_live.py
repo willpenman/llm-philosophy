@@ -12,6 +12,8 @@ from typing import Any
 import pytest
 
 from src.providers.grok import (  # noqa: E402
+    ADAPTER,
+    MODEL_DEFAULTS,
     build_chat_completion_request,
     create_chat_completion,
     require_api_key,
@@ -121,3 +123,49 @@ def test_grok_rejects_reasoning_effort_live(
             raise
     else:
         raise AssertionError("Expected reasoning_effort to be rejected.")
+
+
+# GROK 4.20 AND LATER (added 2026-12-25)
+EFFORT_MODELS = ["grok-4.7", "grok-4.6", "grok-4.5", "grok-4.3"]
+GROK_4_20 = ["grok-4.20-0309-reasoning", "grok-4.20-0309-non-reasoning"]
+
+
+def _send(model: str, **overrides: Any) -> dict[str, Any]:
+    _skip_if_live_disabled()
+    payload = build_chat_completion_request(
+        system_prompt="Be brief.", user_prompt="Is 391 prime? One sentence.", model=model, stream=True
+    )
+    payload.update(overrides)
+    return send_chat_completion_request(payload, api_key=require_api_key())
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", EFFORT_MODELS + GROK_4_20)
+def test_grok_default_request_streams_reasoning_and_usage_live(model: str) -> None:
+    payload = _send(model)
+    assert payload["model"] == model
+    assert ADAPTER.output_text(payload) and ADAPTER.finish_reason(payload) == "stop"
+    assert ADAPTER.usage(payload).output_tokens
+    assert bool(ADAPTER.thinking_blocks(payload)) is ADAPTER.supports_reasoning(model)
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", EFFORT_MODELS + GROK_4_20)
+def test_grok_accepts_temperature_tools_and_over_max_output_live(model: str) -> None:
+    """The stated max (90% of the context window) isn't enforced: max + 1 is accepted."""
+    tool = {"type": "function", "function": {"name": "noop", "description": "Does nothing.", "parameters": {"type": "object", "properties": {}}}}
+    over = MODEL_DEFAULTS[model]["max_output_tokens"] + 1
+    assert _send(model, temperature=0.5, tools=[tool], max_tokens=over)["choices"][0]["finish_reason"]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize(("model", "effort"), [(m, e) for m in EFFORT_MODELS for e in ("low", "medium", "high")])
+def test_grok_accepts_reasoning_effort_live(model: str, effort: str) -> None:
+    assert ADAPTER.output_text(_send(model, reasoning_effort=effort))
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", GROK_4_20)
+def test_grok_4_20_rejects_reasoning_effort_live(model: str) -> None:
+    with pytest.raises(RuntimeError, match="reasoningEffort"):
+        _send(model, reasoning_effort="high")

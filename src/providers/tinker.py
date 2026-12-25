@@ -139,6 +139,17 @@ MODELS: dict[str, TinkerModel] = {
         price_output=1.0,
         reasoning_effort="max",
     ),
+    # Moved 2026-12-25, when DeepInfra dropped it (its only OpenRouter host). Same stated max output as those runs.
+    "inkling-small": TinkerModel(
+        tinker_id="thinkingmachines/Inkling-Small:peft:262144",  # the 256K-context variant; the plain id is 64K
+        storage_provider="thinkingmachines",
+        display_name="Inkling-Small",
+        release_date="2026-07-30",
+        max_output_tokens=262144,
+        price_input=0.58,
+        price_output=1.44,
+        reasoning_effort="max",
+    ),
 }
 
 MAKER_NAMES: dict[str, str] = {"thinkingmachines": "Thinking Machines"}

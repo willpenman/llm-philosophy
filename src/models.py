@@ -40,6 +40,7 @@ ROUTES: dict[str, str] = {
     # puzzles truncated, 2026-12-11); Thinking Machines' own Tinker serves both Inkling 2 models.
     "inkling-2-mini": "tinker",
     "inkling-2-small": "tinker",
+    "inkling-small": "tinker",  # DeepInfra, its only OpenRouter host, dropped it (404 "No endpoints found", 2026-12-25)
 }
 
 # Models that can no longer be called (provider shut them down, or the host dropped them).

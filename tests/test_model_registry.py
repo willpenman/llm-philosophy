@@ -8,7 +8,7 @@ from src.model_registry import ROOT, archived_model_ids, load_registry, with_lan
 from src.models import all_models
 
 ROWS = load_registry()
-STATUSES = {"available", "limited", "restricted", "gone", "unverified"}
+STATUSES = {"available", "degraded", "limited", "restricted", "gone", "unverified"}
 
 
 def test_rows_are_well_formed() -> None:

@@ -214,3 +214,129 @@ def test_openrouter_pinned_host_rejects_tools_live(model: str) -> None:
     """Baidu's DeepSeek V3.2 endpoint doesn't support tools (we never send them)."""
     with pytest.raises(RuntimeError, match="tool use"):
         _send_with_tool(model)
+
+
+# ADDED 2026-12-25 (the rest of the registry). One set of checks for all of them.
+ADDED_2026_12_25 = [
+    "gpt-5.2-codex",
+    "gpt-5.1-codex-max",
+    "gpt-5.1-codex",
+    "gpt-5.1-codex-mini",
+    "gpt-4.1-nano",
+    "gpt-oss-120b",
+    "gpt-oss-20b",
+    "claude-sonnet-4-5-20250929",
+    "claude-opus-4-1-20250805",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash-lite",
+    "deepseek-v4.1-flash-1214",
+    "deepseek-v4.1-flash-1017",
+    "deepseek-v4.1-flash",
+    "deepseek-v4-flash-vision-exp",
+    "deepseek-v4-pro",
+    "deepseek-v4-flash-ga",
+    "deepseek-v4-pro-0424",
+    "deepseek-v4-flash",
+    "muse-glimmer-1.5",
+    "muse-ember-1.1",
+    "muse-ember",
+    "muse-spark-open",
+    "muse-wonder",
+    "muse-spark-1.3",
+    "muse-glimmer-30b",
+    "llama-4-maverick",
+    "llama-4-scout",
+    "llama-3.2-3b-instruct",
+    "llama-3.1-70b-instruct",
+    "llama-3.1-8b-instruct",
+    "mistral-5-flash",
+    "mistral-5-nano",
+    "mistral-large-4-0",
+    "mistral-medium-3-5",
+    "mistral-small-2603",
+    "mistral-large-2512",
+    "mistral-small-3.1",
+    "mistral-small-3",
+    "qwen4-35b-a3b",
+    "qwen4-max",
+    "qwen3.8-2.4t-a95b",
+    "qwen3.8-max",
+    "qwen3.7-max-2026-05-20",
+    "qwen3.6-plus",
+    "qwen3.6-35b-a3b",
+    "qwen3.5-397b-a17b",
+    "qwen3-32b",
+    "qwen2.5-vl-72b",
+    "qwen2.5-coder-32b-instruct",
+    "qwen2.5-72b-instruct",
+    "glm-5.4",
+    "glm-5.3-flash",
+    "glm-5.3",
+    "glm-5.2",
+    "glm-5.1",
+    "glm-5",
+    "minimax-m4",
+    "minimax-m3.1-flash",
+    "minimax-m3",
+    "minimax-m2.7",
+    "minimax-m2.5",
+    "hy4-flash",
+    "hy4",
+    "nemotron-3.5-super-vl",
+    "nemotron-3.5-lightning",
+    "nemotron-3-ultra",
+    "mimo-v2.6-pro",
+    "mimo-v2.6-flash",
+]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ADDED_2026_12_25)
+def test_openrouter_added_default_request_live(model: str) -> None:
+    """Default request streams an answer that finishes, from the pinned host, having reasoned if it can."""
+    payload = _send(model, stream=True)
+    choice = payload["choices"][0]
+    assert payload["model"] == openrouter.MODELS[model].slug
+    assert choice["message"]["content"] and choice["finish_reason"] == "stop"
+    if openrouter.ADAPTER.supports_reasoning(model):
+        assert payload["usage"]["completion_tokens_details"]["reasoning_tokens"] > 0
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ADDED_2026_12_25)
+def test_openrouter_added_accepts_over_stated_max_output_live(model: str) -> None:
+    assert _send(model, max_output_tokens=openrouter.MODELS[model].max_output_tokens + 1)["choices"][0]["message"]["content"]
+
+
+# Their pinned hosts don't take these parameters, so require_parameters finds no endpoint (we never send either).
+ADDED_WITHOUT_TEMPERATURE = [
+    "gpt-5.2-codex", "gpt-5.1-codex-max", "gpt-5.1-codex", "gpt-5.1-codex-mini", "gemini-3.7-flash", "mistral-5-flash", "mistral-5-nano",
+]
+ADDED_WITHOUT_TOOLS = ["llama-4-scout", "llama-3.2-3b-instruct", "mistral-small-3", "qwen2.5-vl-72b", "qwen2.5-coder-32b-instruct"]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ADDED_WITHOUT_TEMPERATURE)
+def test_openrouter_added_rejects_temperature_live(model: str) -> None:
+    with pytest.raises(RuntimeError, match="No endpoints found that can handle the requested parameters"):
+        _send(model, temperature=0.5)
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", ADDED_WITHOUT_TOOLS)
+def test_openrouter_added_rejects_tools_live(model: str) -> None:
+    with pytest.raises(RuntimeError, match="tool use"):
+        _send_with_tool(model)
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", [m for m in ADDED_2026_12_25 if m not in ADDED_WITHOUT_TEMPERATURE])
+def test_openrouter_added_accepts_temperature_live(model: str) -> None:
+    assert _send(model, temperature=0.5)["choices"][0]["message"]["content"]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("model", [m for m in ADDED_2026_12_25 if m not in ADDED_WITHOUT_TOOLS])
+def test_openrouter_added_accepts_tools_live(model: str) -> None:
+    assert _send_with_tool(model)["choices"][0]["message"]

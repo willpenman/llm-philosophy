@@ -92,3 +92,8 @@ endpoint, which cut Inkling 2 Mini off at 65,536 tokens). Inkling and Inkling-Sm
 Tinker retires models from training first, announced on the deprecations page. On 2026-12-14 it retires Inkling
 (975B), Nemotron 3 Ultra, Qwen3.5-35B-A3B-Base, Qwen3.5-9B-Base, Qwen3-8B, and GPT-OSS-20B. Our Inkling runs
 use OpenRouter's Modal endpoint (open weights), which isn't affected.
+
+## Inkling-Small (moved here 2026-12-25)
+- DeepInfra, its only OpenRouter host, dropped it. Tinker id `thinkingmachines/Inkling-Small:peft:262144` (the 256K variant; the
+  plain id has 64K context). $0.58 / $1.44 per M. Max output 262,144, as stated in its earlier runs; 262,145 is accepted.
+- Live-verified: effort `none` to `max` and numbers up to 0.99 (0.995 rejected), temperature, tools, readable reasoning.

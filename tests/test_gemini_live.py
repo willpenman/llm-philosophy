@@ -271,6 +271,10 @@ def test_gemini_streaming_captures_long_output_live(model: str) -> None:
 # GEMINI 4 AND 3.8 FLASH (added 2026-12-10; Google docs: ai.google.dev/gemini-api/docs/thinking)
 # Thinking eats into max_output_tokens, so these use a 4,000-token budget instead of 150.
 GEMINI_4_ERA = ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"]
+# Added 2026-12-25
+ACCEPTS_MINIMAL = ["gemini-helium", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]
+GEMMA_4 = ["gemma-4-31b-it", "gemma-4-26b-a4b-it"]
+GEMINI_4_ERA_AND_ADDED = GEMINI_4_ERA + ACCEPTS_MINIMAL + GEMMA_4
 
 
 def _ok_request(model: str, **config: object) -> dict:
@@ -285,7 +289,7 @@ def _ok_request(model: str, **config: object) -> dict:
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", GEMINI_4_ERA)
+@pytest.mark.parametrize("model", GEMINI_4_ERA_AND_ADDED)
 def test_gemini_4_era_default_request_streams_thoughts_live(model: str) -> None:
     """The run default (documented max 65,536, highest thinking level, thoughts on, streaming)."""
     _skip_if_live_disabled()
@@ -299,7 +303,7 @@ def test_gemini_4_era_default_request_streams_thoughts_live(model: str) -> None:
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", GEMINI_4_ERA)
+@pytest.mark.parametrize("model", GEMINI_4_ERA_AND_ADDED)
 def test_gemini_4_era_accepts_over_documented_max_output_live(model: str) -> None:
     """Not enforced: 65,537 is accepted (2026-12-10); longer output needs Google's background long decode."""
     _skip_if_live_disabled()
@@ -308,7 +312,7 @@ def test_gemini_4_era_accepts_over_documented_max_output_live(model: str) -> Non
 
 
 @pytest.mark.live
-@pytest.mark.parametrize("model", GEMINI_4_ERA)
+@pytest.mark.parametrize("model", GEMINI_4_ERA_AND_ADDED)
 def test_gemini_4_era_accepts_sampling_params_live(model: str) -> None:
     """Accepted but ignored (Google docs: remove temperature/top_p/top_k from requests)."""
     _skip_if_live_disabled()
@@ -320,7 +324,9 @@ def test_gemini_4_era_accepts_sampling_params_live(model: str) -> None:
 @pytest.mark.parametrize(
     ("model", "thinking_level"),
     [(m, level) for m in GEMINI_4_ERA for level in ("LOW", "MEDIUM", "HIGH")]
-    + [("gemini-4-neon", "XHIGH"), ("gemini-4-hydrogen", "XHIGH")],
+    + [("gemini-4-neon", "XHIGH"), ("gemini-4-hydrogen", "XHIGH"), ("gemini-helium", "XHIGH")]
+    + [(m, level) for m in ACCEPTS_MINIMAL for level in ("MINIMAL", "LOW", "MEDIUM", "HIGH")]
+    + [(m, level) for m in GEMMA_4 for level in ("MINIMAL", "HIGH")],
 )
 def test_gemini_4_era_accepts_thinking_level_live(model: str, thinking_level: str) -> None:
     _skip_if_live_disabled()
@@ -332,7 +338,8 @@ def test_gemini_4_era_accepts_thinking_level_live(model: str, thinking_level: st
 @pytest.mark.live
 @pytest.mark.parametrize(
     ("model", "thinking_level"),
-    [("gemini-4-carbon", "XHIGH"), ("gemini-3.8-flash", "XHIGH")] + [(m, "MINIMAL") for m in GEMINI_4_ERA],
+    [("gemini-4-carbon", "XHIGH"), ("gemini-3.8-flash", "XHIGH")] + [(m, "MINIMAL") for m in GEMINI_4_ERA]
+    + [(m, "XHIGH") for m in ACCEPTS_MINIMAL + GEMMA_4 if m != "gemini-helium"],
 )
 def test_gemini_4_era_rejects_thinking_level_live(model: str, thinking_level: str) -> None:
     _skip_if_live_disabled()

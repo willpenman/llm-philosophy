@@ -86,6 +86,20 @@ def _reasoning_for(model: str) -> dict[str, str] | None:
 
 
 REASONING_MODELS = [
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
+    "gpt-6.1-sol",
+    "gpt-6-sol",
+    "gpt-6-luna",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.6-luna",
+    "gpt-5.5-2026-04-23",
+    "gpt-5.5-pro-2026-04-23",
+    "gpt-5.4-mini-2026-03-17",
+    "gpt-5.4-nano-2026-03-17",
+    "gpt-5.3-codex",
+    "gpt-5.1-2025-11-13",
     "o3-2025-04-16",
     "o3-pro-2025-06-10",
     "gpt-5-2025-08-07",
@@ -113,6 +127,20 @@ ALL_MODELS = REASONING_MODELS + NON_REASONING_MODELS
 
 # Live-verified reasoning.effort values per model: (accepted, rejected).
 REASONING_EFFORTS: dict[str, tuple[list[str], list[str]]] = {
+    "gpt-6.2-sol": (["low", "medium", "high", "xhigh", "max"], ["none"]),
+    "gpt-6.1-sol": (["low", "medium", "high", "xhigh", "max"], ["none"]),
+    "gpt-6.1-terra": (["none", "low", "medium", "high", "xhigh", "max"], ["minimal"]),
+    "gpt-6-sol": (["none", "low", "medium", "high", "xhigh", "max"], ["minimal"]),
+    "gpt-6-luna": (["none", "low", "medium", "high", "xhigh", "max"], ["minimal"]),
+    "gpt-5.6-sol": (["none", "low", "medium", "high", "xhigh", "max"], ["minimal"]),
+    "gpt-5.6-terra": (["none", "low", "medium", "high", "xhigh", "max"], ["minimal"]),
+    "gpt-5.6-luna": (["none", "low", "medium", "high", "xhigh", "max"], ["minimal"]),
+    "gpt-5.5-2026-04-23": (["none", "low", "medium", "high", "xhigh"], ["max"]),
+    "gpt-5.4-mini-2026-03-17": (["none", "low", "medium", "high", "xhigh"], ["max"]),
+    "gpt-5.4-nano-2026-03-17": (["none", "low", "medium", "high", "xhigh"], ["max"]),
+    "gpt-5.5-pro-2026-04-23": (["medium", "high", "xhigh"], ["none", "max"]),
+    "gpt-5.3-codex": (["none", "low", "medium", "high", "xhigh"], ["max"]),
+    "gpt-5.1-2025-11-13": (["none", "low", "medium", "high"], ["xhigh"]),
     "o3-2025-04-16": (["low", "medium", "high"], ["none", "minimal", "xhigh"]),
     "o3-pro-2025-06-10": (["low", "medium", "high"], ["none", "minimal", "xhigh"]),
     "gpt-5-2025-08-07": (["low", "medium", "high"], []),
@@ -138,6 +166,20 @@ EFFORT_REJECT_CASES = [(m, e) for m, (_, bad) in REASONING_EFFORTS.items() for e
 ENFORCES_STATED_MAX_OUTPUT: list[str] = []  # no OpenAI model so far; documented max is guidance only
 # Verified to accept stated max + 1 and values far above it (not enforced).
 IGNORES_STATED_MAX_OUTPUT = [
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
+    "gpt-6.1-sol",
+    "gpt-6-sol",
+    "gpt-6-luna",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.6-luna",
+    "gpt-5.5-2026-04-23",
+    "gpt-5.5-pro-2026-04-23",
+    "gpt-5.4-mini-2026-03-17",
+    "gpt-5.4-nano-2026-03-17",
+    "gpt-5.3-codex",
+    "gpt-5.1-2025-11-13",
     "o3-2025-04-16",
     "o3-pro-2025-06-10",
     "gpt-5-2025-08-07",
@@ -159,6 +201,20 @@ IGNORES_STATED_MAX_OUTPUT = [
 ]
 
 STREAMING_MODELS = [
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
+    "gpt-6.1-sol",
+    "gpt-6-sol",
+    "gpt-6-luna",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.6-luna",
+    "gpt-5.5-2026-04-23",
+    "gpt-5.5-pro-2026-04-23",
+    "gpt-5.4-mini-2026-03-17",
+    "gpt-5.4-nano-2026-03-17",
+    "gpt-5.3-codex",
+    "gpt-5.1-2025-11-13",
     "o3-2025-04-16",
     "o3-pro-2025-06-10",
     "gpt-5-2025-08-07",

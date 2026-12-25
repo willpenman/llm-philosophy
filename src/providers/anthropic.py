@@ -25,6 +25,13 @@ DEFAULT_BASE_URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_VERSION = "2023-06-01"
 
 MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
+    "claude-haiku-5-5": {"max_output_tokens": 128000},
+    "claude-sonnet-5-5": {"max_output_tokens": 128000},
+    "claude-opus-5-5": {"max_output_tokens": 128000},
+    "claude-opus-5": {"max_output_tokens": 128000},
+    "claude-sonnet-5": {"max_output_tokens": 128000},
+    "claude-opus-4-8": {"max_output_tokens": 128000},
+    "claude-haiku-4-5-20251001": {"max_output_tokens": 64000, "thinking_budget_tokens": 20000},
     "claude-opus-5-6": {"max_output_tokens": 128000},
     "claude-sonnet-5-6": {"max_output_tokens": 128000},
     "claude-fable-5-2": {"max_output_tokens": 128000},
@@ -41,6 +48,13 @@ MODEL_DEFAULTS: dict[str, dict[str, int | None]] = {
 SUPPORTED_MODELS: set[str] = set(MODEL_DEFAULTS.keys())
 
 MODEL_ALIASES: dict[str, str] = {
+    "claude-haiku-5-5": "Claude Haiku 5.5",
+    "claude-sonnet-5-5": "Claude Sonnet 5.5",
+    "claude-opus-5-5": "Claude Opus 5.5",
+    "claude-opus-5": "Claude Opus 5",
+    "claude-sonnet-5": "Claude Sonnet 5",
+    "claude-opus-4-8": "Claude Opus 4.8",
+    "claude-haiku-4-5-20251001": "Claude Haiku 4.5",
     "claude-opus-5-6": "Claude Opus 5.6",
     "claude-sonnet-5-6": "Claude Sonnet 5.6",
     "claude-fable-5-2": "Claude Fable 5.2",
@@ -60,20 +74,31 @@ PROVIDER_ALIASES: dict[str, str] = {
 
 # Thinking is always on and adaptive is the only mode
 ALWAYS_ADAPTIVE_MODELS: set[str] = {
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
     "claude-opus-5-6",
     "claude-sonnet-5-6",
     "claude-fable-5-2",
     "claude-fable-5-1",
     "claude-fable-5",
 }
-ADAPTIVE_THINKING_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
-MANUAL_THINKING_MODELS: set[str] = {"claude-opus-4-5-20251101", "claude-opus-4-20250514"}
+# Adaptive thinking that can also be turned off (we never do); they too omit thinking text unless asked to summarize it
+OPTIONAL_ADAPTIVE_MODELS: set[str] = {"claude-haiku-5-5", "claude-opus-5", "claude-sonnet-5", "claude-opus-4-8", "claude-opus-4-7"}
+ADAPTIVE_THINKING_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | OPTIONAL_ADAPTIVE_MODELS | {"claude-opus-4-6", "claude-sonnet-4-6"}
+MANUAL_THINKING_MODELS: set[str] = {"claude-haiku-4-5-20251001", "claude-opus-4-5-20251101", "claude-opus-4-20250514"}
 REASONING_MODELS: set[str] = ADAPTIVE_THINKING_MODELS | MANUAL_THINKING_MODELS
-MAX_EFFORT_OUTPUT_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | {"claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"}
+MAX_EFFORT_OUTPUT_MODELS: set[str] = ADAPTIVE_THINKING_MODELS
 # Models that default to omitted thinking display and require explicit "summarized", expect this to be true for Claude 4.7+
-SUMMARIZED_DISPLAY_REQUIRED_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | {"claude-opus-4-7"}
+SUMMARIZED_DISPLAY_REQUIRED_MODELS: set[str] = ALWAYS_ADAPTIVE_MODELS | OPTIONAL_ADAPTIVE_MODELS
 
 PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
+    "claude-haiku-5-5": {"input": 0.1, "output": 0.5},  # prompts up to 100,000 tokens; 0.50 / 2.50 above
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0},
+    "claude-opus-5": {"input": 5.0, "output": 25.0},
+    "claude-sonnet-5": {"input": 2.0, "output": 10.0},
+    "claude-opus-4-8": {"input": 5.0, "output": 25.0},
+    "claude-haiku-4-5-20251001": {"input": 1.0, "output": 5.0},
     "claude-opus-5-6": {"input": 4.0, "output": 20.0},
     "claude-sonnet-5-6": {"input": 2.0, "output": 10.0},
     "claude-fable-5-2": {"input": 8.0, "output": 40.0},
@@ -88,6 +113,13 @@ PRICE_SCHEDULES_USD_PER_MILLION: dict[str, dict[str, float | None]] = {
 }
 
 MODEL_RELEASE_DATES: dict[str, str] = {
+    "claude-haiku-5-5": "2026-10-07",
+    "claude-sonnet-5-5": "2026-09-28",
+    "claude-opus-5-5": "2026-09-22",
+    "claude-opus-5": "2026-07-24",
+    "claude-sonnet-5": "2026-06-30",
+    "claude-opus-4-8": "2026-05-28",
+    "claude-haiku-4-5-20251001": "2025-10-15",
     "claude-opus-5-6": "2026-12-21",
     "claude-sonnet-5-6": "2026-12-21",
     "claude-fable-5-2": "2026-11-09",
