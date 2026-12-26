@@ -24,6 +24,8 @@ import threading
 import time
 from typing import Callable, Iterator
 
+from src.storage import utc_now_iso
+
 TARGET_FRACTION = 0.5
 OUTPUT_TOKENS_PER_MINUTE = 10_000  # per in-flight request; above the max observed (~9k)
 
@@ -153,6 +155,20 @@ def spend_limiter_for_model(adapter, model: str) -> SpendLimiter | None:
         return _spend_limiters[key]
 
 
+_sent = threading.local()  # each request runs in its own thread
+
+
+def mark_sent() -> None:
+    """Note that this thread's request goes out now. `paced` does it; an adapter that waits out a rate limit and
+    resends does it again, so that the time a response took never includes waiting for a rate limit."""
+    _sent.at = utc_now_iso()
+
+
+def sent_at() -> str:
+    """When this thread's latest request went out."""
+    return _sent.at
+
+
 @contextmanager
 def paced(adapter, model: str, request: dict | None = None) -> Iterator[float]:
     """Hold the model's in-flight slot (and, where the provider budgets spend, the request's
@@ -168,6 +184,7 @@ def paced(adapter, model: str, request: dict | None = None) -> Iterator[float]:
         if spend is not None and cost is not None:
             waited += spend.acquire(cost)
         try:
+            mark_sent()
             yield waited
         finally:
             if spend is not None and cost is not None:

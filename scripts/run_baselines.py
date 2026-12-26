@@ -23,7 +23,7 @@ from baselines.prompts import BASELINE_PROMPTS, BASELINE_SYSTEM_PROMPT, Baseline
 from src.env import load_dotenv
 from src.models import ADAPTERS, adapter_for, select_models, unreachable_models
 from src.providers.base import PartialResponse, RunOptions, check_finished, check_served_model, is_finished
-from src.rate_limits import paced
+from src.rate_limits import paced, sent_at
 from src.storage import is_complete_record, utc_now_iso
 
 
@@ -34,11 +34,24 @@ _print_lock = threading.Lock()
 _save_lock = threading.Lock()  # parallel runs append to the same responses.jsonl
 
 
+def build_baseline_request(prompt: BaselinePrompt, model: str, runner_provider: str | None = None) -> dict[str, Any]:
+    """The request, with the model's defaults, streaming included."""
+    adapter = adapter_for(model, runner_provider)
+    return adapter.build_request(
+        system_prompt=BASELINE_SYSTEM_PROMPT,
+        user_prompt=prompt.text,
+        model=model,
+        options=RunOptions(),
+        stream=adapter.default_stream,
+    )
+
+
 def run_baseline(
     prompt: BaselinePrompt,
     model: str,
     runner_provider: str | None = None,
     on_send: Callable[[float], None] | None = None,
+    request: dict[str, Any] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Run one baseline prompt with the model's defaults; return (output text, payload).
 
@@ -47,18 +60,11 @@ def run_baseline(
     Paced like puzzle runs; `on_send` gets the seconds waited for the rate limit.
     """
     adapter = adapter_for(model, runner_provider)
-    stream = adapter.default_stream
-    request = adapter.build_request(
-        system_prompt=BASELINE_SYSTEM_PROMPT,
-        user_prompt=prompt.text,
-        model=model,
-        options=RunOptions(),
-        stream=stream,
-    )
+    request = request or build_baseline_request(prompt, model, runner_provider)
     with paced(adapter, model, request) as waited:
         if on_send is not None:
             on_send(waited)
-        sent = adapter.send(request, api_key=adapter.require_api_key(), stream=stream)
+        sent = adapter.send(request, api_key=adapter.require_api_key(), stream=adapter.default_stream)
     check_served_model(adapter, model, sent.payload)
     return sent.output_text, sent.payload
 
@@ -68,28 +74,39 @@ def save_baseline_response(
     model: str,
     prompt: BaselinePrompt,
     response_payload: dict[str, Any],
+    *,
+    request: dict[str, Any],
+    started_at: str,
+    runner_provider: str | None = None,
     error: str | None = None,
 ) -> Path:
-    """Save baseline response to JSONL file."""
+    """Append a baseline record, with the same request and `derived` details as a puzzle run's."""
+    completed_at = utc_now_iso()
     model_dir = BASELINES_DIR / provider / model
     model_dir.mkdir(parents=True, exist_ok=True)
 
     responses_file = model_dir / "responses.jsonl"
 
-    adapter = adapter_for(model)
+    adapter = adapter_for(model, runner_provider)
+    price_schedule = adapter.price_schedule(model)
     record = {
         "run_id": uuid4().hex,
-        "created_at": utc_now_iso(),
+        "created_at": started_at,
         "provider": provider,
         "model": model,
         "prompt_name": prompt.name,
         "prompt_category": prompt.category,
         "prompt_text": prompt.text,
+        "request": request,
         "response": response_payload,
         "derived": {
-            "served_by": adapter.served_by(model, response_payload),
+            "timing": {"request_started_at": started_at, "request_completed_at": completed_at},
             "completed": error is None and is_finished(adapter, response_payload),
             **({"error": error} if error is not None else {}),
+            **({"price_schedule": price_schedule} if price_schedule is not None else {}),
+            "model_alias": adapter.display_model(model),
+            "served_by": adapter.served_by(model, response_payload),
+            **adapter.derived_extras(model, request),
         },
     }
 
@@ -108,12 +125,26 @@ def run_and_save_baseline(
     on_send: Callable[[float], None] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """run_baseline, then store the answer. A cut-off one is stored as incomplete, then raises."""
+    request = build_baseline_request(prompt, model, runner_provider)
+
+    def save(payload: dict[str, Any], error: str | None = None) -> None:
+        save_baseline_response(
+            storage_provider,
+            model,
+            prompt,
+            payload,
+            request=request,
+            started_at=sent_at(),
+            runner_provider=runner_provider,
+            error=error,
+        )
+
     try:
-        output_text, payload = run_baseline(prompt, model, runner_provider, on_send=on_send)
+        output_text, payload = run_baseline(prompt, model, runner_provider, on_send=on_send, request=request)
     except PartialResponse as exc:
-        save_baseline_response(storage_provider, model, prompt, exc.payload, error=str(exc))
+        save(exc.payload, error=str(exc))
         raise
-    save_baseline_response(storage_provider, model, prompt, payload)
+    save(payload)
     check_finished(adapter_for(model, runner_provider), model, payload)
     return output_text, payload
 

@@ -33,6 +33,7 @@ from src.providers.base import (
     raise_with_partial,
     split_summary,
 )
+from src.rate_limits import mark_sent
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
 # OpenRouter's name (Will's .env used OPEN_ROUTER_API_KEY until 2026-12-11; still accepted).
@@ -1247,6 +1248,7 @@ def send_chat_request(
                 flush=True,
             )
             sleep(full.wait)
+            mark_sent()
 
 
 def _send_once(

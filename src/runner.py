@@ -19,7 +19,7 @@ from src.providers.base import (
     is_finished,
 )
 from src.puzzles import load_puzzle
-from src.rate_limits import paced
+from src.rate_limits import paced, sent_at
 from src.storage import ResponseStore, normalize_special_settings, utc_now_iso
 from src.system_prompt import load_system_prompt
 
@@ -182,7 +182,7 @@ def run_puzzle(
 
     derived: dict[str, Any] = {
         "timing": {
-            "request_started_at": created_at,
+            "request_started_at": sent_at(),  # after any wait for a rate limit, unlike created_at
             "request_completed_at": request_completed_at,
         },
         "completed": interrupted is None and is_finished(adapter, sent.payload),

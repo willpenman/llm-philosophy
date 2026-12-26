@@ -6,9 +6,7 @@ only this repo and makes no API calls. The code is `src/viewer_export.py`; each 
 - `index.json`: `source` (archive commit, export time), `puzzles` (id, current name, text, version, domain, and tags; not the notes), `models` (every
   model in the registry, with or without responses), and `responses` (every run, without the prompt, thinking, and answer texts).
 - `responses/<run_id>.json`: one run in full.
-- `baselines.json`: `prompts` and every baseline answer (`run_id`, `prompt`, `model`, `status`, `answer`), which the
-  viewer's similarity analysis compares the puzzles against. `status` has only its `kind`. Baseline records don't store the
-  request, so there are no settings, tokens, or cost.
+- `baselines.json`: `prompts`, and `responses`: every baseline run in full, with the texts. See "Baselines" below.
 
 The export needs no provider SDKs or keys, but it does need the `tokenizers` package (below 1.0, which removed `decode`): Inkling 2 Mini Base's prompts are
 stored as token IDs. The first run downloads that tokenizer (26 MB) into `tmp/tokenizers/`.
@@ -49,10 +47,24 @@ Each entry is its line in `docs/model_registry.json` (fields in `docs/model_rele
 - `tokens`: `output` = `thinking` + `answer` for every provider. `thinking` and `answer` are null when the provider didn't
   report the split. On OpenRouter the split can be off by a few hundred tokens (some Inkling answers on Modal have fewer
   tokens than words); the total is what was billed.
+- `seconds`: from sending the request to the end of the response. Puzzle runs before 2026-12-26 (UTC) also include any wait
+  for a rate limit: usually seconds, but about 15 minutes for three GPT-5.4 Pro runs.
 - `cost_usd`: `input` + `thinking` + `answer` = `total`, at the list prices stored with the run (`*_per_million`), so it
   ignores discounts. `thinking` and `answer` are null when the token split is.
 - `settings`: null means we didn't set it, so the provider's default applied.
 - `input.rendered`: the prompt as the model saw it, when we sent it as token IDs (Inkling 2 Mini Base).
+
+## Baselines
+Each run in `baselines.json` has `run_id`, `prompt` (its name in `prompts`), `model` (its id), and then the same fields as a
+puzzle run from `inference` to `answer`, with the same meanings. There's no `condition_id` or `k`.
+
+Runs before 2026-12-25 didn't store their request, timing, or prices, so for those:
+- `settings` is null, meaning unknown, except on OpenAI, whose payloads repeat the effort and output limit.
+- `seconds` is null, except on OpenAI, where it's OpenAI's own timing in whole seconds. `created_at` is when the response
+  was saved, not when it was sent.
+- `cost_usd` uses our price list for the API that ran it. On 2026-12-25 those prices matched the ones stored with puzzle
+  runs on the same APIs.
+- `input.system` is the one baseline system prompt there has been; `input.rendered` is null.
 
 ## When it fails
 An unknown finish reason stops the export on purpose: decide what it means and add it to `STATUSES`. A model

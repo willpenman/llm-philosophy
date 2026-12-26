@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from baselines.prompts import BASELINE_PROMPTS
+from baselines.prompts import BASELINE_PROMPTS, BASELINE_SYSTEM_PROMPT
 from src.costs import TokenBreakdown, compute_cost_breakdown
 from src.model_registry import load_registry
 from src.models import ModelSpec, adapter_for, adapter_for_record, all_models, served_by_api
@@ -72,7 +72,7 @@ def _status_kind(record: dict[str, Any], adapter: ProviderAdapter) -> tuple[str,
 
 
 def _status(
-    record: dict[str, Any], adapter: ProviderAdapter, *, by_maker: bool, host: str, used: int | None
+    record: dict[str, Any], adapter: ProviderAdapter, *, by_maker: bool, host: str, used: int | None, limit: int | None
 ) -> dict[str, Any]:
     """How the response ended. A model that declines in its own words is "complete": only the text shows that."""
     payload = record["response"]
@@ -88,7 +88,6 @@ def _status(
         details = payload.get("stop_details") or {}
         status["detail"] = details.get("category") or key
     elif status["kind"] == "length_limit":
-        limit = adapter.request_max_tokens(record["request"])
         # A host can stop short of the limit it accepted (DeepInfra: 65,536 of 943,718 for Inkling 2 Mini)
         early = limit is not None and used is not None and used < 0.95 * limit
         status["stopped_by"] = "host" if early else "request_limit"
@@ -151,8 +150,14 @@ def _inference(record: dict[str, Any], adapter: ProviderAdapter, *, maker: str) 
     }
 
 
-def _settings(record: dict[str, Any], adapter: ProviderAdapter) -> dict[str, Any]:
-    request = record["request"]
+def _settings(record: dict[str, Any], adapter: ProviderAdapter) -> dict[str, Any] | None:
+    """None if unknown: baselines didn't store their request before 2026-12-25, and only OpenAI's payloads repeat it."""
+    request = record.get("request")
+    if request is None:
+        if adapter.name != "openai":
+            return None
+        # Not temperature or top_p: the payload gives the defaults that applied, and baselines never set them
+        request = {key: record["response"].get(key) for key in ("reasoning", "max_output_tokens")}
     config = request.get("config") or request  # Gemini nests its settings
     reasoning = request.get("reasoning") or {}
     thinking = request.get("thinking") or {}
@@ -163,7 +168,7 @@ def _settings(record: dict[str, Any], adapter: ProviderAdapter) -> dict[str, Any
         or (config.get("thinking_config") or {}).get("thinking_level")
     )
     return {
-        "label": record["special_settings"],
+        "label": record.get("special_settings", "default"),  # baselines always run with the defaults
         "effort": effort.lower() if effort else None,  # null: not set, so the provider's default (or on/off only)
         "thinking_budget": thinking.get("budget_tokens"),
         "max_output_tokens": adapter.request_max_tokens(request),
@@ -180,27 +185,30 @@ def _thinking_block(text: str) -> dict[str, Any]:
     return {"title": heading[1].strip(), "text": text[heading.end() :].strip()}
 
 
-def normalize(
-    record: dict[str, Any], *, puzzles: dict[int, Puzzle], registry: dict[str, dict[str, Any]]
-) -> dict[str, Any]:
-    """One stored response record -> the viewer's format."""
+def _seconds(record: dict[str, Any], adapter: ProviderAdapter) -> float | None:
+    timing = record["derived"].get("timing") or {}
+    started, ended = timing.get("request_started_at"), timing.get("request_completed_at")
+    if started and ended:
+        return round((datetime.fromisoformat(ended) - datetime.fromisoformat(started)).total_seconds(), 1)
+    payload = record["response"]
+    if adapter.name == "openai" and payload.get("created_at") and payload.get("completed_at"):
+        return round(float(payload["completed_at"] - payload["created_at"]), 1)  # OpenAI's own clock, whole seconds
+    return None
+
+
+def _run_fields(record: dict[str, Any], *, registry: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """What a puzzle run and a baseline run have in common, which is all but what was asked."""
     provider, model, payload = record["provider"], record["model"], record["response"]
-    api = served_by_api(record)
-    adapter = adapter_for_record(provider, api)
+    adapter = adapter_for_record(provider, served_by_api(record))
     if adapter is None:
         raise ValueError(f"No adapter reads run {record['run_id']} ({provider}/{model})")
     if model not in registry:
         raise ValueError(f"{model} has responses but isn't in docs/model_registry.json")
-    timing = record["derived"].get("timing") or {}
-    started, ended = timing.get("request_started_at"), timing.get("request_completed_at")
-    seconds = (
-        round((datetime.fromisoformat(ended) - datetime.fromisoformat(started)).total_seconds(), 1)
-        if started and ended
-        else None
-    )
-    puzzle = puzzles.get(record["puzzle_id"])  # None if its file is gone
-    puzzle_name = puzzle.name if puzzle else record["puzzle_name"]
-    system, user = adapter.input_text(record["request"])
+    record = record | {"derived": record.get("derived") or {}}  # baselines before 2026-12-10 have none
+    if "request" in record:
+        system, user = adapter.input_text(record["request"])
+    else:  # a baseline from before 2026-12-25
+        system, user = BASELINE_SYSTEM_PROMPT, record["prompt_text"]
     thinking = adapter.thinking(payload)
     blocks = [_thinking_block(block) for block in thinking.blocks]
     answer = adapter.output_text(payload).strip()
@@ -208,26 +216,20 @@ def normalize(
         answer = answer[: len(answer) // 2]
     tokens = _tokens(adapter, payload, thinking_form=thinking.form)
     inference = _inference(record, adapter, maker=registry[model]["maker"])
+    settings = _settings(record, adapter)
     return {
-        "run_id": record["run_id"],
-        "puzzle": {
-            "id": record["puzzle_id"],
-            "name": puzzle_name,
-            "title": (puzzle.title if puzzle else None) or puzzle_name,
-            "version": record["puzzle_version"],
-        },
-        "model": {
-            key: registry[model][key] for key in ("id", "name", "maker", "release_date", "open_weights", "kind")
-        },
         "inference": inference,
-        "condition_id": hashlib.sha256(condition_key(record).encode()).hexdigest()[:12],
-        "k": record["k"],
         "status": _status(
-            record, adapter, by_maker=inference["by_maker"], host=inference["host"], used=tokens["output"]
+            record,
+            adapter,
+            by_maker=inference["by_maker"],
+            host=inference["host"],
+            used=tokens["output"],
+            limit=settings["max_output_tokens"] if settings else None,
         ),
-        "settings": _settings(record, adapter),
+        "settings": settings,
         "created_at": record["created_at"],
-        "seconds": seconds,
+        "seconds": _seconds(record, adapter),
         "tokens": tokens,
         "cost_usd": _cost(record, adapter, tokens),
         "amended": record.get("amended"),
@@ -245,6 +247,30 @@ def normalize(
         },
         "answer": {"words": len(answer.split()), "text": answer},
     }
+
+
+def normalize(
+    record: dict[str, Any], *, puzzles: dict[int, Puzzle], registry: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """One stored response record -> the viewer's format."""
+    run = _run_fields(record, registry=registry)
+    puzzle = puzzles.get(record["puzzle_id"])  # None if its file is gone
+    puzzle_name = puzzle.name if puzzle else record["puzzle_name"]
+    return {
+        "run_id": record["run_id"],
+        "puzzle": {
+            "id": record["puzzle_id"],
+            "name": puzzle_name,
+            "title": (puzzle.title if puzzle else None) or puzzle_name,
+            "version": record["puzzle_version"],
+        },
+        "model": {
+            key: registry[record["model"]][key]
+            for key in ("id", "name", "maker", "release_date", "open_weights", "kind")
+        },
+        "condition_id": hashlib.sha256(condition_key(record).encode()).hexdigest()[:12],
+        "k": record["k"],
+    } | run
 
 
 def _index_entry(response: dict[str, Any]) -> dict[str, Any]:
@@ -317,30 +343,19 @@ def export(responses_dir: Path, out_dir: Path, *, source: dict[str, Any]) -> dic
 
 
 def export_baselines(baselines_dir: Path, out_dir: Path) -> dict[str, Any]:
-    """Write baselines.json, the answers the similarity analysis compares puzzles against; returns it."""
-    registry = {row["id"] for row in load_registry()}
-    responses = []
-    for path in sorted(baselines_dir.glob("*/*/responses.jsonl")):
-        for line in path.read_text(encoding="utf-8").split("\n"):
-            if not line.strip():
-                continue
-            record = json.loads(line)
-            adapter = adapter_for_record(record["provider"], served_by_api(record))
-            if adapter is None:
-                raise ValueError(f"No adapter reads baseline {record['run_id']} ({record['provider']}/{record['model']})")
-            if record["model"] not in registry:
-                raise ValueError(f"{record['model']} has baselines but isn't in docs/model_registry.json")
-            answer = adapter.output_text(record["response"]).strip()
-            responses.append(
-                {
-                    "run_id": record["run_id"],
-                    "prompt": record["prompt_name"],
-                    "model": record["model"],
-                    "created_at": record["created_at"],
-                    "status": {"kind": _status_kind(record, adapter)[0]},
-                    "answer": {"words": len(answer.split()), "text": answer},
-                }
-            )
+    """Write baselines.json: the ordinary questions, and every run in the same detail as a puzzle's; returns it."""
+    registry = {row["id"]: row for row in load_registry()}
+    records = [
+        json.loads(line)
+        for path in sorted(baselines_dir.glob("*/*/responses.jsonl"))
+        for line in path.read_text(encoding="utf-8").split("\n")
+        if line.strip()
+    ]
+    responses = [
+        {"run_id": record["run_id"], "prompt": record["prompt_name"], "model": record["model"]}
+        | _run_fields(record, registry=registry)
+        for record in records
+    ]
     responses.sort(key=lambda response: response["created_at"])
     prompts = [{"name": p.name, "category": p.category, "text": p.text} for p in BASELINE_PROMPTS]
     baselines = {"schema_version": SCHEMA_VERSION, "prompts": prompts, "responses": responses}

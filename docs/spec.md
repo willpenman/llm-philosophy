@@ -43,6 +43,9 @@ Will's site reads `responses/`). Shipping a puzzle should take a file and a comm
 - Top-level keys: `run_id`, `created_at`, `provider`, `model`, `puzzle_id`, `puzzle_name`, `puzzle_version`,
   `special_settings`, `k` (responses file only); then `request` (payload as sent), `response` (payload as received; responses file only),
   and `derived` (timing, price schedule, model alias, `served_by`, and adapter extras such as Tinker's `rendered_prompt`).
+- `derived.timing`: from sending the request to the end of the response. Any wait for a rate limit (our own pacing, or an
+  OpenRouter budget refusal and resend) is left out from 2026-12-26 (UTC); before that, puzzle runs included it.
+  `created_at` on a puzzle record is when the run was queued.
 - `derived.served_by` (response and baseline records, from 2026-12-10): `api` (the adapter that called it:
   openai, anthropic, gemini, xai, fireworks, openrouter, tinker) and `host` (who ran the model; for OpenRouter the host it
   reports, e.g. "Azure", plus the `pinned` endpoints we allowed). Readers use `api` to parse the payload, because one
@@ -208,7 +211,8 @@ differ on philosophy puzzles. Not part of the puzzle workflow.
 - Run: `python -m scripts.run_baselines --model <id>` (resumes by default; `--no-resume` to rerun). All of a run's
   prompts start at once and each model's rate limits pace them, as in `catch_up`; `--sequential` sends one at a time.
 - Requests use each model's defaults with the baseline system prompt, sent the way puzzle runs are (streaming per
-  the provider default) from 2026-12-14. Before that, baselines were never streamed. Records don't store the request.
+  the provider default) from 2026-12-14. Before that, baselines were never streamed.
+- Records store the `request` and the same `derived` fields as puzzle runs from 2026-12-25. What the export can recover for older ones is in `docs/viewer_export.md`.
 - The comparison itself (embeddings, distances, maps) lives in the viewer repo, which reads the answers from the
   export's `baselines.json` (`docs/viewer_export.md`).
 

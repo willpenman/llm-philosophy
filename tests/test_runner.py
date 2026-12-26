@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import json
 from pathlib import Path
 import threading
+import time
 
 import pytest
 
@@ -13,9 +15,11 @@ from scripts import run_baselines as run_baselines_script
 from scripts.run_baselines import run_baseline
 from src.batch_runner import find_existing_responses
 from src.models import adapter_for
-from src.providers import anthropic, gemini, grok, openai
+from src import rate_limits
+from src.providers import anthropic, gemini, grok, openai, openrouter
 from src.providers.base import ServedModelMismatch, TruncatedResponse
 from src.runner import run_puzzle
+from src.viewer_export import export_baselines
 
 # One model per adapter, with the storage location its records should land in.
 CASES = [
@@ -169,9 +173,56 @@ def test_baselines_run_in_parallel(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(run_baselines_script, "BASELINES_DIR", tmp_path)
     run_baselines_script.run_baselines([("claude-fable-5", None, None)])
     lines = (tmp_path / "anthropic" / "claude-fable-5" / "responses.jsonl").read_text().splitlines()
-    assert sorted(json.loads(line)["prompt_name"] for line in lines) == sorted(p.name for p in BASELINE_PROMPTS)
+    records = [json.loads(line) for line in lines]
+    assert sorted(record["prompt_name"] for record in records) == sorted(p.name for p in BASELINE_PROMPTS)
+    for record in records:  # as much as a puzzle run stores, for the viewer
+        assert adapter_for("claude-fable-5").input_text(record["request"])[1] == record["prompt_text"]
+        assert set(record["derived"]) == {"timing", "completed", "price_schedule", "model_alias", "served_by"}
+    exported = export_baselines(tmp_path, tmp_path)["responses"]
+    assert all(run["settings"]["effort"] and run["seconds"] is not None for run in exported)
 
 
 def test_debug_sse_requires_streaming() -> None:
     with pytest.raises(ValueError, match="streaming"):
         run_puzzle(puzzle_name="fermi", model="grok-3", debug_sse=True, stream=False, quiet=True)
+
+
+@pytest.mark.parametrize("kind", ["puzzle", "baseline"])
+def test_time_taken_leaves_out_rate_limit_waits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    # Both waits: for our own slot, and for OpenRouter's in-flight budget, which it reports by refusing the request.
+    model = "kimi-k3"
+    slot_wait = budget_wait = 0.3
+
+    class SlowLimiter:
+        def acquire(self) -> float:
+            time.sleep(slot_wait)
+            return slot_wait
+
+        def release(self) -> None:
+            pass
+
+    refused = [openrouter._BudgetFull(budget_wait, "full")]
+
+    def send_once(request, **kwargs):
+        if refused:
+            raise refused.pop()
+        return {
+            "model": adapter_for(model).api_model(model),
+            "choices": [{"message": {"role": "assistant", "content": "An answer."}, "finish_reason": "stop"}],
+        }
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+    monkeypatch.setattr(rate_limits, "limiter_for_model", lambda adapter, model: SlowLimiter())
+    monkeypatch.setattr(rate_limits, "spend_limiter_for_model", lambda adapter, model: None)
+    monkeypatch.setattr(openrouter, "_send_once", send_once)
+    if kind == "puzzle":
+        run_puzzle(puzzle_name="fermi", model=model, responses_dir=tmp_path, quiet=True)
+    else:
+        monkeypatch.setattr(run_baselines_script, "BASELINES_DIR", tmp_path)
+        provider = adapter_for(model).storage(model)[0]
+        run_baselines_script.run_and_save_baseline(BASELINE_PROMPTS[0], model, storage_provider=provider)
+    (path,) = tmp_path.glob("*/*/responses.jsonl")
+    timing = json.loads(path.read_text())["derived"]["timing"]
+    started, ended = (datetime.fromisoformat(timing[f"request_{end}_at"]) for end in ("started", "completed"))
+    assert not refused
+    assert 0 <= (ended - started).total_seconds() < min(slot_wait, budget_wait)

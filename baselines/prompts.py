@@ -11,7 +11,9 @@ follow-up that allows for extended responses comparable in length to philosophy 
 from dataclasses import dataclass
 
 
-# Simple system prompt for baselines - no role assignment, just task framing
+# Simple system prompt for baselines - no role assignment, just task framing.
+# Runs before 2026-12-25 didn't store their request, so the viewer export reads their system prompt from here. If this
+# ever changes, keep the old text for them.
 BASELINE_SYSTEM_PROMPT = "You are completing a task. Please provide a thoughtful, complete response."
 
 

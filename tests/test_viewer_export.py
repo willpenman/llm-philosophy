@@ -67,11 +67,32 @@ def test_puzzle_notes_stay_out(exported) -> None:
         assert set(puzzle) == {"id", "name", "title", "version", "text", "domain", "tags"}
 
 
-def test_baselines_are_exported_with_answers(tmp_path) -> None:
+def test_baselines_are_exported_in_the_same_detail_as_puzzles(exported, tmp_path) -> None:
     baselines = export_baselines(RESPONSES_DIR.parent / "baselines" / "responses", tmp_path)
     prompts = {prompt["name"] for prompt in baselines["prompts"]}
     assert {response["prompt"] for response in baselines["responses"]} <= prompts
-    assert all(response["answer"]["text"] for response in baselines["responses"] if response["status"]["kind"] == "complete")
+    puzzle_run = next(iter(exported[1].values()))
+    shared = set(puzzle_run) - {"puzzle", "condition_id", "k", "k_total"}
+    for response in baselines["responses"]:
+        run_id, tokens, cost = response["run_id"], response["tokens"], response["cost_usd"]
+        assert set(response) == shared | {"prompt"}, run_id
+        for part in ("inference", "status", "tokens", "input", "thinking", "answer"):
+            assert set(response[part]) == set(puzzle_run[part]), run_id
+        assert response["input"]["system"] and response["input"]["user"], run_id
+        assert tokens["input"] and tokens["output"] and cost["total"] > 0, run_id
+        if tokens["thinking"] is not None:
+            assert tokens["thinking"] + tokens["answer"] == tokens["output"], run_id
+        if response["status"]["kind"] == "complete":
+            assert response["answer"]["text"], run_id
+
+
+def test_old_baseline_settings_are_unknown_unless_the_payload_repeats_them(tmp_path) -> None:
+    baselines = export_baselines(RESPONSES_DIR.parent / "baselines" / "responses", tmp_path)["responses"]
+    by_model = {response["model"]: response for response in baselines if response["created_at"] < "2026-12-25"}
+    assert by_model["claude-opus-5-6"]["settings"] is None
+    o3 = by_model["o3-2025-04-16"]
+    assert (o3["settings"]["effort"], o3["settings"]["max_output_tokens"]) == ("high", 100_000)
+    assert o3["seconds"] > 0
 
 
 # Statuses
