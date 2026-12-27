@@ -79,7 +79,7 @@ def test_baselines_are_exported_in_the_same_detail_as_puzzles(exported, tmp_path
         for part in ("inference", "status", "tokens", "input", "thinking", "answer"):
             assert set(response[part]) == set(puzzle_run[part]), run_id
         assert response["input"]["system"] and response["input"]["user"], run_id
-        assert tokens["input"] and tokens["output"] and cost["total"] > 0, run_id
+        assert tokens["input"] and tokens["output"] and cost["total"] >= 0, run_id  # Gemma is free
         if tokens["thinking"] is not None:
             assert tokens["thinking"] + tokens["answer"] == tokens["output"], run_id
         if response["status"]["kind"] == "complete":
